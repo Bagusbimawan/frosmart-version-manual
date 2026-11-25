@@ -1,0 +1,118 @@
+// Package config membaca konfigurasi dari environment.
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Config struct {
+	Env      string // development | production | test
+	HTTPAddr string
+
+	DatabaseURL string
+	RedisURL    string
+
+	WebOrigin         string
+	AdminOrigin       string
+	CookieDomainWeb   string
+	CookieDomainAdmin string
+	CookieSecure      bool
+
+	// Supabase Auth (GoTrue). Browser tidak pernah memanggil Supabase langsung.
+	SupabaseURL            string // mis. http://127.0.0.1:54321
+	SupabaseAnonKey        string
+	SupabaseServiceRoleKey string
+	SupabaseJWTSecret      string // HS256 (Supabase lokal / proyek lama). Kosong = pakai JWKS.
+
+	// Object storage: endpoint S3 Supabase Storage (atau S3/R2/MinIO lain).
+	S3Endpoint      string
+	S3Region        string
+	S3AccessKey     string
+	S3SecretKey     string
+	S3BucketPrivate string
+	S3BucketPublic  string
+	S3PublicBaseURL string
+	S3UsePathStyle  bool
+
+	UploadMaxBytes int64
+	PresignTTL     time.Duration
+
+	FrosmartWA string
+
+	AdminIdleTimeout time.Duration
+	AdminMaxAttempts int
+	AdminLockFor     time.Duration
+	AdminTOTPEnabled bool
+}
+
+func Load() (Config, error) {
+	c := Config{
+		Env:                    get("APP_ENV", "development"),
+		HTTPAddr:               get("HTTP_ADDR", ":8080"),
+		DatabaseURL:            os.Getenv("DATABASE_URL"),
+		RedisURL:               get("REDIS_URL", "redis://127.0.0.1:6379/0"),
+		WebOrigin:              get("WEB_ORIGIN", "http://localhost:3000"),
+		AdminOrigin:            get("ADMIN_ORIGIN", "http://localhost:3001"),
+		CookieDomainWeb:        os.Getenv("COOKIE_DOMAIN_WEB"),
+		CookieDomainAdmin:      os.Getenv("COOKIE_DOMAIN_ADMIN"),
+		SupabaseURL:            strings.TrimRight(os.Getenv("SUPABASE_URL"), "/"),
+		SupabaseAnonKey:        os.Getenv("SUPABASE_ANON_KEY"),
+		SupabaseServiceRoleKey: os.Getenv("SUPABASE_SERVICE_ROLE_KEY"),
+		SupabaseJWTSecret:      os.Getenv("SUPABASE_JWT_SECRET"),
+		S3Endpoint:             os.Getenv("S3_ENDPOINT"),
+		S3Region:               get("S3_REGION", "local"),
+		S3AccessKey:            os.Getenv("S3_ACCESS_KEY"),
+		S3SecretKey:            os.Getenv("S3_SECRET_KEY"),
+		S3BucketPrivate:        get("S3_BUCKET_PRIVATE", "frosmart-private"),
+		S3BucketPublic:         get("S3_BUCKET_PUBLIC", "frosmart-public"),
+		S3PublicBaseURL:        strings.TrimRight(os.Getenv("S3_PUBLIC_BASE_URL"), "/"),
+		S3UsePathStyle:         getBool("S3_USE_PATH_STYLE", true),
+		UploadMaxBytes:         int64(getInt("UPLOAD_MAX_MB", 5)) << 20,
+		PresignTTL:             time.Duration(getInt("PRESIGN_TTL_SECONDS", 300)) * time.Second,
+		FrosmartWA:             get("FROSMART_WA", "6283879357540"),
+		AdminIdleTimeout:       8 * time.Hour,
+		AdminMaxAttempts:       5,
+		AdminLockFor:           15 * time.Minute,
+		AdminTOTPEnabled:       getBool("ADMIN_TOTP_ENABLED", false),
+	}
+	c.CookieSecure = getBool("COOKIE_SECURE", c.Env == "production")
+
+	var missing []string
+	for k, v := range map[string]string{
+		"DATABASE_URL": c.DatabaseURL,
+		"SUPABASE_URL": c.SupabaseURL,
+	} {
+		if v == "" {
+			missing = append(missing, k)
+		}
+	}
+	if len(missing) > 0 {
+		return c, fmt.Errorf("env wajib belum diisi: %s", strings.Join(missing, ", "))
+	}
+	return c, nil
+}
+
+func get(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
+
+func getInt(k string, def int) int {
+	if v, err := strconv.Atoi(os.Getenv(k)); err == nil {
+		return v
+	}
+	return def
+}
+
+func getBool(k string, def bool) bool {
+	if v, err := strconv.ParseBool(os.Getenv(k)); err == nil {
+		return v
+	}
+	return def
+}
