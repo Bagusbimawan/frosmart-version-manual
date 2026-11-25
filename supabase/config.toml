@@ -1,0 +1,32 @@
+# Supabase lokal untuk dev: `supabase start`. Database, Storage (S3), dan Auth.
+# Tabel aplikasi dibuat oleh migrasi Go (apps/api/internal/db/migrations), bukan supabase/migrations.
+project_id = "frosmart-manual"
+
+[api]
+port = 54321
+
+[db]
+port = 54322
+
+[studio]
+port = 54323
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3001"]
+# Akses token 15 menit, refresh token berotasi.
+jwt_expiry = 900
+enable_refresh_token_rotation = true
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+# Login dengan nomor WhatsApp + sandi. Versi manual belum memakai OTP SMS.
+[auth.sms]
+enable_signup = true
+enable_confirmations = false
+
+[storage]
+file_size_limit = "5MiB"

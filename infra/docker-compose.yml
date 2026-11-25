@@ -1,0 +1,35 @@
+# Dev: Supabase (Postgres, Storage, Auth) jalan lewat `supabase start`.
+# File ini hanya menyediakan Redis untuk asynq, plus API & worker opsional (profile "app").
+name: frosmart-dev
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+
+  api:
+    profiles: ["app"]
+    build: { context: ../apps/api }
+    command: ["serve"]
+    env_file: ../.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:54322/postgres?sslmode=disable
+      SUPABASE_URL: http://host.docker.internal:54321
+      S3_ENDPOINT: http://host.docker.internal:54321/storage/v1/s3
+    ports: ["8080:8080"]
+    depends_on: { redis: { condition: service_healthy } }
+
+  worker:
+    profiles: ["app"]
+    build: { context: ../apps/api }
+    command: ["worker"]
+    env_file: ../.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:54322/postgres?sslmode=disable
+      SUPABASE_URL: http://host.docker.internal:54321
+      S3_ENDPOINT: http://host.docker.internal:54321/storage/v1/s3
+    depends_on: { redis: { condition: service_healthy } }
