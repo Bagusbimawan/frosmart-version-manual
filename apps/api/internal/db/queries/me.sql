@@ -62,7 +62,7 @@ DELETE FROM addresses WHERE id = $1 AND user_id = $2 RETURNING is_default;
 
 -- name: PromoteOldestAddress :exec
 UPDATE addresses SET is_default = true
-WHERE id = (SELECT a2.id FROM addresses a2 WHERE a2.user_id = @user_id::uuid ORDER BY a2.created_at LIMIT 1);
+WHERE id = (SELECT a2.id FROM addresses a2 WHERE a2.user_id = @user_id::uuid ORDER BY a2.created_at, a2.id LIMIT 1);
 
 -- name: ListPendingReviews :many
 -- Item dari kiriman yang sudah diterima/selesai dan belum diulas.

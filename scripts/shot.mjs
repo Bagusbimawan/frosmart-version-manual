@@ -25,7 +25,7 @@ for (const spec of pages) {
   await page.goto(base + path, { waitUntil: "networkidle" });
   if (process.env.ACTION) await eval(`(async () => { ${process.env.ACTION} })()`);
   await page.waitForTimeout(400);
-  await page.screenshot({ path: `${outDir}/${name}.png`, fullPage: true });
+  await page.screenshot({ path: `${outDir}/${name}.png`, fullPage: !process.env.VIEWPORT });
   console.log(name, errors.length ? "ERR " + errors.join(" | ").slice(0, 300) : "ok");
   await ctx.close();
 }

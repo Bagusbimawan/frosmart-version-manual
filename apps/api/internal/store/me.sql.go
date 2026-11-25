@@ -538,7 +538,7 @@ func (q *Queries) OrderTabCounts(ctx context.Context, userID uuid.UUID) (OrderTa
 
 const promoteOldestAddress = `-- name: PromoteOldestAddress :exec
 UPDATE addresses SET is_default = true
-WHERE id = (SELECT a2.id FROM addresses a2 WHERE a2.user_id = $1::uuid ORDER BY a2.created_at LIMIT 1)
+WHERE id = (SELECT a2.id FROM addresses a2 WHERE a2.user_id = $1::uuid ORDER BY a2.created_at, a2.id LIMIT 1)
 `
 
 func (q *Queries) PromoteOldestAddress(ctx context.Context, userID uuid.UUID) error {
