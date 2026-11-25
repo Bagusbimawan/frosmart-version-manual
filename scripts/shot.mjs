@@ -5,7 +5,8 @@ import { chromium } from "@playwright/test";
 const [outDir, base, ...pages] = process.argv.slice(2);
 const browser = await chromium.launch();
 for (const spec of pages) {
-  const [name, rest] = spec.split("=");
+  const i = spec.indexOf("=");
+  const name = spec.slice(0, i), rest = spec.slice(i + 1);
   const mobile = rest.endsWith("@m");
   const path = mobile ? rest.slice(0, -2) : rest;
   const ctx = await browser.newContext(mobile
