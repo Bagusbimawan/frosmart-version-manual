@@ -20,6 +20,9 @@ import (
 //go:embed seed.sql
 var seedSQL string
 
+//go:embed seed_history.sql
+var seedHistorySQL string
+
 type Seeder struct {
 	Cfg       config.Config
 	Pool      *pgxpool.Pool
@@ -52,6 +55,9 @@ func (s *Seeder) Run(ctx context.Context) error {
 	}
 	if _, err := s.Pool.Exec(ctx, seedSQL); err != nil {
 		return fmt.Errorf("seed.sql: %w", err)
+	}
+	if _, err := s.Pool.Exec(ctx, seedHistorySQL); err != nil {
+		return fmt.Errorf("seed_history.sql: %w", err)
 	}
 	if err := s.seedOwner(ctx); err != nil {
 		return err
@@ -105,7 +111,7 @@ func (s *Seeder) seedAuthUsers(ctx context.Context) error {
 		accts = append(accts, a)
 	}
 	rows.Close()
-	rows, err = s.Pool.Query(ctx, `SELECT id::text, coalesce(email::text, ''), phone, name FROM users WHERE auth_user_id IS NULL`)
+	rows, err = s.Pool.Query(ctx, `SELECT id::text, coalesce(email::text, ''), phone, name FROM users WHERE auth_user_id IS NULL AND email LIKE '%@frosmart.test'`)
 	if err != nil {
 		return err
 	}

@@ -162,3 +162,18 @@ func (s *Supabase) EnsureStorageBucket(ctx context.Context, name string, public 
 	}
 	return err
 }
+
+// UpdateUser mengubah email/HP akun di Supabase Auth (Admin API).
+func (s *Supabase) UpdateUser(ctx context.Context, authUserID string, fields map[string]any) error {
+	err := s.do(ctx, http.MethodPut, "/auth/v1/admin/users/"+authUserID, s.serviceKey, s.serviceKey, fields, nil)
+	var ae *apiError
+	if errors.As(err, &ae) && (ae.Status == 422 || ae.Code == "email_exists" || ae.Code == "phone_exists") {
+		return ErrAlreadyRegistered
+	}
+	return err
+}
+
+// DeleteUser menghapus akun di Supabase Auth.
+func (s *Supabase) DeleteUser(ctx context.Context, authUserID string) error {
+	return s.do(ctx, http.MethodDelete, "/auth/v1/admin/users/"+authUserID, s.serviceKey, s.serviceKey, nil, nil)
+}

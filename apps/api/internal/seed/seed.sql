@@ -10,7 +10,14 @@ INSERT INTO cities (id, name, slug, active, inactive_reason) VALUES
   (4, 'Bekasi',          'bekasi',          true,  NULL),
   (5, 'Tangerang',       'tangerang',       true,  NULL),
   (6, 'Bogor',           'bogor',           false, 'Lama antar dari Jakarta Utara lebih dari 3 jam.'),
-  (7, 'Jakarta Utara',   'jakarta-utara',   true,  NULL)
+  (7, 'Jakarta Utara',   'jakarta-utara',   true,  NULL),
+  (8, 'Jakarta Barat',   'jakarta-barat',   true,  NULL),
+  (9, 'Jakarta Timur',   'jakarta-timur',   true,  NULL)
+ON CONFLICT (id) DO NOTHING;
+-- Di luar Jabodetabek: alamat boleh disimpan, tapi belum terjangkau (Akun--alamat.jpg).
+INSERT INTO cities (id, name, slug, active, in_service_area, inactive_reason) VALUES
+  (20, 'Kab. Karawang', 'kab-karawang', false, false, 'Di luar area layanan Jabodetabek.'),
+  (21, 'Kota Bandung',  'kota-bandung', false, false, 'Di luar area layanan Jabodetabek.')
 ON CONFLICT (id) DO NOTHING;
 SELECT setval('cities_id_seq', (SELECT max(id) FROM cities));
 
@@ -55,16 +62,19 @@ INSERT INTO shipping_rates (origin_city_id, dest_city_id, price, courier_cost_mi
 ON CONFLICT (origin_city_id, dest_city_id) DO NOTHING;
 
 -- Dapur mitra (Admin-Penjual.jpg). Rekening pencairan & skema bagi hasil: NULL (placeholder di UI).
-INSERT INTO kitchens (id, name, slug, pic_name, pic_phone, city_id, pickup_address, status, story, since) VALUES
+INSERT INTO kitchens (id, name, slug, pic_name, pic_phone, city_id, pickup_address, status, story, since, area, short_story, certificates) VALUES
   ('11111111-0000-4000-8000-000000000001', 'Dapur Beku Nusantara', 'dapur-beku-nusantara', 'Bu Ratna', '6281300007781', 3,
    'Jl. Margonda Raya Gg. Mawar No. 3, Beji, Depok', 'aktif',
-   'Dapur rumahan di Beji, Depok. Dimsum dan bakso dibuat harian dalam porsi kecil, lalu dibekukan cepat setelah matang.', '2026-10-01'),
+   'Dapur rumahan milik Bu Ratna di Beji, Depok. Mulai berjualan dimsum ke tetangga sejak 2019, sekarang memasok produk beku — dimsum, bakso, dan siap goreng. Semua dikukus dan dibekukan di hari yang sama.', '2026-10-01',
+   'Beji, Depok', 'Dapur rumahan Bu Ratna di Beji, Depok. Dikukus dan dibekukan di hari yang sama.', '["Halal","PIRT terdaftar","Freezer −20 °C"]'),
   ('11111111-0000-4000-8000-000000000002', 'Frozen Corner Depok', 'frozen-corner-depok', 'Pak Yusuf', '6281300004412', 3,
    'Jl. Nusantara Raya No. 18, Pancoran Mas, Depok', 'aktif',
-   'Spesialis lauk siap masak dan siomay ikan dari Depok.', '2026-10-01'),
+   'Spesialis lauk siap masak dan siomay ikan dari Depok. Semua lauk dimasak dengan bumbu rumahan lalu dibekukan cepat.', '2026-10-01',
+   'Pancoran Mas, Depok', 'Lauk siap masak dan siomay ikan dari Pancoran Mas, Depok.', '["Halal","PIRT terdaftar"]'),
   ('11111111-0000-4000-8000-000000000003', 'Laut Segar Beku', 'laut-segar-beku', 'Bu Lina', '6281300009023', 7,
    'Jl. Muara Baru Ujung, Penjaringan, Jakarta Utara', 'uji_kirim',
-   'Seafood beku dari Muara Baru, dibersihkan dan dikemas vakum.', '2026-11-01')
+   'Seafood beku dari Muara Baru, dibersihkan dan dikemas vakum di hari yang sama dengan pendaratan.', '2026-11-01',
+   'Penjaringan, Jakarta Utara', 'Seafood beku dari Muara Baru, dikemas vakum.', '["Freezer −22 °C"]')
 ON CONFLICT (id) DO NOTHING;
 
 -- Jadwal jemput: Sen–Sab 11.00 · Sen–Jum 13.00 · Sel & Kam 15.00
@@ -148,14 +158,14 @@ ON CONFLICT (id) DO NOTHING;
 
 -- Pembeli demo & alamat. auth_user_id ditautkan oleh seed Go (Supabase Auth).
 INSERT INTO users (id, name, phone, email) VALUES
-  ('44444444-0000-4000-8000-000000000001', 'Rina Marlina', '6281200001234', 'rina@frosmart.test')
+  ('44444444-0000-4000-8000-000000000001', 'Rina Marlina', '6281200003390', 'rina@frosmart.test')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO addresses (id, user_id, label, recipient, phone, city_id, district, postal_code, address, courier_note, is_default) VALUES
-  ('55555555-0000-4000-8000-000000000001', '44444444-0000-4000-8000-000000000001', 'Rumah', 'Rina Marlina', '6281200001234', 1,
-   'Kebayoran Baru', '12160', 'Jl. Wijaya I No. 21, RT 04/RW 02', 'Pagar hitam, titip ke satpam kalau tidak ada orang.', true),
-  ('55555555-0000-4000-8000-000000000002', '44444444-0000-4000-8000-000000000001', 'Rumah orang tua', 'Rina Marlina', '6281200001234', 6,
-   'Bogor Tengah', '16124', 'Jl. Pajajaran No. 8', '', false)
+  ('55555555-0000-4000-8000-000000000001', '44444444-0000-4000-8000-000000000001', 'Rumah', 'Rina Marlina', '6281200003390', 1,
+   'Mampang Prapatan', '12730', 'Jl. Kemang Selatan VIII No. 14, Bangka, Mampang Prapatan', 'Pagar hitam, titip satpam kalau tidak ada orang.', true),
+  ('55555555-0000-4000-8000-000000000002', '44444444-0000-4000-8000-000000000001', 'Kantor', 'Rina Marlina', '6281200003390', 2,
+   'Menteng', '10310', 'Gedung Graha Mandiri Lt. 8, Jl. Imam Bonjol No. 61, Menteng', 'Antar ke resepsionis, jam 09.00–17.00.', false)
 ON CONFLICT (id) DO NOTHING;
 
 -- Admin demo (Pemilik dibuat dari env SEED_ADMIN_OWNER_EMAIL di seed Go).

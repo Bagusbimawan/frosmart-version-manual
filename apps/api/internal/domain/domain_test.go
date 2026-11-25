@@ -98,3 +98,44 @@ func TestRBAC(t *testing.T) {
 		t.Error("pencairan hanya pemilik; CSV bukan katalog")
 	}
 }
+
+func TestSummarizePickup(t *testing.T) {
+	s := SummarizePickup([]int{1, 2, 3, 4, 5, 6}, []string{"11:00:00"})
+	if s.DaysShort != "Sen–Sab" || s.DaysLong != "Senin–Sabtu" || s.Time != "11.00" {
+		t.Errorf("%+v", s)
+	}
+	if s := SummarizePickup([]int{4, 2}, []string{"15:00:00"}); s.DaysShort != "Sel & Kam" {
+		t.Errorf("%+v", s)
+	}
+	if s := SummarizePickup([]int{1, 3, 5}, nil); s.DaysShort != "Sen, Rab & Jum" {
+		t.Errorf("%+v", s)
+	}
+	if got := MonthYear(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), true); got != "Oktober 2026" {
+		t.Error(got)
+	}
+}
+
+func TestNormalizePhone(t *testing.T) {
+	for in, want := range map[string]string{
+		"0812-3456-7890": "6281234567890", "+62 812 3456 7890": "6281234567890", "812 3456 7890": "6281234567890",
+		"6283879357540": "6283879357540",
+	} {
+		if got, ok := NormalizePhone(in); !ok || got != want {
+			t.Errorf("%q → %q %v", in, got, ok)
+		}
+	}
+	for _, bad := range []string{"021-555-1234", "12345", "", "0812"} {
+		if _, ok := NormalizePhone(bad); ok {
+			t.Errorf("%q harus ditolak", bad)
+		}
+	}
+	if MaskPhone("6281200003390") != "0812-xxxx-3390" {
+		t.Error(MaskPhone("6281200003390"))
+	}
+	if e, ok := NormalizeEmail(" Rina.M@Email.com "); !ok || e != "rina.m@email.com" {
+		t.Error(e)
+	}
+	if _, ok := NormalizeEmail("rina@localhost"); ok {
+		t.Error("email tanpa domain titik diterima")
+	}
+}

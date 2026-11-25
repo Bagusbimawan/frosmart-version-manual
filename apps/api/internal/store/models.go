@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Address struct {
@@ -119,28 +118,29 @@ type City struct {
 	Active         bool      `json:"active"`
 	InactiveReason *string   `json:"inactive_reason"`
 	CreatedAt      time.Time `json:"created_at"`
+	InServiceArea  bool      `json:"in_service_area"`
 }
 
 type Complaint struct {
-	ID              uuid.UUID      `json:"id"`
-	ComplaintNo     string         `json:"complaint_no"`
-	OrderID         uuid.UUID      `json:"order_id"`
-	ShipmentID      uuid.UUID      `json:"shipment_id"`
-	UserID          uuid.UUID      `json:"user_id"`
-	Category        string         `json:"category"`
-	Message         string         `json:"message"`
-	TempReportedC   pgtype.Numeric `json:"temp_reported_c"`
-	AffectedItemIds []uuid.UUID    `json:"affected_item_ids"`
-	Status          string         `json:"status"`
-	Decision        *string        `json:"decision"`
-	LiableParty     *string        `json:"liable_party"`
-	Cause           *string        `json:"cause"`
-	DecisionNote    *string        `json:"decision_note"`
-	DecidedBy       *uuid.UUID     `json:"decided_by"`
-	DecidedAt       *time.Time     `json:"decided_at"`
-	DueAt           time.Time      `json:"due_at"`
-	ClosedAt        *time.Time     `json:"closed_at"`
-	CreatedAt       time.Time      `json:"created_at"`
+	ID              uuid.UUID   `json:"id"`
+	ComplaintNo     string      `json:"complaint_no"`
+	OrderID         uuid.UUID   `json:"order_id"`
+	ShipmentID      uuid.UUID   `json:"shipment_id"`
+	UserID          uuid.UUID   `json:"user_id"`
+	Category        string      `json:"category"`
+	Message         string      `json:"message"`
+	TempReportedC   *float64    `json:"temp_reported_c"`
+	AffectedItemIds []uuid.UUID `json:"affected_item_ids"`
+	Status          string      `json:"status"`
+	Decision        *string     `json:"decision"`
+	LiableParty     *string     `json:"liable_party"`
+	Cause           *string     `json:"cause"`
+	DecisionNote    *string     `json:"decision_note"`
+	DecidedBy       *uuid.UUID  `json:"decided_by"`
+	DecidedAt       *time.Time  `json:"decided_at"`
+	DueAt           time.Time   `json:"due_at"`
+	ClosedAt        *time.Time  `json:"closed_at"`
+	CreatedAt       time.Time   `json:"created_at"`
 }
 
 type ComplaintPhoto struct {
@@ -150,10 +150,10 @@ type ComplaintPhoto struct {
 }
 
 type Holiday struct {
-	ID        int64       `json:"id"`
-	Day       pgtype.Date `json:"day"`
-	Note      string      `json:"note"`
-	CreatedAt time.Time   `json:"created_at"`
+	ID        int64     `json:"id"`
+	Day       time.Time `json:"day"`
+	Note      string    `json:"note"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type Kitchen struct {
@@ -173,9 +173,11 @@ type Kitchen struct {
 	Story              string          `json:"story"`
 	Certificates       json.RawMessage `json:"certificates"`
 	CoverUploadID      *uuid.UUID      `json:"cover_upload_id"`
-	Since              pgtype.Date     `json:"since"`
+	Since              *time.Time      `json:"since"`
 	CreatedAt          time.Time       `json:"created_at"`
 	UpdatedAt          time.Time       `json:"updated_at"`
+	Area               string          `json:"area"`
+	ShortStory         string          `json:"short_story"`
 }
 
 type KitchenApplication struct {
@@ -275,21 +277,21 @@ type PaymentProof struct {
 }
 
 type Payout struct {
-	ID                  uuid.UUID   `json:"id"`
-	KitchenID           uuid.UUID   `json:"kitchen_id"`
-	PeriodStart         pgtype.Date `json:"period_start"`
-	PeriodEnd           pgtype.Date `json:"period_end"`
-	ProductValue        int64       `json:"product_value"`
-	KitchenRefunds      int64       `json:"kitchen_refunds"`
-	Deduction           int64       `json:"deduction"`
-	DeductionConfigured bool        `json:"deduction_configured"`
-	KitchenDue          int64       `json:"kitchen_due"`
-	Status              string      `json:"status"`
-	HoldReason          *string     `json:"hold_reason"`
-	ProofUploadID       *uuid.UUID  `json:"proof_upload_id"`
-	PaidBy              *uuid.UUID  `json:"paid_by"`
-	PaidAt              *time.Time  `json:"paid_at"`
-	CreatedAt           time.Time   `json:"created_at"`
+	ID                  uuid.UUID  `json:"id"`
+	KitchenID           uuid.UUID  `json:"kitchen_id"`
+	PeriodStart         time.Time  `json:"period_start"`
+	PeriodEnd           time.Time  `json:"period_end"`
+	ProductValue        int64      `json:"product_value"`
+	KitchenRefunds      int64      `json:"kitchen_refunds"`
+	Deduction           int64      `json:"deduction"`
+	DeductionConfigured bool       `json:"deduction_configured"`
+	KitchenDue          int64      `json:"kitchen_due"`
+	Status              string     `json:"status"`
+	HoldReason          *string    `json:"hold_reason"`
+	ProofUploadID       *uuid.UUID `json:"proof_upload_id"`
+	PaidBy              *uuid.UUID `json:"paid_by"`
+	PaidAt              *time.Time `json:"paid_at"`
+	CreatedAt           time.Time  `json:"created_at"`
 }
 
 type PayoutItem struct {
@@ -300,41 +302,41 @@ type PayoutItem struct {
 }
 
 type PickupSchedule struct {
-	ID        int64       `json:"id"`
-	KitchenID uuid.UUID   `json:"kitchen_id"`
-	Weekday   int16       `json:"weekday"`
-	PickupAt  pgtype.Time `json:"pickup_at"`
+	ID        int64     `json:"id"`
+	KitchenID uuid.UUID `json:"kitchen_id"`
+	Weekday   int16     `json:"weekday"`
+	PickupAt  string    `json:"pickup_at"`
 }
 
 type Product struct {
-	ID              uuid.UUID      `json:"id"`
-	KitchenID       uuid.UUID      `json:"kitchen_id"`
-	CategoryID      int64          `json:"category_id"`
-	Name            string         `json:"name"`
-	Slug            string         `json:"slug"`
-	Description     string         `json:"description"`
-	Ingredients     string         `json:"ingredients"`
-	CookingGuide    string         `json:"cooking_guide"`
-	Price           int64          `json:"price"`
-	Stock           int32          `json:"stock"`
-	MaxPerOrder     int32          `json:"max_per_order"`
-	NetWeight       string         `json:"net_weight"`
-	Contents        string         `json:"contents"`
-	ShipWeightGrams int32          `json:"ship_weight_grams"`
-	StorageTemp     string         `json:"storage_temp"`
-	ShelfLife       string         `json:"shelf_life"`
-	StorageGuide    string         `json:"storage_guide"`
-	HalalCertified  bool           `json:"halal_certified"`
-	PirtNo          *string        `json:"pirt_no"`
-	HalalNo         *string        `json:"halal_no"`
-	IsNew           bool           `json:"is_new"`
-	Status          string         `json:"status"`
-	RatingAvg       pgtype.Numeric `json:"rating_avg"`
-	RatingCount     int32          `json:"rating_count"`
-	SoldCount       int32          `json:"sold_count"`
-	CreatedAt       time.Time      `json:"created_at"`
-	UpdatedAt       time.Time      `json:"updated_at"`
-	Version         int32          `json:"version"`
+	ID              uuid.UUID `json:"id"`
+	KitchenID       uuid.UUID `json:"kitchen_id"`
+	CategoryID      int64     `json:"category_id"`
+	Name            string    `json:"name"`
+	Slug            string    `json:"slug"`
+	Description     string    `json:"description"`
+	Ingredients     string    `json:"ingredients"`
+	CookingGuide    string    `json:"cooking_guide"`
+	Price           int64     `json:"price"`
+	Stock           int32     `json:"stock"`
+	MaxPerOrder     int32     `json:"max_per_order"`
+	NetWeight       string    `json:"net_weight"`
+	Contents        string    `json:"contents"`
+	ShipWeightGrams int32     `json:"ship_weight_grams"`
+	StorageTemp     string    `json:"storage_temp"`
+	ShelfLife       string    `json:"shelf_life"`
+	StorageGuide    string    `json:"storage_guide"`
+	HalalCertified  bool      `json:"halal_certified"`
+	PirtNo          *string   `json:"pirt_no"`
+	HalalNo         *string   `json:"halal_no"`
+	IsNew           bool      `json:"is_new"`
+	Status          string    `json:"status"`
+	RatingAvg       float64   `json:"rating_avg"`
+	RatingCount     int32     `json:"rating_count"`
+	SoldCount       int32     `json:"sold_count"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	Version         int32     `json:"version"`
 }
 
 type ProductImage struct {
@@ -386,6 +388,14 @@ type Review struct {
 	UpdatedAt      time.Time   `json:"updated_at"`
 }
 
+type SearchLog struct {
+	ID          int64      `json:"id"`
+	Query       string     `json:"query"`
+	UserID      *uuid.UUID `json:"user_id"`
+	ResultCount int32      `json:"result_count"`
+	At          time.Time  `json:"at"`
+}
+
 type Setting struct {
 	Key       string          `json:"key"`
 	Value     json.RawMessage `json:"value"`
@@ -426,12 +436,12 @@ type ShipmentPhoto struct {
 }
 
 type ShipmentTempLog struct {
-	ID         int64          `json:"id"`
-	ShipmentID uuid.UUID      `json:"shipment_id"`
-	Stage      string         `json:"stage"`
-	TempC      pgtype.Numeric `json:"temp_c"`
-	RecordedBy *uuid.UUID     `json:"recorded_by"`
-	At         time.Time      `json:"at"`
+	ID         int64      `json:"id"`
+	ShipmentID uuid.UUID  `json:"shipment_id"`
+	Stage      string     `json:"stage"`
+	TempC      float64    `json:"temp_c"`
+	RecordedBy *uuid.UUID `json:"recorded_by"`
+	At         time.Time  `json:"at"`
 }
 
 type ShippingRate struct {
@@ -474,6 +484,8 @@ type User struct {
 	NotifPrefs        json.RawMessage `json:"notif_prefs"`
 	CreatedAt         time.Time       `json:"created_at"`
 	UpdatedAt         time.Time       `json:"updated_at"`
+	PasswordChangedAt *time.Time      `json:"password_changed_at"`
+	DeletedAt         *time.Time      `json:"deleted_at"`
 }
 
 type WaLog struct {

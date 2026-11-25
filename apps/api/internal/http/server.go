@@ -60,9 +60,42 @@ func (s *Server) Routes() http.Handler {
 		r.Use(csrf)
 		r.Get("/health", s.health)
 
+		// Publik: katalog
+		r.Get("/catalog/home", s.catalogHome)
+		r.Get("/categories", s.listCategories)
+		r.Get("/products", s.listProducts)
+		r.Get("/products/{slug}", s.productDetail)
+		r.Get("/kitchens", s.listKitchens)
+		r.Get("/kitchens/{slug}", s.kitchenDetail)
+		r.Get("/reviews", s.listReviews)
+		r.Get("/cities", s.listCities)
+		r.With(rateLimit("suggest", 120, 30)).Get("/search/suggest", s.searchSuggest)
+		r.With(rateLimit("product-request", 10, 5)).Post("/product-requests", s.createProductRequest)
+
+		// Auth pembeli
+		r.Route("/auth", func(r chi.Router) {
+			r.With(rateLimit("register", 5, 5)).Post("/register", s.register)
+			r.With(rateLimit("login", 10, 5)).Post("/login", s.login)
+			r.Post("/logout", s.logout)
+			r.With(rateLimit("refresh", 30, 10)).Post("/refresh", s.refresh)
+			r.With(rateLimit("forgot", 3, 3)).Post("/forgot", s.forgot)
+			r.With(rateLimit("reset", 5, 5)).Post("/reset", s.resetPassword)
+		})
+
 		// Pembeli
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireUser)
+			r.Get("/me", s.getMe)
+			r.Put("/me", s.updateMe)
+			r.With(rateLimit("password", 5, 5)).Post("/me/password", s.changePassword)
+			r.Delete("/me", s.deleteMe)
+			r.Get("/me/addresses", s.listAddresses)
+			r.Post("/me/addresses", s.createAddress)
+			r.Put("/me/addresses/{id}", s.updateAddress)
+			r.Post("/me/addresses/{id}/default", s.setDefaultAddress)
+			r.Delete("/me/addresses/{id}", s.deleteAddress)
+			r.Get("/me/reviews", s.myReviews)
+			r.Post("/reviews", s.createReview)
 			r.With(rateLimit("upload", 20, 10)).Post("/uploads/presign", s.userPresign)
 			r.Post("/uploads/confirm", s.userConfirm)
 			r.Get("/uploads/{id}/url", s.userReadURL)
