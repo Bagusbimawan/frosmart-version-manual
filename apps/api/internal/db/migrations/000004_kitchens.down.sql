@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS shipping_rates CASCADE;
+DROP TABLE IF EXISTS kitchen_applications CASCADE;
+DROP TABLE IF EXISTS pickup_schedules CASCADE;
+DROP TABLE IF EXISTS kitchens CASCADE;

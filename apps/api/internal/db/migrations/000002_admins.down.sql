@@ -1,0 +1,5 @@
+ALTER TABLE settings DROP CONSTRAINT IF EXISTS settings_updated_by_fk;
+DROP TABLE IF EXISTS admin_activity_log CASCADE;
+DROP TABLE IF EXISTS admin_invites CASCADE;
+DROP TABLE IF EXISTS admin_sessions CASCADE;
+DROP TABLE IF EXISTS admins CASCADE;
