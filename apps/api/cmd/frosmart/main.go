@@ -1,0 +1,128 @@
+// Biner tunggal Frosmart API. Mode: serve (default) | worker | migrate | seed.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/frosmart/frosmart-manual/apps/api/internal/auth"
+	"github.com/frosmart/frosmart-manual/apps/api/internal/config"
+	"github.com/frosmart/frosmart-manual/apps/api/internal/db"
+	httpapi "github.com/frosmart/frosmart-manual/apps/api/internal/http"
+	"github.com/frosmart/frosmart-manual/apps/api/internal/domain"
+	"github.com/frosmart/frosmart-manual/apps/api/internal/jobs"
+	"github.com/frosmart/frosmart-manual/apps/api/internal/seed"
+	"github.com/frosmart/frosmart-manual/apps/api/internal/storage"
+	"github.com/hibiken/asynq"
+	"github.com/redis/go-redis/v9"
+)
+
+func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	mode := "serve"
+	if len(os.Args) > 1 {
+		mode = os.Args[1]
+	}
+	fs := flag.NewFlagSet(mode, flag.ExitOnError)
+	assets := fs.String("assets", "../../assets/img/landing", "folder foto contoh untuk seed")
+	_ = fs.Parse(os.Args[min(2, len(os.Args)):])
+
+	if err := run(mode, *assets); err != nil {
+		slog.Error("gagal", "mode", mode, "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(mode, assets string) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if mode == "migrate" {
+		return db.Migrate(cfg.DatabaseURL)
+	}
+
+	pool, err := db.Connect(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	store, err := storage.NewS3(storage.S3Config{
+		Endpoint: cfg.S3Endpoint, Region: cfg.S3Region, AccessKey: cfg.S3AccessKey, SecretKey: cfg.S3SecretKey,
+		UsePathStyle: cfg.S3UsePathStyle, PublicBaseURL: cfg.S3PublicBaseURL,
+	})
+	if err != nil {
+		return err
+	}
+	supa := auth.NewSupabase(cfg.SupabaseURL, cfg.SupabaseAnonKey, cfg.SupabaseServiceRoleKey)
+
+	switch mode {
+	case "seed":
+		if err := db.Migrate(cfg.DatabaseURL); err != nil {
+			return err
+		}
+		return (&seed.Seeder{Cfg: cfg, Pool: pool, Storage: store, Supa: supa, AssetsDir: assets}).Run(ctx)
+
+	case "worker":
+		redisOpt, err := asynq.ParseRedisURI(cfg.RedisURL)
+		if err != nil {
+			return err
+		}
+		w := &jobs.Worker{Pool: pool, Storage: store}
+		srv := asynq.NewServer(redisOpt, asynq.Config{Concurrency: 5})
+		sched := asynq.NewScheduler(redisOpt, &asynq.SchedulerOpts{Location: domain.WIB})
+		for task, spec := range jobs.Schedules() {
+			if _, err := sched.Register(spec, asynq.NewTask(task, nil), asynq.Unique(time.Hour)); err != nil {
+				return err
+			}
+		}
+		if err := sched.Start(); err != nil {
+			return err
+		}
+		defer sched.Shutdown()
+		if err := srv.Start(w.Mux()); err != nil {
+			return err
+		}
+		<-ctx.Done()
+		srv.Shutdown()
+		return nil
+
+	case "serve":
+		if err := db.Migrate(cfg.DatabaseURL); err != nil {
+			return fmt.Errorf("migrasi: %w", err)
+		}
+		var rdb *redis.Client
+		if opt, err := redis.ParseURL(cfg.RedisURL); err == nil {
+			rdb = redis.NewClient(opt)
+			defer rdb.Close()
+		}
+		srv := httpapi.New(httpapi.Deps{
+			Config: cfg, Pool: pool, Redis: rdb, Storage: store, Supabase: supa,
+			Verifier: auth.NewVerifier(cfg.SupabaseURL, cfg.SupabaseJWTSecret),
+		}).HTTPServer()
+		go func() {
+			<-ctx.Done()
+			sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			_ = srv.Shutdown(sctx)
+		}()
+		slog.Info("API berjalan", "addr", cfg.HTTPAddr)
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	}
+	return fmt.Errorf("mode tidak dikenal: %s (serve|worker|migrate|seed)", mode)
+}
