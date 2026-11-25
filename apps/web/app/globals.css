@@ -1,0 +1,8 @@
+@import "tailwindcss";
+@import "@frosmart/ui/theme.css";
+@source "../../../packages/ui/src";
+
+@layer base {
+  body { min-height: 100dvh; }
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+}

@@ -13,3 +13,5 @@ supabase/.branches/
 supabase/.temp/
 playwright-report/
 test-results/
+reference
+next-env.d.ts

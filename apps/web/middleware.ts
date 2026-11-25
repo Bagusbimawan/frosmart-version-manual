@@ -1,0 +1,71 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+const API = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8080";
+
+/** Rute yang wajib login. Tamu diarahkan ke /masuk?next=… */
+const PROTECTED = ["/akun", "/checkout", "/pesanan", "/notifikasi", "/bayar"];
+
+function tokenExpiringSoon(token: string | undefined): boolean {
+  if (!token) return true;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number };
+    return !payload.exp || payload.exp * 1000 < Date.now() + 30_000;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Access token 15 menit. Sebelum Server Component merender, token yang hampir habis diputar lewat
+ * POST /auth/refresh, cookie baru dipasang ke browser DAN ke request yang sedang diproses.
+ */
+export async function middleware(req: NextRequest) {
+  const at = req.cookies.get("fm_at")?.value;
+  const rt = req.cookies.get("fm_rt")?.value;
+  let loggedIn = !!at && !tokenExpiringSoon(at);
+  const setCookies: string[] = [];
+
+  if (!loggedIn && rt) {
+    try {
+      const res = await fetch(`${API}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers: { cookie: `fm_rt=${rt}`, "X-Requested-With": "middleware" },
+      });
+      setCookies.push(...res.headers.getSetCookie());
+      loggedIn = res.ok;
+    } catch {
+      /* API tidak terjangkau: biarkan halaman menangani */
+    }
+  }
+
+  const path = req.nextUrl.pathname;
+  if (!loggedIn && PROTECTED.some((p) => path === p || path.startsWith(p + "/"))) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/masuk";
+    url.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
+    const redirect = NextResponse.redirect(url);
+    setCookies.forEach((c) => redirect.headers.append("set-cookie", c));
+    return redirect;
+  }
+
+  if (setCookies.length === 0) return NextResponse.next();
+
+  // Teruskan token baru ke Server Component pada request ini juga.
+  const fresh = new Map(req.cookies.getAll().map((c) => [c.name, c.value]));
+  for (const c of setCookies) {
+    const [pair] = c.split(";");
+    const [name, ...v] = pair!.split("=");
+    const value = v.join("=");
+    if (/max-age=-1|max-age=0/i.test(c) || value === "") fresh.delete(name!.trim());
+    else fresh.set(name!.trim(), value);
+  }
+  const headers = new Headers(req.headers);
+  headers.set("cookie", [...fresh].map(([k, v]) => `${k}=${v}`).join("; "));
+  const res = NextResponse.next({ request: { headers } });
+  setCookies.forEach((c) => res.headers.append("set-cookie", c));
+  return res;
+}
+
+export const config = {
+  matcher: ["/((?!api/|_next/|brand/|img/|icon.png|favicon.ico|robots.txt).*)"],
+};

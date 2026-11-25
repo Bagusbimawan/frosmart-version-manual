@@ -1,0 +1,189 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Bell, ChevronLeft, House, LayoutGrid, Package, ShoppingCart, User } from "lucide-react";
+import { cn, phoneDisplay, FROSMART_WA } from "@frosmart/ui";
+import { cartCount, useCart } from "@/lib/cart";
+import { SearchBox } from "./SearchBox";
+
+export interface HeaderUser { name: string }
+
+export function initials(name: string) {
+  const p = name.trim().split(/\s+/);
+  return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1]![0] : "")).toUpperCase();
+}
+
+export function shortName(name: string) {
+  const p = name.trim().split(/\s+/);
+  return p.length > 1 ? `${p[0]} ${p[p.length - 1]![0]}.` : name;
+}
+
+/** Jumlah barang di keranjang tamu. Dirender setelah mount supaya tidak beda dengan HTML server. */
+export function useCartCount() {
+  const lines = useCart((s) => s.lines);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted ? cartCount(lines) : 0;
+}
+
+export function CartButton({ className }: { className?: string }) {
+  const n = useCartCount();
+  return (
+    <Link href="/keranjang" className={cn("relative grid size-10 place-items-center rounded-full hover:bg-bg", className)} aria-label={`Keranjang, ${n} barang`}>
+      <ShoppingCart size={21} aria-hidden />
+      {n > 0 ? (
+        <span className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-purple px-1 text-[11px] font-bold text-white">
+          {n > 99 ? "99+" : n}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+function BellButton() {
+  return (
+    <Link href="/notifikasi" className="grid size-10 place-items-center rounded-full hover:bg-bg" aria-label="Notifikasi">
+      <Bell size={21} aria-hidden />
+    </Link>
+  );
+}
+
+const NAV = [
+  { href: "/", label: "Belanja", match: (p: string) => p === "/" || p.startsWith("/p/") || p.startsWith("/dapur") || p.startsWith("/cari") },
+  { href: "/kategori", label: "Kategori", match: (p: string) => p.startsWith("/kategori") },
+  { href: "/pesanan", label: "Pesanan saya", match: (p: string) => p.startsWith("/pesanan") },
+];
+
+/** Header desktop (≥ 640 px). */
+export function DesktopHeader({ user }: { user: HeaderUser | null }) {
+  const path = usePathname();
+  return (
+    <header className="sticky top-0 z-30 hidden border-b border-line bg-white sm:block">
+      <div className="mx-auto flex h-[72px] max-w-[1280px] items-center gap-8 px-6 lg:px-0">
+        <Link href="/" aria-label="Frosmart, ke beranda" className="shrink-0">
+          <Image src="/brand/logo-full.png" alt="Frosmart" width={161} height={40} priority className="h-10 w-auto" />
+        </Link>
+        <nav aria-label="Utama" className="flex items-center gap-6">
+          {NAV.map((n) => {
+            const active = n.match(path);
+            return (
+              <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}
+                className={cn("whitespace-nowrap py-1 text-[15px] font-semibold", active ? "border-b-2 border-purple text-purple" : "text-ink hover:text-purple")}>
+                {n.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="max-w-[460px] flex-1">
+          <SearchBox />
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <BellButton />
+          <CartButton />
+          {user ? (
+            <Link href="/akun" className="ml-2 flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 hover:bg-bg">
+              <span className="grid size-9 place-items-center rounded-full bg-purple-soft text-sm font-bold text-purple">{initials(user.name)}</span>
+              <span className="whitespace-nowrap text-[15px] font-bold">{shortName(user.name)}</span>
+            </Link>
+          ) : (
+            <Link href="/masuk" className="ml-2 rounded-[11px] border border-ink/80 px-4 py-2 text-sm font-bold hover:bg-bg">Masuk</Link>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** Header mobile halaman Belanja: logo, lonceng, keranjang, lalu kolom cari. */
+export function MobileHomeHeader() {
+  return (
+    <header className="sticky top-0 z-30 border-b border-line bg-white px-4 pb-3 pt-3 sm:hidden">
+      <div className="flex items-center justify-between">
+        <Link href="/" aria-label="Frosmart, ke beranda">
+          <Image src="/brand/logo-full.png" alt="Frosmart" width={129} height={32} priority className="h-8 w-auto" />
+        </Link>
+        <div className="flex items-center">
+          <BellButton />
+          <CartButton />
+        </div>
+      </div>
+      <Link href="/cari" className="mt-3 flex h-11 items-center gap-2.5 rounded-full bg-[#f1f0ee] px-4 text-[15px] text-muted">
+        <SearchIconSmall />Cari dimsum, bakso, udang…
+      </Link>
+    </header>
+  );
+}
+
+function SearchIconSmall() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+  );
+}
+
+/** Header mobile dengan tombol kembali (halaman dalam). */
+export function MobileBackHeader({ title, showCart, backHref }: { title: string; showCart?: boolean; backHref?: string }) {
+  const router = useRouter();
+  return (
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-white px-2 sm:hidden">
+      <button
+        type="button"
+        aria-label="Kembali"
+        onClick={() => (backHref ? router.push(backHref) : window.history.length > 1 ? router.back() : router.push("/"))}
+        className="grid size-10 place-items-center rounded-full hover:bg-bg"
+      >
+        <ChevronLeft size={22} aria-hidden />
+      </button>
+      <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold">{title}</h1>
+      {showCart ? <CartButton /> : null}
+    </header>
+  );
+}
+
+const TABS = [
+  { href: "/", label: "Belanja", icon: House, match: (p: string) => p === "/" || p.startsWith("/dapur") },
+  { href: "/kategori", label: "Kategori", icon: LayoutGrid, match: (p: string) => p.startsWith("/kategori") },
+  { href: "/pesanan", label: "Pesanan", icon: Package, match: (p: string) => p === "/pesanan" },
+  { href: "/akun", label: "Akun", icon: User, match: (p: string) => p === "/akun" },
+];
+
+/** Tab bar bawah (mobile). Hanya di halaman utama; halaman dalam memakai header kembali. */
+export function TabBar() {
+  const path = usePathname();
+  const show = path === "/" || path === "/akun" || path === "/pesanan" || path.startsWith("/kategori") || path.startsWith("/dapur/");
+  if (!show) return null;
+  return (
+    <>
+      <div className="h-[68px] sm:hidden" aria-hidden />
+      <nav aria-label="Navigasi bawah" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
+        {TABS.map((t) => {
+          const active = t.match(path);
+          const Icon = t.icon;
+          return (
+            <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined}
+              className={cn("flex h-[68px] flex-col items-center justify-center gap-1 text-xs font-bold", active ? "text-purple" : "text-muted")}>
+              <Icon size={22} aria-hidden />
+              {t.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </>
+  );
+}
+
+export function Footer() {
+  return (
+    <footer className="mt-16 hidden bg-ink text-white sm:block">
+      <div className="mx-auto flex max-w-[1280px] items-center gap-6 px-6 py-8 lg:px-0">
+        <Image src="/brand/logo-full-white.png" alt="Frosmart" width={113} height={28} className="h-7 w-auto" />
+        <p className="text-sm text-white/75">Frozen food dari dapur UMKM · pengiriman berpendingin Jabodetabek</p>
+        <a href={`https://wa.me/${FROSMART_WA}`} target="_blank" rel="noopener noreferrer" className="ml-auto text-sm font-bold hover:underline">
+          WhatsApp {phoneDisplay(FROSMART_WA)}
+        </a>
+      </div>
+    </footer>
+  );
+}
