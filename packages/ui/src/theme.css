@@ -1,0 +1,93 @@
+/*
+ * Token Frosmart (Tailwind v4). Dipakai apps/web & apps/admin:
+ *   @import "tailwindcss";
+ *   @import "@frosmart/ui/theme.css";
+ *   @source "../../../packages/ui/src";
+ * Font dimuat di tiap app lewat next/font/google dan diekspos sebagai CSS variable:
+ *   --font-bricolage, --font-figtree, --font-plex-mono.
+ */
+@theme {
+  --color-purple: #6d28d9;
+  --color-purple-dark: #2a1458;
+  --color-purple-soft: #f1ecfd;
+  --color-yellow: #ffc83a;
+  --color-yellow-soft: #fff4d4;
+  --color-ice: #e7f1f7;
+  --color-ice-ink: #1d4a66;
+  --color-ink: #1c1a27;
+  --color-muted: #625e73;
+  --color-line: #e8e5ee;
+  --color-bg: #f8f7f4;
+  --color-paper: #fffdf8;
+  --color-admin-bg: #f4f3f7;
+  --color-success: #0b7a43;
+  --color-success-soft: #e3f5ea;
+  --color-warn: #9a4508;
+  --color-warn-soft: #fff1e6;
+  --color-danger: #b42318;
+  --color-wa: #1faf55;
+  /* Turunan untuk teks di atas warna lembut (kontras ≥ 4.5:1). */
+  --color-yellow-ink: #6b4a00;
+  --color-danger-soft: #fdecea;
+
+  --font-display: var(--font-bricolage), "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: var(--font-figtree), "Figtree", system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-btn: 11px;
+  --radius-card: 16px;
+  --radius-pill: 999px;
+
+  --shadow-pop: 0 12px 32px -12px rgb(28 26 39 / 0.28);
+  --shadow-slip: 0 10px 24px -14px rgb(28 26 39 / 0.45);
+
+  --animate-sheet-up: sheet-up 0.22s ease-out;
+  --animate-toast-in: toast-in 0.2s ease-out;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-bg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-purple);
+    outline-offset: 2px;
+  }
+}
+
+@utility font-heading {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+@utility num {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
