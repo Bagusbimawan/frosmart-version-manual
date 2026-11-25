@@ -1,0 +1,98 @@
+# Model data & API (usulan awal)
+
+Rancangan ini boleh disempurnakan. Buat spesifikasi OpenAPI di `apps/api/openapi.yaml`, lalu generate tipe TypeScript untuk web dan admin.
+
+## Tabel inti (PostgreSQL)
+Uang disimpan sebagai `bigint` rupiah. Waktu disimpan sebagai `timestamptz` (UTC) dan ditampilkan dalam WIB.
+
+**Pembeli & akun**
+- `users`: nama, phone (unik), email (unik, nullable), password_hash, status (aktif/diblokir), refund_bank_name, refund_account_no, refund_account_name
+- `addresses`: user_id, label, penerima, phone, city_id, kode_pos, alamat, catatan_kurir, is_default
+- `refresh_tokens`, `password_resets`
+
+**Admin**
+- `admins`: nama, email, password_hash, role (`owner|ops|catalog`), status, failed_attempts, locked_until, last_login_at
+- `admin_sessions`, `admin_invites`
+- `admin_activity_log`: admin_id, action, entity, entity_id, before/after jsonb, ip, at
+
+**Katalog & dapur**
+- `kitchens`: nama, slug, pic_name, pic_phone, city_id, alamat_pickup, status (`uji_kirim|aktif|nonaktif`), payout_bank (nullable), revenue_share_note, revenue_share_config jsonb (nullable), cerita, sertifikat
+- `kitchen_applications`: data form kemitraan, stage, checklist jsonb, catatan, rejected_reason
+- `categories`
+- `products`: kitchen_id, category_id, nama, slug, deskripsi, komposisi, cara_masak, harga, stok, max_per_order, berat_bersih, isi, berat_kirim_gram, suhu_simpan, masa_simpan, no_pirt, no_halal, status (`draf|tayang|arsip`)
+- `product_images`, `product_requests` (kata kunci, user_id, city, status)
+- `reviews`: order_item_id, user_id, rating, tags[], teks, foto[], status (`tinjau|tayang|disembunyikan`), flag_reason, balasan_admin
+
+**Keranjang & pesanan**
+- `carts`, `cart_items`
+- `orders`: order_no (`ORD-YYMMDD-NNNN`), user_id, address snapshot jsonb, subtotal, ongkir_total, unique_code, total_transfer, payment_status, pay_deadline, paid_at, verified_by, cancelled_reason
+- `order_items`: snapshot nama/harga/foto
+- `shipments`: order_id, kitchen_id, seq (1..n), status, ongkir_ditagih, biaya_kurir_aktual, pickup_at, no_resi, kurir_nama, kurir_hp, eta, delivered_at
+- `shipment_temp_logs`: shipment_id, tahap (`jemput|perjalanan|tiba`), suhu numeric(4,1), dicatat_oleh, at
+- `shipment_photos`: shipment_id, jenis (`dapur_segel|di_box|serah|diterima`), upload_id
+- `payment_proofs`: order_id, upload_id, bank_pengirim, nama_pengirim, nominal_diklaim, status (`menunggu|diterima|ditolak`), reject_reason, reject_note, reviewed_by, reviewed_at
+- `order_events`: order_id, shipment_id nullable, actor_type, actor_id, type, pesan, at
+- `notifications`: user_id, kind, judul, isi, link, read_at
+
+**Komplain, refund & pencairan**
+- `complaints`: no (`KMP-…`), order_id, shipment_id, kategori, pesan, suhu_dilaporkan, status (`baru|diproses|selesai|ditolak`), keputusan, penanggung, penyebab, due_at
+- `complaint_photos`, `refunds`: complaint_id/order_id, nominal, ke_rekening snapshot, upload_id bukti, status, by, at
+- `payouts`: kitchen_id, periode_mulai/akhir, nilai_produk, refund_dapur, potongan, hak_dapur, status (`siap|ditahan|dibayar`), bukti upload_id, paid_by, paid_at
+- `payout_items`
+
+**Pengaturan & pengiriman**
+- `bank_accounts`: bank, no_rek, atas_nama, urutan, aktif
+- `settings` (key/value jsonb): batas transfer, jam verifikasi, auto-complete, kode unik on/off, wa_templates, ongkir rules
+- `cities` (aktif, lama antar)
+- `shipping_rates` (origin_city → dest_city, tarif, perkiraan biaya kurir, lama antar)
+- `pickup_schedules` (kitchen_id, hari, jam)
+- `holidays`
+- `wa_logs`
+- `uploads` (key S3, mime, size, owner_type/id, private bool)
+
+## Endpoint (ringkas)
+Prefix `/api/v1`. Respons error: `{ "error": { "code", "message" } }` dalam Bahasa Indonesia.
+
+**Publik / pembeli**
+```
+GET  /catalog/home | /categories | /products?category=&kitchen=&q=&halal=&in_stock=&sort=&page= | /products/{slug} | /kitchens/{slug}
+GET  /search/suggest?q=                       POST /product-requests
+POST /auth/register | /auth/login | /auth/refresh | /auth/logout | /auth/forgot | /auth/reset
+GET/PUT /me   GET/POST/PUT/DELETE /me/addresses   GET /cities
+GET/PUT /cart   POST /cart/items   PATCH/DELETE /cart/items/{id}   POST /cart/merge
+POST /checkout/quote   POST /orders                    (409 kalau stok berubah)
+GET  /orders?tab=&q=   GET /orders/{no}   POST /orders/{no}/cancel   POST /orders/{no}/shipments/{n}/received
+GET  /orders/{no}/payment   (rekening aktif, nominal, deadline)
+POST /uploads/presign  →  { url, key }        POST /uploads/{key}/confirm
+POST /orders/{no}/payment-proofs              (upload_id, bank, nama, nominal)
+POST /orders/{no}/complaints   POST /reviews  GET /me/reviews
+GET  /notifications   POST /notifications/read-all
+POST /public/kitchen-applications
+```
+
+**Admin** (`/admin/...`, cookie admin, cek peran)
+```
+POST /admin/auth/login | logout   GET /admin/me
+GET  /admin/dashboard
+GET  /admin/payment-proofs?status=   POST /admin/payment-proofs/{id}/accept | /reject
+GET  /admin/orders?tab=&kitchen=&date=&q=   GET /admin/orders/{no}   POST /admin/orders/{no}/cancel   POST /admin/orders/{no}/notes
+PATCH /admin/shipments/{id}   (status, resi, kurir, suhu[], foto[], biaya_aktual)
+GET/POST /admin/complaints   POST /admin/complaints/{id}/decide | /refund | /close
+CRUD /admin/products   CRUD /admin/kitchens   GET/PATCH /admin/kitchen-applications/{id}
+GET  /admin/payouts?period=   POST /admin/payouts/{id}/pay | /hold
+GET  /admin/users  GET /admin/users/{id}  POST /admin/users/{id}/block
+GET  /admin/reviews?status=   POST /admin/reviews/{id}/publish | /hide | /reply
+CRUD /admin/bank-accounts   GET/PUT /admin/settings
+CRUD /admin/shipping-rates  /admin/cities  /admin/pickup-schedules  /admin/holidays   GET/PATCH /admin/product-requests
+GET  /admin/reports?from=&to=&kitchen=   GET /admin/reports/export.csv
+CRUD /admin/admins (owner)   GET /admin/activity
+POST /admin/wa-logs   (catat "WA dibuka")
+```
+
+## Seed (data contoh dari screenshot)
+- 3 dapur: Dapur Beku Nusantara (Depok), Frozen Corner Depok, Laut Segar Beku (Jakarta Utara, status uji kirim).
+- 8 produk seperti di `Belanja.jpg`.
+- Pembeli demo: Rina Marlina, dengan pesanan contoh di setiap status.
+- Admin demo per peran: Pemilik, Dewi (operasional), Nadia (katalog). Kata sandinya dari env seed, bukan di repo.
+- 2 rekening placeholder (`[NAMA BANK 1]`, `[NOMOR REKENING]`, `[NAMA PEMILIK REKENING]`).
+- Tarif ongkir contoh, jadwal jemput contoh, 2 pengajuan dapur, dan 3 komplain contoh.
