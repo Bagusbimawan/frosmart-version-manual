@@ -1,5 +1,8 @@
+/* Tailwind v4 + token Frosmart (packages/ui). Path relatif supaya terbaca Next.js, editor, dan tool lain. */
 @import "tailwindcss";
-@import "@frosmart/ui/theme.css";
+@import "../../../packages/ui/src/theme.css";
+
+/* Kelas Tailwind yang dipakai komponen di packages/ui ikut di-generate. */
 @source "../../../packages/ui/src";
 
 @layer base {
