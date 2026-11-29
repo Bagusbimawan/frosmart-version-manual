@@ -118,8 +118,8 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (Creat
 }
 
 const createOrderItem = `-- name: CreateOrderItem :exec
-INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams, position)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type CreateOrderItemParams struct {
@@ -132,6 +132,7 @@ type CreateOrderItemParams struct {
 	UnitPrice       int64     `json:"unit_price"`
 	Qty             int32     `json:"qty"`
 	ShipWeightGrams int32     `json:"ship_weight_grams"`
+	Position        int32     `json:"position"`
 }
 
 func (q *Queries) CreateOrderItem(ctx context.Context, arg CreateOrderItemParams) error {
@@ -145,6 +146,7 @@ func (q *Queries) CreateOrderItem(ctx context.Context, arg CreateOrderItemParams
 		arg.UnitPrice,
 		arg.Qty,
 		arg.ShipWeightGrams,
+		arg.Position,
 	)
 	return err
 }
@@ -436,9 +438,9 @@ SELECT oi.id, oi.shipment_id, oi.product_id, oi.product_name, oi.variant_label, 
        coalesce(oi.product_image_key,
          (SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
           WHERE pi.product_id = oi.product_id ORDER BY pi.sort_order LIMIT 1), '')::text AS image
-FROM order_items oi JOIN products p ON p.id = oi.product_id
+FROM order_items oi JOIN products p ON p.id = oi.product_id JOIN shipments s ON s.id = oi.shipment_id
 WHERE oi.order_id = $1
-ORDER BY oi.id
+ORDER BY s.seq, oi.position, oi.product_name
 `
 
 type ListOrderItemsRow struct {

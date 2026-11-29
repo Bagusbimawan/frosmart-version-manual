@@ -259,6 +259,7 @@ type OrderItem struct {
 	UnitPrice       int64     `json:"unit_price"`
 	Qty             int32     `json:"qty"`
 	ShipWeightGrams int32     `json:"ship_weight_grams"`
+	Position        int32     `json:"position"`
 }
 
 type PaymentProof struct {

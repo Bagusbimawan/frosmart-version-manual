@@ -20,6 +20,7 @@ var (
 	pDimsum = uuid.MustParse("33333333-0000-4000-8000-000000000001")
 	pBakso  = uuid.MustParse("33333333-0000-4000-8000-000000000002")
 	pSiomay = uuid.MustParse("33333333-0000-4000-8000-000000000003")
+	pUdang  = uuid.MustParse("33333333-0000-4000-8000-000000000007") // stok 0 (habis)
 )
 
 // Butuh Postgres: TEST_DATABASE_URL. Seed katalog dipakai sebagai data.
@@ -45,8 +46,8 @@ func setupShop(t *testing.T) (*Shop, *pgxpool.Pool) {
 	if _, err := pool.Exec(ctx, string(seed)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE products SET stock = CASE WHEN id = $2 THEN 3 ELSE 50 END WHERE id = ANY($1)`,
-		[]uuid.UUID{pDimsum, pBakso, pSiomay}, pSiomay); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE products SET stock = CASE WHEN id = $2 THEN 3 WHEN id = $3 THEN 0 ELSE 50 END WHERE id = ANY($1)`,
+		[]uuid.UUID{pDimsum, pBakso, pSiomay, pUdang}, pSiomay, pUdang); err != nil {
 		t.Fatal(err)
 	}
 	return &Shop{Pool: pool, Q: store.New(pool), Img: func(s string) string { return s }}, pool
@@ -232,7 +233,8 @@ func TestExpireRestoresStock(t *testing.T) {
 	shop, pool := setupShop(t)
 	ctx := context.Background()
 	uid, aid := newBuyer(t, pool)
-	if _, err := shop.ReplaceCart(ctx, uid, []CartLineIn{{ProductID: pDimsum, Qty: 3}}); err != nil {
+	// Udang (stok habis, tetap tercentang di keranjang) tidak ikut checkout dan tidak menggagalkan pesanan.
+	if _, err := shop.ReplaceCart(ctx, uid, []CartLineIn{{ProductID: pDimsum, Qty: 3}, {ProductID: pUdang, Qty: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	q, err := shop.Quote(ctx, uid, aid)
@@ -246,6 +248,9 @@ func TestExpireRestoresStock(t *testing.T) {
 	}
 	if stock(t, pool, pDimsum) != before-3 {
 		t.Fatal("stok tidak berkurang")
+	}
+	if v, _ := shop.GetCart(ctx, uid); v.TotalQty != 1 || v.Kitchens[0].Items[0].ProductID != pUdang {
+		t.Fatalf("barang habis harus tetap di keranjang: %+v", v)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE orders SET pay_deadline = now() - interval '1 minute' WHERE order_no = $1`, res.OrderNo); err != nil {
 		t.Fatal(err)
@@ -301,7 +306,7 @@ func TestCheckoutStockRace(t *testing.T) {
 			switch code(err) {
 			case "":
 				okCount++
-			case "stock_changed":
+			case "stock_changed", "price_changed", "cart_empty":
 				conflicts++
 			default:
 				t.Errorf("error tak terduga: %v", err)

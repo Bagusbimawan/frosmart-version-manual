@@ -23,8 +23,8 @@ VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id;
 
 -- name: CreateOrderItem :exec
-INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams, position)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
 
 -- name: DecrementStock :exec
 UPDATE products SET stock = stock - sqlc.arg(qty)::int, updated_at = now() WHERE id = sqlc.arg(id);
@@ -55,9 +55,9 @@ SELECT oi.id, oi.shipment_id, oi.product_id, oi.product_name, oi.variant_label, 
        coalesce(oi.product_image_key,
          (SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
           WHERE pi.product_id = oi.product_id ORDER BY pi.sort_order LIMIT 1), '')::text AS image
-FROM order_items oi JOIN products p ON p.id = oi.product_id
+FROM order_items oi JOIN products p ON p.id = oi.product_id JOIN shipments s ON s.id = oi.shipment_id
 WHERE oi.order_id = $1
-ORDER BY oi.id;
+ORDER BY s.seq, oi.position, oi.product_name;
 
 -- name: ListOrderShipments :many
 SELECT s.id, s.seq, s.status, s.shipping_charged, s.kitchen_id, k.name AS kitchen_name, k.slug AS kitchen_slug, ci.name AS kitchen_city

@@ -182,13 +182,12 @@ func (s *Shop) CreateOrder(ctx context.Context, userID, addressID uuid.UUID, exp
 		if err != nil {
 			return err
 		}
-		// Barang terpilih yang stoknya berubah sejak dilihat → minta pembeli cek ulang.
+		// Barang yang tidak tersedia memang tidak ikut checkout (sama seperti di ringkasan).
+		// Barang tersedia yang qty-nya harus diturunkan karena stok berkurang → minta pembeli cek ulang.
 		for _, k := range cart.Kitchens {
 			for _, it := range k.Items {
-				for _, l := range lines {
-					if l.ProductID == it.ProductID && l.isSelected() && (!it.Available || it.Adjusted) {
-						return userErr(409, "stock_changed", fmt.Sprintf("Stok %s berubah. Cek lagi keranjangmu.", it.Name))
-					}
+				if it.Selected && it.Adjusted {
+					return userErr(409, "stock_changed", fmt.Sprintf("Stok %s berubah. Cek lagi keranjangmu.", it.Name))
 				}
 			}
 		}
@@ -197,7 +196,7 @@ func (s *Shop) CreateOrder(ctx context.Context, userID, addressID uuid.UUID, exp
 			return err
 		}
 		if expectedTotal != qt.Total {
-			return userErr(409, "price_changed", "Harga atau ongkir berubah. Cek ringkasan terbaru sebelum membuat pesanan.")
+			return userErr(409, "price_changed", "Harga, stok, atau ongkir berubah. Cek ringkasan terbaru sebelum membuat pesanan.")
 		}
 
 		seq, err := q.NextOrderSeq(ctx)
@@ -237,6 +236,7 @@ func (s *Shop) CreateOrder(ctx context.Context, userID, addressID uuid.UUID, exp
 			break
 		}
 
+		pos := int32(0)
 		for _, sh := range qt.Shipments {
 			shipID, err := q.CreateShipment(ctx, store.CreateShipmentParams{
 				OrderID: order.ID, KitchenID: sh.Kitchen.ID, Seq: int16(sh.Seq), ShippingCharged: sh.Fee,
@@ -248,10 +248,11 @@ func (s *Shop) CreateOrder(ctx context.Context, userID, addressID uuid.UUID, exp
 			for _, it := range sh.Kitchen.Items {
 				if err := q.CreateOrderItem(ctx, store.CreateOrderItemParams{
 					OrderID: order.ID, ShipmentID: shipID, ProductID: it.ProductID, ProductName: it.Name,
-					VariantLabel: it.NetWeight, UnitPrice: it.Price, Qty: int32(it.Qty), ShipWeightGrams: it.shipWeight * int32(it.Qty),
+					VariantLabel: it.NetWeight, UnitPrice: it.Price, Qty: int32(it.Qty), ShipWeightGrams: it.shipWeight * int32(it.Qty), Position: pos,
 				}); err != nil {
 					return err
 				}
+				pos++
 				if err := q.DecrementStock(ctx, store.DecrementStockParams{ID: it.ProductID, Qty: int32(it.Qty)}); err != nil {
 					return err
 				}
@@ -261,7 +262,13 @@ func (s *Shop) CreateOrder(ctx context.Context, userID, addressID uuid.UUID, exp
 		if err != nil {
 			return err
 		}
-		if err := q.DeleteCartProducts(ctx, store.DeleteCartProductsParams{CartID: cartID, ProductIds: ids}); err != nil {
+		var ordered []uuid.UUID
+		for _, sh := range qt.Shipments {
+			for _, it := range sh.Kitchen.Items {
+				ordered = append(ordered, it.ProductID)
+			}
+		}
+		if err := q.DeleteCartProducts(ctx, store.DeleteCartProductsParams{CartID: cartID, ProductIds: ordered}); err != nil {
 			return err
 		}
 		total := qt.Total
