@@ -199,6 +199,51 @@ BEGIN
       ('dddddddd-0000-4000-8000-000000000010', 'pembeli', hendra, 'bukti_dikirim', 'Bukti transfer dikirim: Rp188.403 dari Hendra Kusuma (BRI).', now() - interval '5 minutes');
   END IF;
 
+  -- Komplain & ulasan contoh (Admin-Komplain, Admin-Pembeli--ulasan).
+  IF sinta IS NOT NULL AND hendra IS NOT NULL THEN
+    -- Sinta: siomay tiba mencair → komplain baru.
+    INSERT INTO orders (id, order_no, user_id, address_snapshot, subtotal, shipping_total, unique_code, total_transfer, payment_status, pay_deadline, paid_at, created_at)
+    VALUES ('dddddddd-0000-4000-8000-000000000011', 'ORD-' || d || '-9061', sinta, addr, 54000, 18000, 122, 72122, 'dibayar', now(), now() - interval '9 hours', now() - interval '10 hours');
+    INSERT INTO shipments (id, order_id, kitchen_id, seq, status, shipping_charged, ship_weight_grams, duration_minutes, pickup_at, shipped_at, delivered_at, delivered_by_type, courier_name, courier_phone, tracking_no, courier_cost_actual)
+    VALUES ('dddddddd-1000-4000-8000-000000000013', 'dddddddd-0000-4000-8000-000000000011', k2, 1, 'bermasalah', 18000, 700, 120, now() - interval '6 hours', now() - interval '6 hours',
+            now() - interval '1 hour 40 minutes', 'pembeli', 'Rudi', '6281300001190', '[NO. RESI DARI ADMIN]', 17000);
+    INSERT INTO order_items (id, order_id, shipment_id, product_id, product_name, variant_label, unit_price, qty, ship_weight_grams, position)
+    VALUES ('dddddddd-2000-4000-8000-000000000001', 'dddddddd-0000-4000-8000-000000000011', 'dddddddd-1000-4000-8000-000000000013', p_siomay, 'Siomay Ikan Tenggiri', '500 gr', 54000, 1, 700, 0);
+    INSERT INTO shipment_temp_logs (shipment_id, stage, temp_c, at) VALUES
+      ('dddddddd-1000-4000-8000-000000000013', 'jemput', -18.7, now() - interval '6 hours'),
+      ('dddddddd-1000-4000-8000-000000000013', 'perjalanan', -15.1, now() - interval '4 hours'),
+      ('dddddddd-1000-4000-8000-000000000013', 'tiba', -4.0, now() - interval '1 hour 40 minutes');
+    INSERT INTO uploads (id, bucket, object_key, purpose, mime, size_bytes, owner_type, owner_id, is_private, status, confirmed_at) VALUES
+      ('eeeeeeee-0000-4000-8000-000000000021', 'frosmart-private', 'seed/demo/komplain/proof-paket.jpg', 'complaint_photo', 'image/jpeg', 1, 'user', sinta, true, 'confirmed', now()),
+      ('eeeeeeee-0000-4000-8000-000000000022', 'frosmart-private', 'seed/demo/komplain/proof-box.jpg', 'complaint_photo', 'image/jpeg', 1, 'user', sinta, true, 'confirmed', now())
+    ON CONFLICT DO NOTHING;
+    INSERT INTO complaints (id, complaint_no, order_id, shipment_id, user_id, category, message, temp_reported_c, affected_item_ids, status, due_at, created_at)
+    VALUES ('dddddddd-3000-4000-8000-000000000001', 'KMP-' || d || '-9012', 'dddddddd-0000-4000-8000-000000000011', 'dddddddd-1000-4000-8000-000000000013', sinta,
+            'Produk mencair saat tiba', 'Paket sampai jam 15.40, siomaynya sudah lembek dan box-nya berembun. Ice gel sudah cair semua.', -4.0,
+            ARRAY['dddddddd-2000-4000-8000-000000000001'::uuid], 'baru', now() + interval '22 hours', now() - interval '1 hour 30 minutes');
+    INSERT INTO complaint_photos (complaint_id, upload_id) VALUES
+      ('dddddddd-3000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000021'),
+      ('dddddddd-3000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000022');
+    INSERT INTO order_events (order_id, actor_type, actor_id, type, message, at) VALUES
+      ('dddddddd-0000-4000-8000-000000000011', 'pembeli', sinta, 'komplain', 'Pembeli melaporkan masalah kiriman 1: Produk mencair saat tiba.', now() - interval '1 hour 30 minutes');
+
+    -- Hendra: bakso selesai → ulasan 2 bintang menunggu tinjau; Sinta & Rina: ulasan lain.
+    INSERT INTO orders (id, order_no, user_id, address_snapshot, subtotal, shipping_total, unique_code, total_transfer, payment_status, pay_deadline, paid_at, completed_at, created_at)
+    VALUES ('dddddddd-0000-4000-8000-000000000012', 'ORD-' || d || '-9062', hendra, addr, 152000, 36000, 233, 188233, 'dibayar', now(), now() - interval '4 days', now() - interval '1 day', now() - interval '4 days');
+    INSERT INTO shipments (id, order_id, kitchen_id, seq, status, shipping_charged, ship_weight_grams, duration_minutes, delivered_at, completed_at)
+    VALUES ('dddddddd-1000-4000-8000-000000000014', 'dddddddd-0000-4000-8000-000000000012', k1, 1, 'selesai', 18000, 600, 120, now() - interval '3 days', now() - interval '1 day'),
+           ('dddddddd-1000-4000-8000-000000000015', 'dddddddd-0000-4000-8000-000000000012', k2, 2, 'selesai', 18000, 700, 120, now() - interval '3 days', now() - interval '1 day');
+    INSERT INTO order_items (id, order_id, shipment_id, product_id, product_name, variant_label, unit_price, qty, ship_weight_grams, position) VALUES
+      ('dddddddd-2000-4000-8000-000000000002', 'dddddddd-0000-4000-8000-000000000012', 'dddddddd-1000-4000-8000-000000000014', p_bakso, 'Bakso Sapi Premium', '500 gr', 45000, 1, 600, 0),
+      ('dddddddd-2000-4000-8000-000000000003', 'dddddddd-0000-4000-8000-000000000012', 'dddddddd-1000-4000-8000-000000000014', p_dimsum, 'Dimsum Ayam Isi 20', '500 gr', 62000, 1, 600, 1),
+      ('dddddddd-2000-4000-8000-000000000004', 'dddddddd-0000-4000-8000-000000000012', 'dddddddd-1000-4000-8000-000000000015', p_siomay, 'Siomay Ikan Tenggiri', '500 gr', 45000, 1, 700, 2);
+    INSERT INTO reviews (order_item_id, product_id, user_id, rating, tags, body, photo_upload_ids, status, flag_reason, created_at) VALUES
+      ('dddddddd-2000-4000-8000-000000000004', p_siomay, sinta, 5, ARRAY['Tiba masih beku','Rasa enak'], 'Sampai masih keras beku, kulitnya lembut. Anak-anak suka banget.',
+       ARRAY['eeeeeeee-0000-4000-8000-000000000021'::uuid, 'eeeeeeee-0000-4000-8000-000000000022'::uuid], 'tinjau', NULL, now() - interval '5 hours'),
+      ('dddddddd-2000-4000-8000-000000000002', p_bakso, hendra, 2, '{}', 'Rasanya oke tapi datangnya telat 3 jam, bakso agak lembek. Tolong kurirnya diperbaiki.', '{}', 'tinjau', NULL, now() - interval '4 hours'),
+      ('dddddddd-2000-4000-8000-000000000003', p_dimsum, hendra, 5, '{}', 'Enak! Mau pesan banyak langsung aja WA saya di 0857 1234 5678.', '{}', 'tinjau', 'berisi nomor telepon', now() - interval '3 hours');
+  END IF;
+
   -- Notifikasi pembeli (sebagian belum dibaca).
   INSERT INTO notifications (user_id, kind, title, body, link, read_at, created_at) VALUES
     (rina, 'pengiriman', 'Kiriman 1 sedang diantar', 'ORD-' || d || '-9007 · Kurir Andi menuju alamatmu. Suhu saat jemput −19,2 °C.', '/pesanan/ORD-' || d || '-9007', NULL, now() - interval '48 minutes'),
