@@ -263,6 +263,14 @@ type OrderItem struct {
 	Position        int32     `json:"position"`
 }
 
+type OrderNote struct {
+	ID        int64     `json:"id"`
+	OrderID   uuid.UUID `json:"order_id"`
+	AdminID   uuid.UUID `json:"admin_id"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type PaymentProof struct {
 	ID                uuid.UUID  `json:"id"`
 	OrderID           uuid.UUID  `json:"order_id"`
@@ -429,6 +437,10 @@ type Shipment struct {
 	CompletedAt       *time.Time `json:"completed_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
 	Version           int32      `json:"version"`
+	Method            string     `json:"method"`
+	InternalNote      string     `json:"internal_note"`
+	EtaEnd            *time.Time `json:"eta_end"`
+	PackedAt          *time.Time `json:"packed_at"`
 }
 
 type ShipmentPhoto struct {

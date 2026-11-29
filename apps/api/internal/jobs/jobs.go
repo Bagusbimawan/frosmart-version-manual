@@ -18,6 +18,7 @@ import (
 const (
 	TaskCleanupUploads = "uploads:cleanup"
 	TaskExpireOrders   = "orders:expire"
+	TaskAutoComplete   = "orders:auto_complete"
 )
 
 type Worker struct {
@@ -30,6 +31,7 @@ func Schedules() map[string]string {
 	return map[string]string{
 		TaskCleanupUploads: "17 * * * *",
 		TaskExpireOrders:   "* * * * *",
+		TaskAutoComplete:   "*/10 * * * *",
 	}
 }
 
@@ -37,6 +39,7 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	mux := asynq.NewServeMux()
 	mux.HandleFunc(TaskCleanupUploads, w.cleanupUploads)
 	mux.HandleFunc(TaskExpireOrders, w.expireOrders)
+	mux.HandleFunc(TaskAutoComplete, w.autoComplete)
 	return mux
 }
 
@@ -69,4 +72,14 @@ func (w *Worker) expireOrders(ctx context.Context, _ *asynq.Task) error {
 			return nil
 		}
 	}
+}
+
+// autoComplete: kiriman diterima > 2 hari tanpa komplain terbuka → selesai (pesanan ikut selesai).
+func (w *Worker) autoComplete(ctx context.Context, _ *asynq.Task) error {
+	f := &service.Fulfillment{Shop: &service.Shop{Pool: w.Pool, Q: store.New(w.Pool), Img: func(string) string { return "" }}}
+	n, err := f.AutoComplete(ctx, time.Now())
+	if err == nil && n > 0 {
+		slog.InfoContext(ctx, "pesanan selesai otomatis", "jumlah", n)
+	}
+	return err
 }

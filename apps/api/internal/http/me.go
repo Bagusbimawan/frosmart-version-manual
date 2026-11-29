@@ -35,12 +35,17 @@ func (s *Server) getMe(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
+	unread, err := s.q.CountUnreadNotifications(ctx, u.ID)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
 	ok(w, map[string]any{
 		"id": u.ID, "name": u.Name, "phone": u.Phone, "phone_masked": domain.MaskPhone(u.Phone), "email": u.Email,
 		"refund_bank_name": u.RefundBankName, "refund_account_no": u.RefundAccountNo, "refund_account_name": u.RefundAccountName,
 		"member_since": domain.MonthYear(u.CreatedAt, false), "password_changed_at": u.PasswordChangedAt,
 		"counts": map[string]int32{
-			"belum_bayar": counts.BelumBayar, "dicek_admin": counts.DicekAdmin, "dikirim": counts.Dikirim, "ulasan": pending,
+			"belum_bayar": counts.BelumBayar, "dicek_admin": counts.DicekAdmin, "dikirim": counts.Dikirim, "ulasan": pending, "notifikasi": unread,
 		},
 	})
 }

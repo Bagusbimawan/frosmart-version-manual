@@ -33,6 +33,10 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 }
 
 func mapServiceErr(err error) error {
+	var fe service.FieldErrors
+	if errors.As(err, &fe) {
+		return Validation(map[string]string(fe))
+	}
 	var ue *service.UserError
 	if errors.As(err, &ue) {
 		return NewError(ue.Status, ue.Code, ue.Message)

@@ -109,6 +109,14 @@ func (s *Server) Routes() http.Handler {
 			r.With(rateLimit("checkout", 10, 5)).Post("/orders", s.createOrder)
 			r.Get("/orders/{no}/payment", s.orderPayment)
 			r.With(rateLimit("proof", 10, 5)).Post("/orders/{no}/payment-proofs", s.submitProof)
+			r.Get("/orders", s.myOrders)
+			r.Get("/orders/{no}", s.myOrderDetail)
+			r.With(rateLimit("order-action", 20, 10)).Post("/orders/{no}/cancel", s.myOrderCancel)
+			r.With(rateLimit("order-action", 20, 10)).Post("/orders/{no}/shipments/{n}/received", s.myShipmentReceived)
+			r.Get("/notifications", s.myNotifications)
+			r.Post("/notifications/read-all", s.readAllNotifications)
+			r.Post("/notifications/{id}/read", s.readNotification)
+			r.Put("/me/notif-prefs", s.updateNotifPrefs)
 		})
 
 		// Admin
@@ -134,6 +142,16 @@ func (s *Server) Routes() http.Handler {
 					r.Post("/payment-proofs/{id}/undo", s.adminUndoAccept)
 					r.Post("/payment-proofs/{id}/reject", s.adminRejectProof)
 				})
+
+				// Pesanan & pengiriman
+				r.Group(func(r chi.Router) {
+					r.Use(requirePerm(domain.PermShipments))
+					r.Get("/orders", s.adminOrders)
+					r.Get("/orders/{no}", s.adminOrderDetail)
+					r.Patch("/orders/{no}/shipments/{n}", s.adminUpdateShipment)
+					r.Post("/orders/{no}/notes", s.adminAddNote)
+				})
+				r.With(requirePerm(domain.PermCancelRefund)).Post("/orders/{no}/cancel", s.adminCancelOrder)
 				r.With(rateLimit("admin-upload", 60, 20)).Post("/uploads/presign", s.adminPresign)
 				r.Post("/uploads/confirm", s.adminConfirm)
 				r.Get("/uploads/{id}/url", s.adminReadURL)
