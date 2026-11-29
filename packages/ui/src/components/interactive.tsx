@@ -245,7 +245,7 @@ function ToastView({ t, onDone }: { t: ToastItem; onDone: () => void }) {
 }
 
 /* ---------- CopyButton (rekening, nominal, resi) ---------- */
-export function CopyButton({ value, label = "Salin", compact, className }: { value: string; label?: string; compact?: boolean; className?: string }) {
+export function CopyButton({ value, label = "Salin", compact, className, tone = "light" }: { value: string; label?: string; compact?: boolean; className?: string; tone?: "light" | "dark" }) {
   const [done, setDone] = useState(false);
   const copy = async () => {
     try {
@@ -259,10 +259,11 @@ export function CopyButton({ value, label = "Salin", compact, className }: { val
       type="button"
       onClick={copy}
       aria-label={compact ? `${label} ${value}` : undefined}
-      className={cn("inline-flex items-center gap-1.5 rounded-lg border border-line bg-white text-sm font-bold text-ink hover:bg-bg",
+      className={cn("inline-flex items-center gap-1.5 rounded-lg border text-sm font-bold",
+        tone === "dark" ? "border-white/50 bg-transparent text-white hover:bg-white/10" : "border-line bg-white text-ink hover:bg-bg",
         compact ? "p-1.5" : "px-3 py-1.5", className)}
     >
-      {done ? <Check size={14} className="text-success" aria-hidden /> : <Copy size={14} aria-hidden />}
+      {done ? <Check size={14} className={tone === "dark" ? "text-yellow" : "text-success"} aria-hidden /> : <Copy size={14} aria-hidden />}
       {compact ? null : done ? "Tersalin" : label}
       <span className="sr-only" aria-live="polite">{done ? "Tersalin" : ""}</span>
     </button>

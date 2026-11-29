@@ -49,6 +49,26 @@ export function shortDateTime(d: Date | string): string {
   return `${p.d} ${BULAN[p.m - 1]} · ${pad(p.h)}.${pad(p.min)}`;
 }
 
+const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
+/** Rabu, 25 Nov 2026 · 14.12 WIB (batas transfer) */
+export function deadlineWIB(d: Date | string): string {
+  const p = wibParts(d);
+  const wd = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
+  return `${HARI[wd]}, ${p.d} ${BULAN[p.m - 1]} ${p.y} · ${pad(p.h)}.${pad(p.min)} WIB`;
+}
+
+/** 25 Nov · 14.12 WIB (versi pendek untuk mobile) */
+export function deadlineShortWIB(d: Date | string): string {
+  return `${shortDateTime(d)} WIB`;
+}
+
+/** 14.12 */
+export function timeWIB(d: Date | string): string {
+  const p = wibParts(d);
+  return `${pad(p.h)}.${pad(p.min)}`;
+}
+
 /** 0838-7935-7540 dari 6283879357540 */
 export function phoneDisplay(p: string): string {
   const local = p.replace(/^62/, "0");

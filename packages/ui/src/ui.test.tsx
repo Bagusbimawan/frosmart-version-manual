@@ -1,9 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { dateTimeWIB, fillTemplate, phoneDisplay, rupiah, splitUniqueDigits, temp, waLink } from "./format";
+import { dateTimeWIB, deadlineShortWIB, deadlineWIB, timeWIB, fillTemplate, phoneDisplay, rupiah, splitUniqueDigits, temp, waLink } from "./format";
 import { PlaceholderChip, ValueOr } from "./components/base";
 import { StatusStepper, TempLogSlip, WaButton } from "./components/frosmart";
 
 describe("format", () => {
+  it("batas transfer (WIB)", () => {
+    const d = "2026-11-25T07:12:00Z"; // 14.12 WIB
+    expect(deadlineWIB(d)).toBe("Rabu, 25 Nov 2026 · 14.12 WIB");
+    expect(deadlineShortWIB(d)).toBe("25 Nov · 14.12 WIB");
+    expect(timeWIB(d)).toBe("14.12");
+  });
   it("rupiah", () => {
     expect(rupiah(255137)).toBe("Rp255.137");
     expect(rupiah(0)).toBe("Rp0");
