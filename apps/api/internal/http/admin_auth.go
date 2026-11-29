@@ -7,6 +7,7 @@ import (
 
 	"github.com/frosmart/frosmart-manual/apps/api/internal/domain"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/service"
+	"github.com/frosmart/frosmart-manual/apps/api/internal/store"
 	"github.com/google/uuid"
 )
 
@@ -51,6 +52,11 @@ func (s *Server) adminLogin(w http.ResponseWriter, r *http.Request) {
 	s.setCookie(w, cookieAdminAccess, res.Session.AccessToken, d, time.Duration(res.Session.ExpiresIn)*time.Second)
 	s.setSessionCookie(w, cookieAdminRefresh, res.Session.RefreshToken, d, keep)
 	s.setSessionCookie(w, cookieAdminSession, res.SID.String(), d, keep)
+	if in.Remember {
+		s.setCookie(w, cookieAdminKeep, "1", d, keep)
+	} else {
+		s.clearCookie(w, cookieAdminKeep, d)
+	}
 	role := domain.Role(res.Admin.Role)
 	ok(w, map[string]any{"name": res.Admin.Name, "role": res.Admin.Role, "role_label": role.Label()})
 }
@@ -113,4 +119,81 @@ func (s *Server) adminForgot(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ok(w, map[string]any{"message": "Kalau email terdaftar sebagai admin, tautan atur ulang kata sandi sudah dikirim. Atau minta pemilik mereset kata sandimu."})
+}
+
+// POST /admin/auth/refresh — dipanggil middleware panel admin sebelum render server.
+// Sesi (fma_sid) tetap wajib aktif; refresh token diputar lewat Supabase.
+func (s *Server) adminRefresh(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	sidC, err1 := r.Cookie(cookieAdminSession)
+	rt, err2 := r.Cookie(cookieAdminRefresh)
+	if err1 != nil || err2 != nil {
+		writeErr(w, r, ErrUnauthorized)
+		return
+	}
+	sid, err := uuid.Parse(sidC.Value)
+	if err != nil {
+		writeErr(w, r, ErrUnauthorized)
+		return
+	}
+	sess, err := s.q.GetAdminSession(ctx, sid)
+	if err != nil || sess.RevokedAt != nil || time.Since(sess.LastSeenAt) > s.cfg.AdminIdleTimeout {
+		s.clearAdminCookies(w)
+		writeErr(w, r, ErrSessionEnded)
+		return
+	}
+	tok, err := s.supa.Refresh(ctx, rt.Value)
+	if err != nil {
+		s.clearAdminCookies(w)
+		writeErr(w, r, ErrSessionEnded)
+		return
+	}
+	d := s.cfg.CookieDomainAdmin
+	s.setCookie(w, cookieAdminAccess, tok.AccessToken, d, time.Duration(tok.ExpiresIn)*time.Second)
+	s.setSessionCookie(w, cookieAdminRefresh, tok.RefreshToken, d, adminKeep(r))
+	ok(w, map[string]any{"ok": true, "expires_in": tok.ExpiresIn})
+}
+
+// adminKeep: "Ingat perangkat ini 7 hari" → cookie bertahan 7 hari; selain itu cookie sesi browser.
+func adminKeep(r *http.Request) time.Duration {
+	if _, err := r.Cookie(cookieAdminKeep); err == nil {
+		return 7 * 24 * time.Hour
+	}
+	return 0
+}
+
+// POST /admin/auth/reset — tautan pemulihan Supabase (access_token type=recovery) → sandi baru. Kunci akun dibuka.
+func (s *Server) adminResetPassword(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var in struct {
+		AccessToken string `json:"access_token"`
+		Password    string `json:"password"`
+	}
+	if err := decode(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	if len([]rune(in.Password)) < 10 {
+		writeErr(w, r, Validation(map[string]string{"password": "Kata sandi admin minimal 10 karakter."}))
+		return
+	}
+	claims, err := s.verifier.Verify(ctx, in.AccessToken)
+	if err != nil {
+		writeErr(w, r, NewError(http.StatusBadRequest, "link_expired", "Tautan sudah kedaluwarsa. Minta tautan baru."))
+		return
+	}
+	authID, _ := uuid.Parse(claims.Subject)
+	a, err := s.q.GetAdminByAuthID(ctx, &authID)
+	if err != nil || a.Status != "aktif" {
+		writeErr(w, r, NewError(http.StatusBadRequest, "link_expired", "Tautan tidak valid untuk akun admin."))
+		return
+	}
+	if err := s.supa.UpdatePassword(ctx, claims.Subject, in.Password); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	_ = s.q.SetAdminLoginState(ctx, store.SetAdminLoginStateParams{ID: a.ID})
+	_ = s.q.RevokeAdminSessionsFor(ctx, a.ID)
+	_ = service.RecordActivity(ctx, s.q, service.ActivityEntry{AdminID: a.ID, Action: "auth.password_reset", Entity: "admin", EntityID: a.ID.String(), IP: clientIP(r)})
+	ok(w, map[string]any{"ok": true})
 }

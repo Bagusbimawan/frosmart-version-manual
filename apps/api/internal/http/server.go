@@ -116,6 +116,8 @@ func (s *Server) Routes() http.Handler {
 			r.With(rateLimit("admin-login", 10, 5)).Post("/auth/login", s.adminLogin)
 			r.With(rateLimit("admin-forgot", 3, 3)).Post("/auth/forgot", s.adminForgot)
 			r.Post("/auth/logout", s.adminLogout)
+			r.With(rateLimit("admin-refresh", 30, 10)).Post("/auth/refresh", s.adminRefresh)
+			r.With(rateLimit("admin-reset", 5, 5)).Post("/auth/reset", s.adminResetPassword)
 			r.Group(func(r chi.Router) {
 				r.Use(s.requireAdmin)
 				r.Get("/me", s.adminMe)

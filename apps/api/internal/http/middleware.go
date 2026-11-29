@@ -27,6 +27,7 @@ const (
 	cookieAdminAccess  = "fma_at"
 	cookieAdminRefresh = "fma_rt"
 	cookieAdminSession = "fma_sid"
+	cookieAdminKeep    = "fma_keep"
 )
 
 type ctxKey int
@@ -187,7 +188,11 @@ func (s *Server) verifyOrRefresh(w http.ResponseWriter, r *http.Request, atName,
 		return nil, ErrSessionEnded
 	}
 	s.setCookie(w, atName, sess.AccessToken, domain, time.Duration(sess.ExpiresIn)*time.Second)
-	s.setCookie(w, rtName, sess.RefreshToken, domain, 30*24*time.Hour)
+	if rtName == cookieAdminRefresh {
+		s.setSessionCookie(w, rtName, sess.RefreshToken, domain, adminKeep(r))
+	} else {
+		s.setCookie(w, rtName, sess.RefreshToken, domain, 30*24*time.Hour)
+	}
 	return s.verifier.Verify(r.Context(), sess.AccessToken)
 }
 
@@ -263,7 +268,7 @@ func (s *Server) requireAdmin(next http.Handler) http.Handler {
 }
 
 func (s *Server) clearAdminCookies(w http.ResponseWriter) {
-	for _, n := range []string{cookieAdminAccess, cookieAdminRefresh, cookieAdminSession} {
+	for _, n := range []string{cookieAdminAccess, cookieAdminRefresh, cookieAdminSession, cookieAdminKeep} {
 		s.clearCookie(w, n, s.cfg.CookieDomainAdmin)
 	}
 }
