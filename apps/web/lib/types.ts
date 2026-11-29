@@ -293,7 +293,7 @@ export interface Payment {
   verification_hours: string;
   items: { name: string; slug: string; image: string; unit_price: number; qty: number; variant: string }[];
   shipments: { seq: number; kitchen_name: string; kitchen_city: string; fee: number; status: string }[];
-  banks: { bank: string; account_no: string; account_name: string }[];
+  banks: { id: number; bank: string; account_no: string; account_name: string }[];
   proof: PayProof | null;
   events: { type: string; message: string; at: string }[];
   address: AddressSnapshot;

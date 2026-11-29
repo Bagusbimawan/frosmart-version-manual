@@ -75,7 +75,8 @@ function AmountCard({ p }: { p: Payment }) {
   );
 }
 
-function BankCards({ banks }: { banks: Payment["banks"] }) {
+/** Kartu rekening tujuan. Pilihan (opsional) dikirim bersama bukti untuk memudahkan admin mencocokkan mutasi. */
+function BankCards({ banks, value, onChange }: { banks: Payment["banks"]; value: number | null; onChange: (id: number) => void }) {
   return (
     <section aria-labelledby="rek-h" className="rounded-[18px] border border-line bg-white p-4 sm:px-6 sm:py-5">
       <h2 id="rek-h" className="font-bold sm:text-[17px]"><span className="sm:hidden">Rekening tujuan</span><span className="hidden sm:inline">Pilih salah satu rekening tujuan</span></h2>
@@ -83,13 +84,18 @@ function BankCards({ banks }: { banks: Payment["banks"] }) {
       {banks.length === 0 ? (
         <p role="alert" className="mt-3 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">Rekening tujuan belum tersedia. Hubungi WhatsApp Frosmart sebelum transfer.</p>
       ) : (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          {banks.map((b, i) => (
-            <li key={i} className="rounded-2xl border border-line p-3.5 sm:px-4 sm:py-4">
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-labelledby="rek-h">
+          {banks.map((b) => (
+            <li key={b.id} className={cn("relative rounded-2xl border p-3.5 sm:px-4 sm:py-4", value === b.id ? "border-2 border-purple p-[13px] sm:px-[15px] sm:py-[15px]" : "border-line")}>
+              <label className="absolute inset-0 cursor-pointer rounded-2xl">
+                <input type="radio" name="rekening-tujuan" checked={value === b.id} onChange={() => onChange(b.id)} className="sr-only peer" />
+                <span className="sr-only">Saya transfer ke {b.bank} {b.account_no}</span>
+                <span aria-hidden className="absolute inset-0 rounded-2xl peer-focus-visible:outline-2 peer-focus-visible:outline-purple" />
+              </label>
               {b.bank.startsWith("[") ? <PlaceholderChip className="px-2.5 py-1">{b.bank}</PlaceholderChip> : <p className="font-bold">{b.bank}</p>}
               <div className="mt-2 flex items-center justify-between gap-3">
                 <span className={cn("break-all font-mono text-[18px] font-semibold tracking-wide sm:text-[21px]", b.account_no.startsWith("[") && "text-ink")}>{b.account_no}</span>
-                <CopyButton value={b.account_no} label="Salin nomor rekening" compact className="size-9 shrink-0 justify-center rounded-[10px]" />
+                <CopyButton value={b.account_no} label="Salin nomor rekening" compact className="relative z-10 size-9 shrink-0 justify-center rounded-[10px]" />
               </div>
               <p className="mt-1.5 text-[14px] text-muted">a.n. {b.account_name}</p>
             </li>
@@ -200,6 +206,7 @@ export function TransferPage({ p, defaultName, replacing }: { p: Payment; defaul
   const [upErr, setUpErr] = useState<{ name: string; reason: string } | null>(null);
   const [drag, setDrag] = useState(false);
   const [bank, setBank] = useState("");
+  const [dest, setDest] = useState<number | null>(p.banks.length === 1 ? p.banks[0]!.id : null);
   const [name, setName] = useState(defaultName);
   const [amount, setAmount] = useState(dotted(p.total_transfer));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -236,7 +243,7 @@ export function TransferPage({ p, defaultName, replacing }: { p: Payment; defaul
     }
     setSending(true);
     try {
-      await api(`/orders/${p.order_no}/payment-proofs`, { method: "POST", body: { upload_id: up!.upload_id, sender_bank: bank, sender_name: name.trim(), amount: n } });
+      await api(`/orders/${p.order_no}/payment-proofs`, { method: "POST", body: { upload_id: up!.upload_id, sender_bank: bank, sender_name: name.trim(), amount: n, ...(dest ? { dest_bank_account_id: dest } : {}) } });
       router.push(`/bayar/${p.order_no}/status`);
       router.refresh();
     } catch (err) {
@@ -273,7 +280,7 @@ export function TransferPage({ p, defaultName, replacing }: { p: Payment; defaul
             ) : null}
 
             <AmountCard p={p} />
-            <BankCards banks={p.banks} />
+            <BankCards banks={p.banks} value={dest} onChange={setDest} />
 
             <section aria-labelledby="up-h" className="rounded-[18px] border border-line bg-white p-4 sm:px-6 sm:py-5">
               <h2 id="up-h" className="font-bold sm:text-[17px]">{replacing ? "Ganti bukti transfer" : "Unggah bukti transfer"}</h2>
