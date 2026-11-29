@@ -12,6 +12,55 @@ importers:
         specifier: ^1.65.1
         version: 1.65.1
 
+  apps/admin:
+    dependencies:
+      '@frosmart/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@tanstack/react-query':
+        specifier: ^5.90.0
+        version: 5.108.4(@types/react@19.3.2)(react@19.3.1)
+      lucide-react:
+        specifier: ^0.555.0
+        version: 0.555.0(react@19.3.1)
+      next:
+        specifier: ^15.5.0
+        version: 15.5.29(@playwright/test@1.65.1)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.2.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.0
+        version: 19.3.1(react@19.3.1)
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
+      zod:
+        specifier: ^4.1.0
+        version: 4.6.7
+    devDependencies:
+      '@tailwindcss/postcss':
+        specifier: ^4.1.0
+        version: 4.3.5
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.2
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.3.0(@types/react@19.3.2)
+      tailwindcss:
+        specifier: ^4.1.0
+        version: 4.3.5
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)
+
   apps/web:
     dependencies:
       '@frosmart/ui':

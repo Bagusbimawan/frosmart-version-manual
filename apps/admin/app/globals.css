@@ -1,0 +1,11 @@
+/* Tailwind v4 + token Frosmart (packages/ui). Path relatif supaya terbaca Next.js, editor, dan tool lain. */
+@import "tailwindcss";
+@import "../../../packages/ui/src/theme.css";
+
+/* Kelas Tailwind yang dipakai komponen di packages/ui ikut di-generate. */
+@source "../../../packages/ui/src";
+
+@layer base {
+  body { min-height: 100dvh; }
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+}
