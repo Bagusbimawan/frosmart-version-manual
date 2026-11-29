@@ -178,3 +178,15 @@ export interface ReviewRow {
   admin_reply: string | null; created_at: string; user_name: string; product_name: string; kitchen_name: string; product_image: string; photos: string[];
 }
 export interface ReviewList { items: ReviewRow[]; counts: { tinjau: number; tayang: number; disembunyikan: number }; kitchens: { id: string; name: string }[] }
+
+/* ---------- Data master (Tahap 7) ---------- */
+export interface ProductRow { id: string; name: string; slug: string; status: "draf" | "tayang" | "arsip"; price: number; stock: number; net_weight: string; contents: string; version: number; category_name: string; kitchen_name: string; kitchen_id: string; image: string }
+export interface Option { id: string | number; name: string; city?: string }
+export interface ProductList { items: ProductRow[]; categories: Option[]; kitchens: Option[] }
+export interface Product {
+  id: string; kitchen_id: string; category_id: number; name: string; slug: string; description: string; ingredients: string; cooking_guide: string;
+  storage_guide: string; price: number; stock: number; max_per_order: number; net_weight: string; contents: string; ship_weight_grams: number;
+  storage_temp: string; shelf_life: string; box_size: string; halal_certified: boolean; pirt_no: string | null; halal_no: string | null;
+  status: "draf" | "tayang" | "arsip"; version: number; updated_at: string;
+}
+export interface ProductDetail { product: Product; images: { upload_id: string; url: string }[] }
