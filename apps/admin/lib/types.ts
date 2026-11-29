@@ -132,3 +132,49 @@ export interface AdminOrder {
   wa_update: WaDraft;
   wa_shipped: Record<string, WaDraft>;
 }
+
+/* ---------- Komplain, refund, pembeli, ulasan (Tahap 6) ---------- */
+export type ComplaintStatus = "baru" | "diproses" | "selesai" | "ditolak";
+export interface ComplaintRow {
+  id: string; complaint_no: string; status: ComplaintStatus; category: string; due_at: string; created_at: string;
+  decision: string | null; cause: string | null; order_no: string; buyer_name: string; products: string; refund_status: string;
+}
+export interface CancelRefund { id: string; amount: number; status: string; created_at: string; liable_party: string; order_no: string; buyer_name: string; cancelled_reason: string | null }
+export interface ComplaintList { items: ComplaintRow[]; counts: { baru: number; diproses: number }; causes: string[]; cancel_refunds: CancelRefund[] }
+
+export interface ComplaintDetail {
+  complaint: {
+    no: string; status: ComplaintStatus; category: string; message: string; temp_reported: number | null; created_at: string; due_at: string;
+    decision: string | null; liable_party: string | null; cause: string | null; decision_note: string | null; reply_message: string;
+    refund_amount: number | null; decided_by: string | null; decided_at: string | null; closed_at: string | null; photos: string[];
+  };
+  order: { order_no: string; seq: number };
+  buyer: { name: string; phone: string; phone_masked: string; refund_bank: string | null; refund_account_no: string | null; refund_account_name: string | null };
+  shipment: { kitchen_name: string; courier_name: string | null; courier_phone_masked: string; duration_minutes: number; actual_minutes: number | null;
+    ice_gel_packs: number; ice_gel_standard: number; temps: { stage: string; text: string; temp_c: number; safe: boolean; at: string }[]; hot_in_transit: boolean };
+  items: { id: string; name: string; qty: number; unit_price: number; affected: boolean }[];
+  full_amount: number;
+  refund: null | { id: string; amount: number; status: string; liable_party: string; transferred_at: string | null };
+  banks: Bank[];
+  causes: string[];
+  liable_parties: Record<string, string>;
+  suggest_message: string;
+}
+
+export interface RefundDetail { id: string; amount: number; status: string; order_no: string; buyer_name: string; to_account: { bank?: string; account_no?: string; account_name?: string }; banks: Bank[]; created_at: string; liable_party: string }
+
+export interface BuyerRow {
+  id: string; name: string; phone: string; phone_masked: string; email: string | null; status: string; blocked_reason: string | null; created_at: string;
+  city: string; orders: number; spent: number; last_order_at: string | null; cancelled: number; open_complaint: boolean;
+}
+export interface BuyerDetail {
+  id: string; name: string; phone: string; phone_masked: string; email: string | null; status: string; blocked_reason: string | null; since: string;
+  address_count: number; default_city: string; orders: number; expired: number; cancelled: number; complaints: number; avg_pay_minutes: number;
+  admin_note: string; recent_orders: { order_no: string; total: number; at: string; display: { key: string } }[];
+}
+
+export interface ReviewRow {
+  id: string; rating: number; tags: string[]; body: string; status: "tinjau" | "tayang" | "disembunyikan"; flag_reason: string | null;
+  admin_reply: string | null; created_at: string; user_name: string; product_name: string; kitchen_name: string; product_image: string; photos: string[];
+}
+export interface ReviewList { items: ReviewRow[]; counts: { tinjau: number; tayang: number; disembunyikan: number }; kitchens: { id: string; name: string }[] }
