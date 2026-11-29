@@ -320,12 +320,12 @@ func addEvent(ctx context.Context, q *store.Queries, e eventIn) error {
 
 type PayItem struct {
 	ProductID uuid.UUID `json:"product_id"`
-	Name      string `json:"name"`
-	Slug      string `json:"slug"`
-	Image     string `json:"image"`
-	UnitPrice int64  `json:"unit_price"`
-	Qty       int32  `json:"qty"`
-	Variant   string `json:"variant"`
+	Name      string    `json:"name"`
+	Slug      string    `json:"slug"`
+	Image     string    `json:"image"`
+	UnitPrice int64     `json:"unit_price"`
+	Qty       int32     `json:"qty"`
+	Variant   string    `json:"variant"`
 }
 
 type PayShipment struct {

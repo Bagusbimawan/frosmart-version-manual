@@ -142,6 +142,17 @@ func (s *Server) adminOrderDetail(w http.ResponseWriter, r *http.Request) {
 	waUpdate := v.WaDraftFor(ctx, s.q, "pembayaran_diterima", o.BuyerName, o.BuyerPhone, o.OrderNo, map[string]string{"nominal": domain.Rupiah(o.TotalTransfer)})
 	waUpdate.TemplateKey = "update_pesanan"
 	waUpdate.Text = "Halo " + o.BuyerName + ", update pesanan " + o.OrderNo + ": " + statusSentence(domain.DeriveDisplayStatus(o.PaymentStatus, statuses)) + " Detail: " + s.cfg.WebOrigin + "/pesanan/" + o.OrderNo
+	waShip := map[int16]service.WaDraft{}
+	for _, sh := range ships {
+		if sh.Status == domain.ShipShipped || sh.Status == domain.ShipDelivered {
+			hp := ""
+			if sh.CourierPhone != nil {
+				hp = "0" + strings.TrimPrefix(*sh.CourierPhone, "62")
+			}
+			waShip[sh.Seq] = v.WaDraftFor(ctx, s.q, "dikirim", o.BuyerName, o.BuyerPhone, o.OrderNo, map[string]string{
+				"kurir": deref(sh.CourierName), "hp_kurir": hp, "resi": deref(sh.TrackingNo), "eta": service.LowerFirst(sh.EtaText)})
+		}
+	}
 	cancelReasons := make([]string, 0, len(service.CancelReasons))
 	for _, k := range []string{"Stok dapur habis", "Dapur berhalangan", "Alamat di luar jangkauan", "Permintaan pembeli", "Pembayaran tidak bisa dicocokkan", "Lainnya"} {
 		cancelReasons = append(cancelReasons, k)
@@ -159,7 +170,7 @@ func (s *Server) adminOrderDetail(w http.ResponseWriter, r *http.Request) {
 			"refund_bank": o.RefundBankName, "refund_account_no": o.RefundAccountNo, "refund_account_name": o.RefundAccountName,
 		},
 		"address": addr, "shipments": ships, "events": events, "notes": notes, "refunds": refunds, "proof": proof,
-		"cancel_reasons": cancelReasons, "wa_update": waUpdate,
+		"cancel_reasons": cancelReasons, "wa_update": waUpdate, "wa_shipped": waShip,
 	})
 }
 

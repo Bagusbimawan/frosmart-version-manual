@@ -447,7 +447,7 @@ func (f *Fulfillment) UpdateShipment(ctx context.Context, adminID uuid.UUID, ord
 		if in.Status == domain.ShipShipped || in.Status == domain.ShipDelivered {
 			v := &Verify{Shop: f.Shop, WebOrigin: f.WebOrigin}
 			d := v.WaDraftFor(ctx, q, "dikirim", cur.BuyerName, cur.BuyerPhone, cur.OrderNo, map[string]string{
-				"kurir": in.CourierName, "hp_kurir": domain.MaskPhone(deref(phone)), "resi": in.TrackingNo, "eta": EtaText(time.Now(), eta, etaEnd),
+				"kurir": in.CourierName, "hp_kurir": domain.MaskPhone(deref(phone)), "resi": in.TrackingNo, "eta": LowerFirst(EtaText(time.Now(), eta, etaEnd)),
 			})
 			if phone != nil {
 				d.Text = strings.ReplaceAll(d.Text, domain.MaskPhone(*phone), "0"+strings.TrimPrefix(*phone, "62"))
@@ -694,4 +694,12 @@ func (f *Fulfillment) BuyerComplete(ctx context.Context, userID uuid.UUID, order
 		}
 		return nil
 	})
+}
+
+// LowerFirst: "Hari ini, 12.00" → "hari ini, 12.00" (untuk di tengah kalimat).
+func LowerFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToLower(s[:1]) + s[1:]
 }
