@@ -152,17 +152,18 @@ func (q *Queries) CreateOrderItem(ctx context.Context, arg CreateOrderItemParams
 }
 
 const createPaymentProof = `-- name: CreatePaymentProof :one
-INSERT INTO payment_proofs (order_id, upload_id, sender_bank, sender_name, amount_claimed)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO payment_proofs (order_id, upload_id, sender_bank, sender_name, amount_claimed, dest_bank_account_id)
+VALUES ($1, $2, $3, $4, $5, (SELECT ba.id FROM bank_accounts ba WHERE ba.id = $6::bigint AND ba.active))
 RETURNING id, created_at
 `
 
 type CreatePaymentProofParams struct {
-	OrderID       uuid.UUID `json:"order_id"`
-	UploadID      uuid.UUID `json:"upload_id"`
-	SenderBank    string    `json:"sender_bank"`
-	SenderName    string    `json:"sender_name"`
-	AmountClaimed int64     `json:"amount_claimed"`
+	OrderID           uuid.UUID `json:"order_id"`
+	UploadID          uuid.UUID `json:"upload_id"`
+	SenderBank        string    `json:"sender_bank"`
+	SenderName        string    `json:"sender_name"`
+	AmountClaimed     int64     `json:"amount_claimed"`
+	DestBankAccountID *int64    `json:"dest_bank_account_id"`
 }
 
 type CreatePaymentProofRow struct {
@@ -177,6 +178,7 @@ func (q *Queries) CreatePaymentProof(ctx context.Context, arg CreatePaymentProof
 		arg.SenderBank,
 		arg.SenderName,
 		arg.AmountClaimed,
+		arg.DestBankAccountID,
 	)
 	var i CreatePaymentProofRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
@@ -240,7 +242,7 @@ func (q *Queries) ExpireOrder(ctx context.Context, id uuid.UUID) error {
 }
 
 const getOrderForUpdate = `-- name: GetOrderForUpdate :one
-SELECT id, order_no, user_id, address_snapshot, subtotal, shipping_total, unique_code, total_transfer, payment_status, pay_deadline, deadline_extended, paid_at, verified_by, cancelled_reason, cancelled_by_type, completed_at, admin_notes, created_at, updated_at FROM orders WHERE order_no = $1 AND user_id = $2 FOR UPDATE
+SELECT id, order_no, user_id, address_snapshot, subtotal, shipping_total, unique_code, total_transfer, payment_status, pay_deadline, deadline_extended, paid_at, verified_by, cancelled_reason, cancelled_by_type, completed_at, admin_notes, created_at, updated_at, accepted_event_id FROM orders WHERE order_no = $1 AND user_id = $2 FOR UPDATE
 `
 
 type GetOrderForUpdateParams struct {
@@ -271,12 +273,13 @@ func (q *Queries) GetOrderForUpdate(ctx context.Context, arg GetOrderForUpdatePa
 		&i.AdminNotes,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AcceptedEventID,
 	)
 	return i, err
 }
 
 const getOrderForUser = `-- name: GetOrderForUser :one
-SELECT id, order_no, user_id, address_snapshot, subtotal, shipping_total, unique_code, total_transfer, payment_status, pay_deadline, deadline_extended, paid_at, verified_by, cancelled_reason, cancelled_by_type, completed_at, admin_notes, created_at, updated_at FROM orders WHERE order_no = $1 AND user_id = $2
+SELECT id, order_no, user_id, address_snapshot, subtotal, shipping_total, unique_code, total_transfer, payment_status, pay_deadline, deadline_extended, paid_at, verified_by, cancelled_reason, cancelled_by_type, completed_at, admin_notes, created_at, updated_at, accepted_event_id FROM orders WHERE order_no = $1 AND user_id = $2
 `
 
 type GetOrderForUserParams struct {
@@ -307,6 +310,7 @@ func (q *Queries) GetOrderForUser(ctx context.Context, arg GetOrderForUserParams
 		&i.AdminNotes,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AcceptedEventID,
 	)
 	return i, err
 }

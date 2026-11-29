@@ -235,6 +235,7 @@ type Order struct {
 	AdminNotes       string          `json:"admin_notes"`
 	CreatedAt        time.Time       `json:"created_at"`
 	UpdatedAt        time.Time       `json:"updated_at"`
+	AcceptedEventID  *int64          `json:"accepted_event_id"`
 }
 
 type OrderEvent struct {
@@ -263,19 +264,20 @@ type OrderItem struct {
 }
 
 type PaymentProof struct {
-	ID              uuid.UUID  `json:"id"`
-	OrderID         uuid.UUID  `json:"order_id"`
-	UploadID        uuid.UUID  `json:"upload_id"`
-	SenderBank      string     `json:"sender_bank"`
-	SenderName      string     `json:"sender_name"`
-	AmountClaimed   int64      `json:"amount_claimed"`
-	Status          string     `json:"status"`
-	RejectReason    *string    `json:"reject_reason"`
-	RejectNote      *string    `json:"reject_note"`
-	MutationChecked bool       `json:"mutation_checked"`
-	ReviewedBy      *uuid.UUID `json:"reviewed_by"`
-	ReviewedAt      *time.Time `json:"reviewed_at"`
-	CreatedAt       time.Time  `json:"created_at"`
+	ID                uuid.UUID  `json:"id"`
+	OrderID           uuid.UUID  `json:"order_id"`
+	UploadID          uuid.UUID  `json:"upload_id"`
+	SenderBank        string     `json:"sender_bank"`
+	SenderName        string     `json:"sender_name"`
+	AmountClaimed     int64      `json:"amount_claimed"`
+	Status            string     `json:"status"`
+	RejectReason      *string    `json:"reject_reason"`
+	RejectNote        *string    `json:"reject_note"`
+	MutationChecked   bool       `json:"mutation_checked"`
+	ReviewedBy        *uuid.UUID `json:"reviewed_by"`
+	ReviewedAt        *time.Time `json:"reviewed_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	DestBankAccountID *int64     `json:"dest_bank_account_id"`
 }
 
 type Payout struct {

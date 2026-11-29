@@ -58,3 +58,18 @@ func DateTimeWIB(t time.Time) string {
 	t = t.In(WIB)
 	return fmt.Sprintf("%d %s %d, %02d.%02d WIB", t.Day(), bulan[t.Month()-1], t.Year(), t.Hour(), t.Minute())
 }
+
+// FillTemplate mengisi placeholder template WA: {nama} {no_pesanan} {nominal} … Placeholder yang
+// tidak ada nilainya dibiarkan apa adanya supaya admin melihatnya sebelum membuka WA.
+func FillTemplate(tpl string, vars map[string]string) string {
+	for k, v := range vars {
+		tpl = strings.ReplaceAll(tpl, "{"+k+"}", v)
+	}
+	return tpl
+}
+
+// ShortDeadline: "25 Nov 14.12" (dipakai di template WA & admin).
+func ShortDeadline(t time.Time) string {
+	t = t.In(WIB)
+	return fmt.Sprintf("%d %s %02d.%02d", t.Day(), bulan[t.Month()-1], t.Hour(), t.Minute())
+}

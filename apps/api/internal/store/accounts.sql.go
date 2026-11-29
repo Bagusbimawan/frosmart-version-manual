@@ -131,6 +131,33 @@ func (q *Queries) GetAdminSession(ctx context.Context, id uuid.UUID) (AdminSessi
 	return i, err
 }
 
+const getUser = `-- name: GetUser :one
+SELECT id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at FROM users WHERE id = $1
+`
+
+func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getUser, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.AuthUserID,
+		&i.Name,
+		&i.Phone,
+		&i.Email,
+		&i.Status,
+		&i.BlockedReason,
+		&i.RefundBankName,
+		&i.RefundAccountNo,
+		&i.RefundAccountName,
+		&i.NotifPrefs,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PasswordChangedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const getUserByAuthID = `-- name: GetUserByAuthID :one
 SELECT id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at FROM users WHERE auth_user_id = $1
 `

@@ -113,9 +113,25 @@ func (s *Server) Routes() http.Handler {
 
 		// Admin
 		r.Route("/admin", func(r chi.Router) {
+			r.With(rateLimit("admin-login", 10, 5)).Post("/auth/login", s.adminLogin)
+			r.With(rateLimit("admin-forgot", 3, 3)).Post("/auth/forgot", s.adminForgot)
+			r.Post("/auth/logout", s.adminLogout)
 			r.Group(func(r chi.Router) {
 				r.Use(s.requireAdmin)
 				r.Get("/me", s.adminMe)
+				r.Get("/badges", s.adminBadges)
+				r.With(requirePerm(domain.PermDashboard)).Get("/dashboard", s.adminDashboard)
+				r.Post("/wa-logs", s.adminWaLog)
+
+				// Verifikasi pembayaran
+				r.Group(func(r chi.Router) {
+					r.Use(requirePerm(domain.PermVerifyPayment))
+					r.Get("/payment-proofs", s.adminListProofs)
+					r.Get("/verifications/{no}", s.adminProofDetail)
+					r.Post("/payment-proofs/{id}/accept", s.adminAcceptProof)
+					r.Post("/payment-proofs/{id}/undo", s.adminUndoAccept)
+					r.Post("/payment-proofs/{id}/reject", s.adminRejectProof)
+				})
 				r.With(rateLimit("admin-upload", 60, 20)).Post("/uploads/presign", s.adminPresign)
 				r.Post("/uploads/confirm", s.adminConfirm)
 				r.Get("/uploads/{id}/url", s.adminReadURL)

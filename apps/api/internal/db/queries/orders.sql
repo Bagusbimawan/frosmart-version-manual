@@ -79,8 +79,8 @@ ORDER BY pp.created_at DESC;
 UPDATE payment_proofs SET status = 'diganti' WHERE order_id = $1 AND status = 'menunggu';
 
 -- name: CreatePaymentProof :one
-INSERT INTO payment_proofs (order_id, upload_id, sender_bank, sender_name, amount_claimed)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO payment_proofs (order_id, upload_id, sender_bank, sender_name, amount_claimed, dest_bank_account_id)
+VALUES ($1, $2, $3, $4, $5, (SELECT ba.id FROM bank_accounts ba WHERE ba.id = sqlc.narg(dest_bank_account_id)::bigint AND ba.active))
 RETURNING id, created_at;
 
 -- name: SetPaymentStatus :exec

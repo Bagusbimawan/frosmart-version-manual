@@ -46,3 +46,22 @@ func TestCSRF(t *testing.T) {
 		}
 	}
 }
+
+func TestRequirePermPerRole(t *testing.T) {
+	h := requirePerm(domain.PermVerifyPayment)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) }))
+	for role, want := range map[string]int{"owner": 200, "ops": 200, "catalog": 403} {
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/admin/payment-proofs", nil)
+		r = r.WithContext(context.WithValue(r.Context(), ctxAdmin, store.Admin{Role: role}))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Errorf("%s: %d, mau %d", role, w.Code, want)
+		}
+	}
+	// Tanpa admin di context → 403.
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Code != 403 {
+		t.Errorf("tanpa admin: %d", w.Code)
+	}
+}

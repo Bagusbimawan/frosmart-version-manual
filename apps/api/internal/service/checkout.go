@@ -336,6 +336,7 @@ type PayShipment struct {
 }
 
 type PayBank struct {
+	ID          int64  `json:"id"`
 	Bank        string `json:"bank"`
 	AccountNo   string `json:"account_no"`
 	AccountName string `json:"account_name"`
@@ -423,7 +424,7 @@ func (s *Shop) Payment(ctx context.Context, userID uuid.UUID, orderNo string) (P
 		return p, err
 	}
 	for _, b := range banks {
-		p.Banks = append(p.Banks, PayBank{Bank: b.Bank, AccountNo: b.AccountNo, AccountName: b.AccountName})
+		p.Banks = append(p.Banks, PayBank{ID: b.ID, Bank: b.Bank, AccountNo: b.AccountNo, AccountName: b.AccountName})
 	}
 	proofs, err := s.Q.ListOrderProofs(ctx, o.ID)
 	if err != nil {
@@ -477,6 +478,8 @@ type ProofIn struct {
 	SenderBank string    `json:"sender_bank"`
 	SenderName string    `json:"sender_name"`
 	Amount     int64     `json:"amount"`
+	// Rekening tujuan yang dipilih pembeli (opsional).
+	DestBankAccountID *int64 `json:"dest_bank_account_id,omitempty"`
 }
 
 // SubmitProof: POST /orders/{no}/payment-proofs. Bukti yang menunggu dicek boleh diganti;
@@ -518,7 +521,7 @@ func (s *Shop) SubmitProof(ctx context.Context, userID uuid.UUID, orderNo string
 			return err
 		}
 		if _, err := q.CreatePaymentProof(ctx, store.CreatePaymentProofParams{
-			OrderID: o.ID, UploadID: in.UploadID, SenderBank: in.SenderBank, SenderName: in.SenderName, AmountClaimed: in.Amount,
+			OrderID: o.ID, UploadID: in.UploadID, SenderBank: in.SenderBank, SenderName: in.SenderName, AmountClaimed: in.Amount, DestBankAccountID: in.DestBankAccountID,
 		}); err != nil {
 			return err
 		}
