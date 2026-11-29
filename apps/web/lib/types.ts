@@ -359,7 +359,8 @@ export interface ShipmentView {
   auto_complete_at?: string;
 }
 
-export interface OrderDetail { payment: Payment; shipments: ShipmentView[]; verified_at: string | null; complaint_window_hours: number }
+export interface OrderComplaint { complaint_no: string; status: "baru" | "diproses" | "selesai" | "ditolak"; category: string; decision: string | null; created_at: string; refund_amount: number | null; seq: number; refund_status: string }
+export interface OrderDetail { payment: Payment; shipments: ShipmentView[]; verified_at: string | null; complaint_window_hours: number; complaints: OrderComplaint[] }
 
 export interface Notif {
   id: number;

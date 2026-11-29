@@ -171,6 +171,33 @@ function Now({ d }: { d: D }) {
   </>);
 }
 
+function Complaints({ d }: { d: D }) {
+  const label = (c: D["complaints"][number]) => {
+    if (c.status === "baru") return ["Menunggu tanggapan", "yellow"] as const;
+    if (c.status === "ditolak") return ["Tidak disetujui", "neutral"] as const;
+    if (c.status === "selesai") return [c.refund_amount ? `Refund ${rupiah(c.refund_amount)} selesai` : "Selesai", "success"] as const;
+    if (c.decision === "kirim_ulang") return ["Dikirim ulang", "purple"] as const;
+    return [c.refund_amount ? `Refund ${rupiah(c.refund_amount)} diproses` : "Diproses", "purple"] as const;
+  };
+  return (
+    <section aria-labelledby="laporan-h" className="rounded-[18px] border border-line bg-white px-5 py-4">
+      <h2 id="laporan-h" className="text-[17px] font-bold">Laporan masalah</h2>
+      <ul className="mt-2 divide-y divide-line">
+        {d.complaints.map((c) => {
+          const [l, t] = label(c);
+          return (
+            <li key={c.complaint_no} className="flex flex-wrap items-center gap-2 py-2.5 text-[15px]">
+              <span className="num text-[14px] font-semibold">{c.complaint_no}</span>
+              <span className="text-muted">· Kiriman {c.seq} · {c.category}</span>
+              <Chip tone={t} className="ml-auto">{l}</Chip>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function maskPhone(p: string) {
   const l = "0" + p.replace(/^62/, "");
   return l.length >= 8 ? `${l.slice(0, 4)}-xxxx-${l.slice(-4)}` : l;
@@ -290,6 +317,7 @@ export function OrderDetailView({ d }: { d: D }) {
         <div className="mt-4 grid items-start gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[1fr_320px]">
           <div className="min-w-0 space-y-4 sm:space-y-5">
             <Now d={d} />
+            {d.complaints.length ? <Complaints d={d} /> : null}
             <Items d={d} />
             <div className="lg:hidden"><PaymentCard d={d} /></div>
             <History d={d} />
