@@ -207,3 +207,9 @@ UPDATE notifications SET read_at = now() WHERE id = $1 AND user_id = $2 AND read
 
 -- name: UpdateNotifPrefs :exec
 UPDATE users SET notif_prefs = $2, updated_at = now() WHERE id = $1;
+
+-- name: CompleteDeliveredShipments :execrows
+-- Pembeli menekan "Pesanan diterima, sesuai" saat semua kiriman sudah sampai: selesai lebih awal (tanpa komplain terbuka).
+UPDATE shipments s SET status = 'selesai', completed_at = now(), updated_at = now(), version = version + 1
+WHERE s.order_id = $1 AND s.status = 'diterima'
+  AND NOT EXISTS (SELECT 1 FROM complaints c WHERE c.shipment_id = s.id AND c.status IN ('baru','diproses'));

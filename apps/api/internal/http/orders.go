@@ -252,3 +252,17 @@ func (s *Server) updateNotifPrefs(w http.ResponseWriter, r *http.Request) {
 	}
 	ok(w, map[string]any{"ok": true})
 }
+
+// POST /orders/{no}/complete — "Pesanan diterima, sesuai" (semua kiriman sudah sampai).
+func (s *Server) myOrderComplete(w http.ResponseWriter, r *http.Request) {
+	no, err := orderNoParam(r)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	if err := s.fulfillment().BuyerComplete(r.Context(), me(r).ID, no); err != nil {
+		writeErr(w, r, mapServiceErr(err))
+		return
+	}
+	ok(w, map[string]any{"ok": true})
+}

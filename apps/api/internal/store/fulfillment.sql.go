@@ -221,6 +221,21 @@ func (q *Queries) CancelOrder(ctx context.Context, arg CancelOrderParams) error 
 	return err
 }
 
+const completeDeliveredShipments = `-- name: CompleteDeliveredShipments :execrows
+UPDATE shipments s SET status = 'selesai', completed_at = now(), updated_at = now(), version = version + 1
+WHERE s.order_id = $1 AND s.status = 'diterima'
+  AND NOT EXISTS (SELECT 1 FROM complaints c WHERE c.shipment_id = s.id AND c.status IN ('baru','diproses'))
+`
+
+// Pembeli menekan "Pesanan diterima, sesuai" saat semua kiriman sudah sampai: selesai lebih awal (tanpa komplain terbuka).
+func (q *Queries) CompleteDeliveredShipments(ctx context.Context, orderID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, completeDeliveredShipments, orderID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const completeFinishedOrders = `-- name: CompleteFinishedOrders :many
 UPDATE orders o SET completed_at = now(), updated_at = now()
 WHERE o.completed_at IS NULL AND o.payment_status = 'dibayar'

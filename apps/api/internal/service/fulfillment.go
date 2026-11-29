@@ -654,3 +654,44 @@ func (f *Fulfillment) AutoComplete(ctx context.Context, now time.Time) (int, err
 	})
 	return n, err
 }
+
+// BuyerComplete: "Pesanan diterima, sesuai" saat semua kiriman sudah sampai → selesai sekarang.
+func (f *Fulfillment) BuyerComplete(ctx context.Context, userID uuid.UUID, orderNo string) error {
+	return f.Shop.inTx(ctx, func(q *store.Queries, _ pgx.Tx) error {
+		o, err := q.GetOrderForUpdate(ctx, store.GetOrderForUpdateParams{OrderNo: orderNo, UserID: userID})
+		if isNoRows(err) {
+			return userErr(404, "not_found", "Pesanan tidak ditemukan.")
+		} else if err != nil {
+			return err
+		}
+		ships, err := q.ListOrderShipments(ctx, o.ID)
+		if err != nil {
+			return err
+		}
+		statuses := make([]string, len(ships))
+		for i, s := range ships {
+			statuses[i] = s.Status
+		}
+		if o.PaymentStatus != domain.PayPaid || domain.DeriveDisplayStatus(o.PaymentStatus, statuses).Key != "sampai" {
+			return userErr(409, "not_arrived", "Pesanan belum sampai semua. Konfirmasi per kiriman di halaman lacak.")
+		}
+		if _, err := q.CompleteDeliveredShipments(ctx, o.ID); err != nil {
+			return err
+		}
+		done, err := q.CompleteFinishedOrders(ctx)
+		if err != nil {
+			return err
+		}
+		for _, d := range done {
+			msg, title := "Pembeli mengonfirmasi pesanan diterima sesuai. Pesanan selesai.", "Pesanan selesai"
+			if d.ID != o.ID {
+				msg = "Pesanan selesai."
+			}
+			if err := addEvent(ctx, q, eventIn{OrderID: d.ID, UserID: d.UserID, Actor: "pembeli", ActorID: &userID, Type: "selesai", Message: msg,
+				Notify: &notifyIn{Kind: "pesanan", Title: title, Body: d.OrderNo + " · Terima kasih! Beri ulasan untuk dapurnya.", Link: "/pesanan/" + d.OrderNo}}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

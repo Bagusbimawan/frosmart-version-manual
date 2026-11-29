@@ -2,13 +2,19 @@
 package seed
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/frosmart/frosmart-manual/apps/api/internal/auth"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/config"
@@ -22,6 +28,9 @@ var seedSQL string
 
 //go:embed seed_history.sql
 var seedHistorySQL string
+
+//go:embed seed_demo.sql
+var seedDemoSQL string
 
 type Seeder struct {
 	Cfg       config.Config
@@ -59,6 +68,9 @@ func (s *Seeder) Run(ctx context.Context) error {
 	if _, err := s.Pool.Exec(ctx, seedHistorySQL); err != nil {
 		return fmt.Errorf("seed_history.sql: %w", err)
 	}
+	if _, err := s.Pool.Exec(ctx, seedDemoSQL); err != nil {
+		return fmt.Errorf("seed_demo.sql: %w", err)
+	}
 	if err := s.seedOwner(ctx); err != nil {
 		return err
 	}
@@ -66,6 +78,9 @@ func (s *Seeder) Run(ctx context.Context) error {
 		return err
 	}
 	if err := s.seedImages(ctx); err != nil {
+		return err
+	}
+	if err := s.seedDemoFiles(ctx); err != nil {
 		return err
 	}
 	slog.Info("seed selesai")
@@ -183,6 +198,16 @@ func (s *Seeder) seedImages(ctx context.Context) error {
 		err := s.Pool.QueryRow(ctx, `SELECT id FROM uploads WHERE object_key = $1`, key).Scan(&id)
 		if err == nil {
 			ids[file] = id
+			// Catatan ada tapi file hilang (bucket direset): unggah ulang.
+			if _, herr := s.Storage.Head(ctx, s.Cfg.S3BucketPublic, key); herr != nil {
+				b, rerr := os.ReadFile(filepath.Join(s.AssetsDir, file))
+				if rerr != nil {
+					return uuid.Nil, rerr
+				}
+				if perr := s.Storage.Put(ctx, s.Cfg.S3BucketPublic, key, "image/jpeg", bytes.NewReader(b), int64(len(b))); perr != nil {
+					return uuid.Nil, fmt.Errorf("unggah ulang %s: %w", file, perr)
+				}
+			}
 			return id, nil
 		}
 		f, err := os.Open(filepath.Join(s.AssetsDir, file))
@@ -207,6 +232,11 @@ func (s *Seeder) seedImages(ctx context.Context) error {
 			return err
 		}
 		if n > 0 {
+			for _, f := range files { // pastikan filenya masih ada di storage
+				if _, err := upload(f); err != nil {
+					return err
+				}
+			}
 			continue
 		}
 		for i, f := range files {
@@ -238,4 +268,75 @@ func (s *Seeder) seedImages(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// seedDemoFiles mengunggah bukti transfer contoh (gambar struk sederhana) dan foto kiriman ke bucket private.
+func (s *Seeder) seedDemoFiles(ctx context.Context) error {
+	if _, err := s.Pool.Exec(ctx, `UPDATE uploads SET bucket = $1 WHERE object_key LIKE 'seed/demo/%' AND bucket <> $1`, s.Cfg.S3BucketPrivate); err != nil {
+		return err
+	}
+	rows, err := s.Pool.Query(ctx, `SELECT object_key, mime FROM uploads WHERE object_key LIKE 'seed/demo/%'`)
+	if err != nil {
+		return err
+	}
+	type obj struct{ key, mime string }
+	var objs []obj
+	for rows.Next() {
+		var o obj
+		if err := rows.Scan(&o.key, &o.mime); err != nil {
+			rows.Close()
+			return err
+		}
+		objs = append(objs, o)
+	}
+	rows.Close()
+	for _, o := range objs {
+		if _, err := s.Storage.Head(ctx, s.Cfg.S3BucketPrivate, o.key); err == nil {
+			continue
+		}
+		var data []byte
+		if strings.HasSuffix(o.key, ".png") {
+			data = receiptPNG()
+		} else {
+			if s.AssetsDir == "" {
+				continue
+			}
+			b, err := os.ReadFile(filepath.Join(s.AssetsDir, filepath.Base(o.key)))
+			if err != nil {
+				return err
+			}
+			data = b
+		}
+		if err := s.Storage.Put(ctx, s.Cfg.S3BucketPrivate, o.key, o.mime, bytes.NewReader(data), int64(len(data))); err != nil {
+			return fmt.Errorf("unggah %s: %w", o.key, err)
+		}
+		if _, err := s.Pool.Exec(ctx, `UPDATE uploads SET size_bytes = $2 WHERE object_key = $1`, o.key, len(data)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// receiptPNG: ilustrasi struk transfer (kertas putih + garis abu-abu), tanpa data asli.
+func receiptPNG() []byte {
+	w, h := 360, 560
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(img, img.Bounds(), &image.Uniform{color.RGBA{0xf4, 0xf3, 0xf7, 0xff}}, image.Point{}, draw.Src)
+	paper := image.Rect(30, 30, w-30, h-30)
+	draw.Draw(img, paper, &image.Uniform{color.White}, image.Point{}, draw.Src)
+	bar := func(y, x2 int, c color.RGBA) {
+		draw.Draw(img, image.Rect(56, y, x2, y+12), &image.Uniform{c}, image.Point{}, draw.Src)
+	}
+	gray, dark, green := color.RGBA{0xd9, 0xd6, 0xe0, 0xff}, color.RGBA{0x6b, 0x67, 0x7c, 0xff}, color.RGBA{0x0b, 0x7a, 0x43, 0xff}
+	draw.Draw(img, image.Rect(w/2-22, 60, w/2+22, 104), &image.Uniform{green}, image.Point{}, draw.Src)
+	bar(130, 250, dark)
+	bar(156, 200, gray)
+	for i, x := range []int{290, 240, 270, 220} {
+		bar(210+i*34, x, gray)
+	}
+	draw.Draw(img, image.Rect(56, 370, 260, 398), &image.Uniform{dark}, image.Point{}, draw.Src)
+	bar(430, 230, gray)
+	var buf bytes.Buffer
+	_ = png.Encode(&buf, img)
+	return buf.Bytes()
 }

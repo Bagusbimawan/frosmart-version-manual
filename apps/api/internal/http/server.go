@@ -112,6 +112,7 @@ func (s *Server) Routes() http.Handler {
 			r.Get("/orders", s.myOrders)
 			r.Get("/orders/{no}", s.myOrderDetail)
 			r.With(rateLimit("order-action", 20, 10)).Post("/orders/{no}/cancel", s.myOrderCancel)
+			r.With(rateLimit("order-action", 20, 10)).Post("/orders/{no}/complete", s.myOrderComplete)
 			r.With(rateLimit("order-action", 20, 10)).Post("/orders/{no}/shipments/{n}/received", s.myShipmentReceived)
 			r.Get("/notifications", s.myNotifications)
 			r.Post("/notifications/read-all", s.readAllNotifications)

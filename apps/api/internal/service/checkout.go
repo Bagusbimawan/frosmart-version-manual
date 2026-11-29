@@ -319,6 +319,7 @@ func addEvent(ctx context.Context, q *store.Queries, e eventIn) error {
 /* ---------- Halaman transfer & status verifikasi ---------- */
 
 type PayItem struct {
+	ProductID uuid.UUID `json:"product_id"`
 	Name      string `json:"name"`
 	Slug      string `json:"slug"`
 	Image     string `json:"image"`
@@ -407,7 +408,7 @@ func (s *Shop) Payment(ctx context.Context, userID uuid.UUID, orderNo string) (P
 		return p, err
 	}
 	for _, it := range items {
-		p.Items = append(p.Items, PayItem{Name: it.ProductName, Slug: it.ProductSlug, Image: s.Img(it.Image), UnitPrice: it.UnitPrice, Qty: it.Qty, Variant: it.VariantLabel})
+		p.Items = append(p.Items, PayItem{ProductID: it.ProductID, Name: it.ProductName, Slug: it.ProductSlug, Image: s.Img(it.Image), UnitPrice: it.UnitPrice, Qty: it.Qty, Variant: it.VariantLabel})
 	}
 	ships, err := s.Q.ListOrderShipments(ctx, o.ID)
 	if err != nil {
