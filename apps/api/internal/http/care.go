@@ -15,7 +15,9 @@ import (
 	"github.com/google/uuid"
 )
 
-func (s *Server) care() *service.Care { return &service.Care{Shop: s.shop(), WebOrigin: s.cfg.WebOrigin} }
+func (s *Server) care() *service.Care {
+	return &service.Care{Shop: s.shop(), WebOrigin: s.cfg.WebOrigin}
+}
 
 /* ---------- Pembeli: lapor masalah ---------- */
 
@@ -174,8 +176,8 @@ func (s *Server) adminComplaintDetail(w http.ResponseWriter, r *http.Request) {
 			"decision_note": c.DecisionNote, "reply_message": c.ReplyMessage, "refund_amount": c.RefundAmount,
 			"decided_by": c.DecidedByName, "decided_at": c.DecidedAt, "closed_at": c.ClosedAt, "photos": urls,
 		},
-		"order":  map[string]any{"order_no": c.OrderNo, "seq": c.Seq},
-		"buyer":  map[string]any{"name": c.BuyerName, "phone": c.BuyerPhone, "phone_masked": domain.MaskPhone(c.BuyerPhone), "refund_bank": c.RefundBankName, "refund_account_no": c.RefundAccountNo, "refund_account_name": c.RefundAccountName},
+		"order": map[string]any{"order_no": c.OrderNo, "seq": c.Seq},
+		"buyer": map[string]any{"name": c.BuyerName, "phone": c.BuyerPhone, "phone_masked": domain.MaskPhone(c.BuyerPhone), "refund_bank": c.RefundBankName, "refund_account_no": c.RefundAccountNo, "refund_account_name": c.RefundAccountName},
 		"shipment": map[string]any{"kitchen_name": c.KitchenName, "courier_name": c.CourierName, "courier_phone_masked": domain.MaskPhone(deref(c.CourierPhone)),
 			"duration_minutes": c.DurationMinutes, "actual_minutes": actual, "ice_gel_packs": c.IceGelPacks,
 			"ice_gel_standard": domain.IceGelPacks(int(c.DurationMinutes), rules.IceGelThresholdMins, rules.IceGelMany, rules.IceGelFew), "temps": tl, "hot_in_transit": hot},
@@ -436,8 +438,12 @@ func (s *Server) adminReviews(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /admin/reviews/{id}/publish · /hide
-func (s *Server) adminPublishReview(w http.ResponseWriter, r *http.Request) { s.moderate(w, r, "tayang") }
-func (s *Server) adminHideReview(w http.ResponseWriter, r *http.Request)    { s.moderate(w, r, "disembunyikan") }
+func (s *Server) adminPublishReview(w http.ResponseWriter, r *http.Request) {
+	s.moderate(w, r, "tayang")
+}
+func (s *Server) adminHideReview(w http.ResponseWriter, r *http.Request) {
+	s.moderate(w, r, "disembunyikan")
+}
 func (s *Server) moderate(w http.ResponseWriter, r *http.Request, status string) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {

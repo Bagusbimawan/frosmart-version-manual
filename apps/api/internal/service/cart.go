@@ -303,3 +303,8 @@ func isNoRows(err error) bool { return errors.Is(err, errNoRows) }
 
 // nowPlus: waktu sekarang + n jam (dipakai tes).
 func (s *Shop) nowPlus(hours int) time.Time { return time.Now().Add(time.Duration(hours) * time.Hour) }
+
+// Tx menjalankan fn dalam satu transaksi (dipakai handler data master).
+func (s *Shop) Tx(ctx context.Context, fn func(q *store.Queries) error) error {
+	return s.inTx(ctx, func(q *store.Queries, _ pgx.Tx) error { return fn(q) })
+}

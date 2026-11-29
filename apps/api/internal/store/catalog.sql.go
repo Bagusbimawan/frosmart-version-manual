@@ -131,7 +131,7 @@ func (q *Queries) GetKitchenBySlug(ctx context.Context, slug string) (GetKitchen
 }
 
 const getProductBySlug = `-- name: GetProductBySlug :one
-SELECT p.id, p.kitchen_id, p.category_id, p.name, p.slug, p.description, p.ingredients, p.cooking_guide, p.price, p.stock, p.max_per_order, p.net_weight, p.contents, p.ship_weight_grams, p.storage_temp, p.shelf_life, p.storage_guide, p.halal_certified, p.pirt_no, p.halal_no, p.is_new, p.status, p.rating_avg, p.rating_count, p.sold_count, p.created_at, p.updated_at, p.version, k.name AS kitchen_name, k.slug AS kitchen_slug, k.status AS kitchen_status, k.area AS kitchen_area,
+SELECT p.id, p.kitchen_id, p.category_id, p.name, p.slug, p.description, p.ingredients, p.cooking_guide, p.price, p.stock, p.max_per_order, p.net_weight, p.contents, p.ship_weight_grams, p.storage_temp, p.shelf_life, p.storage_guide, p.halal_certified, p.pirt_no, p.halal_no, p.is_new, p.status, p.rating_avg, p.rating_count, p.sold_count, p.created_at, p.updated_at, p.version, p.box_size, k.name AS kitchen_name, k.slug AS kitchen_slug, k.status AS kitchen_status, k.area AS kitchen_area,
        k.since AS kitchen_since, k.city_id AS kitchen_city_id, ci.name AS kitchen_city,
        coalesce(ku.bucket || '|' || ku.object_key, '')::text AS kitchen_image,
        c.slug AS category_slug, c.name AS category_name
@@ -172,6 +172,7 @@ type GetProductBySlugRow struct {
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 	Version         int32      `json:"version"`
+	BoxSize         string     `json:"box_size"`
 	KitchenName     string     `json:"kitchen_name"`
 	KitchenSlug     string     `json:"kitchen_slug"`
 	KitchenStatus   string     `json:"kitchen_status"`
@@ -216,6 +217,7 @@ func (q *Queries) GetProductBySlug(ctx context.Context, slug string) (GetProduct
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.BoxSize,
 		&i.KitchenName,
 		&i.KitchenSlug,
 		&i.KitchenStatus,

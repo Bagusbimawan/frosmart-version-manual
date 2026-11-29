@@ -4,7 +4,7 @@ FROM shipping_rates r
 WHERE r.origin_city_id = $1 AND r.dest_city_id = $2;
 
 -- name: ListHolidaysFrom :many
-SELECT day FROM holidays WHERE day >= $1 ORDER BY day LIMIT 60;
+SELECT day, coalesce(end_day, day)::date AS end_day, kitchen_id FROM holidays WHERE coalesce(end_day, day) >= $1 ORDER BY day LIMIT 100;
 
 -- name: ListActiveBanks :many
 SELECT id, bank, account_no, account_name FROM bank_accounts WHERE active ORDER BY sort_order, id;

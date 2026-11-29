@@ -153,10 +153,12 @@ type ComplaintPhoto struct {
 }
 
 type Holiday struct {
-	ID        int64     `json:"id"`
-	Day       time.Time `json:"day"`
-	Note      string    `json:"note"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        int64      `json:"id"`
+	Day       time.Time  `json:"day"`
+	Note      string     `json:"note"`
+	CreatedAt time.Time  `json:"created_at"`
+	EndDay    *time.Time `json:"end_day"`
+	KitchenID *uuid.UUID `json:"kitchen_id"`
 }
 
 type Kitchen struct {
@@ -203,6 +205,11 @@ type KitchenApplication struct {
 	KitchenID      *uuid.UUID      `json:"kitchen_id"`
 	SubmittedAt    time.Time       `json:"submitted_at"`
 	UpdatedAt      time.Time       `json:"updated_at"`
+	Address        string          `json:"address"`
+	Freezer        string          `json:"freezer"`
+	SellsOn        string          `json:"sells_on"`
+	ProductCount   int32           `json:"product_count"`
+	StageLog       json.RawMessage `json:"stage_log"`
 }
 
 type Notification struct {
@@ -351,6 +358,7 @@ type Product struct {
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
 	Version         int32     `json:"version"`
+	BoxSize         string    `json:"box_size"`
 }
 
 type ProductImage struct {
@@ -361,12 +369,14 @@ type ProductImage struct {
 }
 
 type ProductRequest struct {
-	ID        int64      `json:"id"`
-	Keyword   string     `json:"keyword"`
-	UserID    *uuid.UUID `json:"user_id"`
-	CityName  string     `json:"city_name"`
-	Status    string     `json:"status"`
-	CreatedAt time.Time  `json:"created_at"`
+	ID                int64      `json:"id"`
+	Keyword           string     `json:"keyword"`
+	UserID            *uuid.UUID `json:"user_id"`
+	CityName          string     `json:"city_name"`
+	Status            string     `json:"status"`
+	CreatedAt         time.Time  `json:"created_at"`
+	ForwardedKitchens int32      `json:"forwarded_kitchens"`
+	ProductID         *uuid.UUID `json:"product_id"`
 }
 
 type Refund struct {

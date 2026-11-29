@@ -375,22 +375,28 @@ func (q *Queries) ListActiveBanks(ctx context.Context) ([]ListActiveBanksRow, er
 }
 
 const listHolidaysFrom = `-- name: ListHolidaysFrom :many
-SELECT day FROM holidays WHERE day >= $1 ORDER BY day LIMIT 60
+SELECT day, coalesce(end_day, day)::date AS end_day, kitchen_id FROM holidays WHERE coalesce(end_day, day) >= $1 ORDER BY day LIMIT 100
 `
 
-func (q *Queries) ListHolidaysFrom(ctx context.Context, day time.Time) ([]time.Time, error) {
-	rows, err := q.db.Query(ctx, listHolidaysFrom, day)
+type ListHolidaysFromRow struct {
+	Day       time.Time  `json:"day"`
+	EndDay    time.Time  `json:"end_day"`
+	KitchenID *uuid.UUID `json:"kitchen_id"`
+}
+
+func (q *Queries) ListHolidaysFrom(ctx context.Context, endDay *time.Time) ([]ListHolidaysFromRow, error) {
+	rows, err := q.db.Query(ctx, listHolidaysFrom, endDay)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []time.Time{}
+	items := []ListHolidaysFromRow{}
 	for rows.Next() {
-		var day time.Time
-		if err := rows.Scan(&day); err != nil {
+		var i ListHolidaysFromRow
+		if err := rows.Scan(&i.Day, &i.EndDay, &i.KitchenID); err != nil {
 			return nil, err
 		}
-		items = append(items, day)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

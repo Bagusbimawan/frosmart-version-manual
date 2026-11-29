@@ -72,6 +72,7 @@ func (s *Server) Routes() http.Handler {
 		r.With(rateLimit("suggest", 120, 30)).Get("/search/suggest", s.searchSuggest)
 		r.With(rateLimit("product-request", 10, 5)).Post("/product-requests", s.createProductRequest)
 		r.With(rateLimit("cart-resolve", 120, 30)).Post("/cart/resolve", s.resolveCart)
+		r.With(rateLimit("kitchen-application", 5, 3)).Post("/public/kitchen-applications", s.publicApplication)
 
 		// Auth pembeli
 		r.Route("/auth", func(r chi.Router) {
@@ -169,6 +170,48 @@ func (s *Server) Routes() http.Handler {
 					r.Use(requirePerm(domain.PermCancelRefund))
 					r.Get("/refunds/{id}", s.adminRefundDetail)
 					r.Post("/refunds/{id}/transfer", s.adminTransferRefund)
+				})
+
+				// Produk (Pemilik & Admin katalog)
+				r.Group(func(r chi.Router) {
+					r.Use(requirePerm(domain.PermProducts))
+					r.Get("/products", s.adminProducts)
+					r.Get("/products/{id}", s.adminProduct)
+					r.Post("/products", s.adminSaveProduct)
+					r.Put("/products/{id}", s.adminSaveProduct)
+					r.Patch("/products/{id}/visible", s.adminProductVisible)
+				})
+				// Dapur mitra & pengajuan
+				r.Group(func(r chi.Router) {
+					r.Use(requirePerm(domain.PermKitchens))
+					r.Get("/kitchens", s.adminKitchens)
+					r.Post("/kitchens", s.adminCreateKitchen)
+					r.Get("/kitchens/{id}", s.adminKitchen)
+					r.Put("/kitchens/{id}", s.adminUpdateKitchen)
+					r.Get("/kitchen-applications/{id}", s.adminApplication)
+					r.Patch("/kitchen-applications/{id}", s.adminUpdateApplication)
+					r.Post("/kitchen-applications/{id}/reject", s.adminRejectApplication)
+				})
+				// Rekening & aturan pembayaran (Pemilik)
+				r.Group(func(r chi.Router) {
+					r.Use(requirePerm(domain.PermBankSettings))
+					r.Get("/payment-settings", s.adminPaymentSettings)
+					r.Put("/payment-settings", s.adminSavePaymentSettings)
+					r.Post("/bank-accounts", s.adminSaveBank)
+					r.Put("/bank-accounts/{id}", s.adminSaveBank)
+				})
+				// Ongkir, area, jadwal, permintaan produk (Pemilik)
+				r.Group(func(r chi.Router) {
+					r.Use(requirePerm(domain.PermShippingConfig))
+					r.Get("/shipping", s.adminShipping)
+					r.Put("/shipping/rates", s.adminSaveRate)
+					r.Put("/shipping/rules", s.adminSaveShippingRules)
+					r.Post("/cities", s.adminSaveCity)
+					r.Patch("/cities/{id}", s.adminSaveCity)
+					r.Put("/pickup-schedules", s.adminSaveSchedule)
+					r.Post("/holidays", s.adminCreateHoliday)
+					r.Delete("/holidays/{id}", s.adminDeleteHoliday)
+					r.Post("/product-requests/status", s.adminProductRequestStatus)
 				})
 
 				// Pembeli & ulasan

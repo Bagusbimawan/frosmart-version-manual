@@ -75,13 +75,23 @@ func (s *Shop) plan(ctx context.Context, q *store.Queries, userID, addressID uui
 	}
 	rules := settingJSON(ctx, q, "shipping_rules", domain.ShippingRules{BaseWeightKg: 3, ExtraPerKg: 5000, MaxDurationMinutes: 180, IceGelThresholdMins: 120, IceGelMany: 3, IceGelFew: 2})
 	w := now.In(domain.WIB)
-	hols, err := q.ListHolidaysFrom(ctx, time.Date(w.Year(), w.Month(), w.Day(), 0, 0, 0, 0, time.UTC))
+	from := time.Date(w.Year(), w.Month(), w.Day(), 0, 0, 0, 0, time.UTC)
+	hols, err := q.ListHolidaysFrom(ctx, &from)
 	if err != nil {
 		return Quote{}, err
 	}
-	holidays := map[string]bool{}
-	for _, h := range hols {
-		holidays[h.Format("2006-01-02")] = true
+	// Libur per dapur (kitchen_id kosong = semua dapur), satu hari atau rentang.
+	holidaysFor := func(kitchen uuid.UUID) map[string]bool {
+		m := map[string]bool{}
+		for _, h := range hols {
+			if h.KitchenID != nil && *h.KitchenID != kitchen {
+				continue
+			}
+			for d := h.Day; !d.After(h.EndDay); d = d.AddDate(0, 0, 1) {
+				m[d.Format("2006-01-02")] = true
+			}
+		}
+		return m
 	}
 
 	out := Quote{
@@ -124,7 +134,8 @@ func (s *Shop) plan(ctx context.Context, q *store.Queries, userID, addressID uui
 		for _, r := range sched {
 			slots[int(r.Weekday)] = r.PickupAt
 		}
-		if at, ok := domain.NextPickup(now.Add(domain.VerifyBuffer), slots, holidays); ok {
+		buffer := time.Duration(settingJSON(ctx, q, "pickup_buffer_minutes", int(domain.VerifyBuffer.Minutes()))) * time.Minute
+		if at, ok := domain.NextPickup(now.Add(buffer), slots, holidaysFor(k.ID)); ok {
 			sh.PickupAt = &at
 			sh.ShipDayLabel = domain.RelativeDay(now, at)
 		}
