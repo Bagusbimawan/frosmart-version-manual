@@ -15,3 +15,5 @@ playwright-report/
 test-results/
 reference
 next-env.d.ts
+test-results/
+playwright-report/

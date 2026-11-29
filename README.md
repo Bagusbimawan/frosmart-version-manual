@@ -37,7 +37,19 @@ brew install go node@22 pnpm supabase/tap/supabase
 ## Tes
 ```
 cd apps/api && go test ./...
-# integrasi upload (Postgres + S3 apa saja, mis. adobe/s3mock):
+# integrasi upload + checkout (Postgres + S3 apa saja, mis. adobe/s3mock):
+#   kunci stok saat berebut, kode unik tidak bentrok, bukti transfer, kadaluarsa mengembalikan stok
 TEST_DATABASE_URL=postgres://… TEST_S3_ENDPOINT=http://127.0.0.1:9090 go test ./internal/service/
 pnpm --filter @frosmart/ui test
 ```
+
+Playwright (alur belanja → checkout → transfer → unggah bukti → menunggu verifikasi), desktop & mobile.
+Jalankan web + API dengan data seed dulu. Sesi pembeli dibuat dari cookie bertanda tangan, jadi
+**hanya untuk lingkungan tes** (rahasia JWT tes, bukan milik Supabase produksi):
+```
+E2E_BASE_URL=http://localhost:3000 E2E_JWT_SECRET=<SUPABASE_JWT_SECRET lingkungan tes> \
+E2E_AUTH_USER_ID=<auth_user_id pembeli seed> npx playwright test
+```
+
+Job worker (`frosmart worker`): pesanan yang lewat batas transfer dibatalkan tiap menit dan stoknya
+dikembalikan. Bukti yang sedang dicek admin tidak ikut kadaluarsa.
