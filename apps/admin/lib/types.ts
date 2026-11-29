@@ -88,3 +88,47 @@ export interface ProofDetail {
   viewers: { name: string; since: string }[];
   wa: { diterima: WaDraft; ditolak: WaDraft };
 }
+
+/* ---------- Pesanan & pengiriman (Tahap 5) ---------- */
+export type ShipTab = "perlu_kurir" | "dikemas" | "dikirim" | "diterima" | "selesai" | "dibatalkan";
+
+export interface ShipRow {
+  id: string; seq: number; status: string; pickup_at: string | null; tracking_no: string | null; shipping_charged: number;
+  order_no: string; payment_status: string; paid_at: string; ship_count: number; kitchen_id: string; kitchen_name: string;
+  kitchen_city: string; buyer_name: string; dest_city: string; item_count: number; slot: string;
+}
+export interface ShipList {
+  items: ShipRow[];
+  counts: { perlu_kurir: number; dikemas: number; dikirim: number; diterima: number };
+  kitchens: { id: string; name: string }[];
+}
+
+export interface TempView { stage: "jemput" | "perjalanan" | "tiba"; temp_c: number; text: string; safe: boolean; at: string }
+export interface PhotoView { kind: "dapur_segel" | "di_box" | "serah" | "diterima"; label: string; upload_id: string; url: string }
+export interface ShipmentView {
+  id: string; seq: number; status: string; kitchen_name: string; kitchen_city: string; method: string; method_label: string;
+  tracking_no: string | null; courier_name: string | null; courier_phone: string | null; pickup_at: string | null; slot_time?: string;
+  eta: string | null; eta_end: string | null; eta_text: string; packed_at: string | null; shipped_at: string | null; delivered_at: string | null;
+  shipping_charged: number; courier_cost_actual?: number | null; ice_gel_packs: number; duration_minutes: number; internal_note?: string;
+  version: number; temps: TempView[]; photos: PhotoView[]; items: { name: string; qty: number; unit_price: number; variant: string; image: string }[];
+}
+
+export interface AdminOrder {
+  order: {
+    order_no: string; payment_status: string; display: { key: string; tab: string; shipped_count?: number; ship_count?: number };
+    subtotal: number; shipping_total: number; unique_code: number; total_transfer: number; pay_deadline: string; paid_at: string | null;
+    verified_by: string | null; created_at: string; cancelled_reason: string | null; completed_at: string | null; courier_cost_actual: number;
+  };
+  buyer: { name: string; phone: string; phone_masked: string; email: string | null; since: string; orders: number; cancelled: number;
+    refund_bank: string | null; refund_account_no: string | null; refund_account_name: string | null };
+  address: { recipient: string; phone: string; phone_masked: string; city: string; district: string; postal_code: string; address: string; courier_note: string };
+  shipments: ShipmentView[];
+  events: { id: number; type: string; actor_type: string; message: string; at: string; actor_name: string }[];
+  notes: { id: number; body: string; created_at: string; admin_name: string }[];
+  refunds: { id: string; amount: number; status: string; liable_party: string; created_at: string }[];
+  proof: null | { id: string; status: string; amount: number; sender_bank: string; sender_name: string; dest_bank: string | null; created_at: string;
+    reviewed_at: string | null; reviewed_by: string | null; url: string; is_pdf: boolean; size_bytes: number };
+  cancel_reasons: string[];
+  wa_update: WaDraft;
+  wa_shipped: Record<string, WaDraft>;
+}
