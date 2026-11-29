@@ -185,3 +185,116 @@ export interface MyReview {
 }
 
 export interface ApiErrorBody { error: { code: string; message: string; fields?: Record<string, string> } }
+
+/* ---------- Keranjang, checkout, pembayaran (Tahap 3) ---------- */
+export interface CartItem {
+  product_id: string;
+  slug: string;
+  name: string;
+  image: string;
+  price: number;
+  qty: number;
+  stock: number;
+  max_per_order: number;
+  net_weight: string;
+  storage_temp: string;
+  selected: boolean;
+  available: boolean;
+  reason?: "habis" | "nonaktif";
+  low_stock: boolean;
+  adjusted: boolean;
+  line_total: number;
+}
+
+export interface CartKitchen {
+  id: string;
+  slug: string;
+  name: string;
+  city: string;
+  status: string;
+  pickup_days: string;
+  items: CartItem[];
+}
+
+export interface CartView {
+  kitchens: CartKitchen[];
+  selected_qty: number;
+  selected_kitchens: number;
+  subtotal: number;
+  total_qty: number;
+}
+
+export interface AddressSnapshot {
+  id: string;
+  label: string;
+  recipient: string;
+  phone: string;
+  phone_masked: string;
+  city_id: number;
+  city: string;
+  district: string;
+  postal_code: string;
+  address: string;
+  courier_note: string;
+}
+
+export interface QuoteShipment {
+  seq: number;
+  kitchen: CartKitchen;
+  weight_grams: number;
+  fee: number;
+  duration_minutes: number;
+  ice_gel_packs: number;
+  pickup_at?: string;
+  ship_day_label: string;
+}
+
+export interface Quote {
+  address: AddressSnapshot;
+  shipments: QuoteShipment[];
+  item_count: number;
+  subtotal: number;
+  shipping_total: number;
+  total: number;
+  unique_code_enabled: boolean;
+  deadline_hours: number;
+  banks: string[];
+}
+
+export type PaymentStatus = "menunggu_pembayaran" | "menunggu_verifikasi" | "bukti_ditolak" | "dibayar" | "kadaluarsa" | "dibatalkan";
+
+export interface PayProof {
+  id: string;
+  status: "menunggu" | "diterima" | "ditolak";
+  file_name: string;
+  is_pdf: boolean;
+  url?: string;
+  sender_bank: string;
+  sender_name: string;
+  amount: number;
+  reject_reason?: string;
+  reject_note?: string;
+  created_at: string;
+  reviewed_at?: string;
+}
+
+export interface Payment {
+  order_no: string;
+  payment_status: PaymentStatus;
+  display: { key: string; tab: string; shipped_count?: number; ship_count?: number };
+  subtotal: number;
+  shipping_total: number;
+  unique_code: number;
+  total_transfer: number;
+  pay_deadline: string;
+  created_at: string;
+  paid_at?: string;
+  cancelled_reason?: string;
+  verification_hours: string;
+  items: { name: string; slug: string; image: string; unit_price: number; qty: number; variant: string }[];
+  shipments: { seq: number; kitchen_name: string; kitchen_city: string; fee: number; status: string }[];
+  banks: { bank: string; account_no: string; account_name: string }[];
+  proof: PayProof | null;
+  events: { type: string; message: string; at: string }[];
+  address: AddressSnapshot;
+}

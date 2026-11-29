@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { DesktopHeader, Footer, TabBar } from "@/components/layout/Chrome";
+import { CartSync } from "@/components/cart/CartSync";
 import { AddedToCart } from "@/components/product/added";
 import { getMe } from "@/lib/api-server";
 
@@ -17,6 +18,7 @@ export default async function TokoLayout({ children }: { children: React.ReactNo
       <Footer />
       <Suspense><TabBar /></Suspense>
       <AddedToCart />
+      <CartSync loggedIn={!!me} />
     </>
   );
 }

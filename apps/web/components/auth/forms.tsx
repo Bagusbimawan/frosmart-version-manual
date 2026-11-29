@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from "react";
 import { z } from "zod";
 import { Button, Segmented, cn, inputClass, phoneDisplay, FROSMART_WA, waLink } from "@frosmart/ui";
 import { api, ApiError } from "@/lib/api-client";
+import { mergeGuestCart } from "@/lib/cart";
 import { InfoBox } from "./AuthShell";
 
 function safeNext(next: string | null) {
@@ -71,6 +72,8 @@ export function LoginForm({ next }: { next: string | null }) {
     setLoading(true);
     try {
       await api("/auth/login", { method: "POST", body: r.data });
+      // Keranjang tamu digabung ke keranjang akun; kalau gagal, CartSync mencoba lagi.
+      await mergeGuestCart().catch(() => undefined);
       router.replace(safeNext(next));
       router.refresh();
     } catch (err) {
@@ -147,6 +150,8 @@ export function RegisterForm({ next }: { next: string | null }) {
     setLoading(true);
     try {
       await api("/auth/register", { method: "POST", body: { ...r.data, agree: true } });
+      // Keranjang tamu digabung ke keranjang akun; kalau gagal, CartSync mencoba lagi.
+      await mergeGuestCart().catch(() => undefined);
       router.replace(safeNext(next));
       router.refresh();
     } catch (err) {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Minus, Plus, Snowflake } from "lucide-react";
 import { BottomSheet, Button, cn, rupiah } from "@frosmart/ui";
+import { flushCart } from "@/lib/cart";
 import type { ProductDetail, ShippingRate } from "@/lib/types";
 import { ProductBadge, useAddToCart } from "./ProductCard";
 
@@ -102,7 +103,7 @@ export function BuyBox({ p }: { p: ProductDetail }) {
       <div className="grid grid-cols-[1fr_0.95fr] gap-3">
         <Button variant="soft" size="lg" className="h-[54px] rounded-xl" onClick={() => add(card, qty)}>+ Keranjang</Button>
         {/* Beli sekarang: tambah ke keranjang lalu langsung ke checkout. */}
-        <Button size="lg" className="h-[54px] rounded-xl" onClick={() => { add(card, qty); router.push("/checkout"); }}>Beli sekarang</Button>
+        <Button size="lg" className="h-[54px] rounded-xl" onClick={async () => { add(card, qty); await flushCart().catch(() => undefined); router.push("/checkout"); }}>Beli sekarang</Button>
       </div>
     </div>
   );

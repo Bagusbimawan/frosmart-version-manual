@@ -54,12 +54,13 @@ function BellButton() {
 const NAV = [
   { href: "/", label: "Belanja", match: (p: string) => p === "/" || p.startsWith("/p/") || p.startsWith("/dapur") || p.startsWith("/cari") },
   { href: "/kategori", label: "Kategori", match: (p: string) => p.startsWith("/kategori") },
-  { href: "/pesanan", label: "Pesanan saya", match: (p: string) => p.startsWith("/pesanan") },
+  { href: "/pesanan", label: "Pesanan saya", match: (p: string) => p.startsWith("/pesanan") || /^\/bayar\/[^/]+\/status/.test(p) },
 ];
 
-/** Header desktop (≥ 640 px). */
-export function DesktopHeader({ user }: { user: HeaderUser | null }) {
+/** Header desktop (≥ 640 px). Varian "flow" (keranjang → bayar): tanpa kolom cari & lonceng. */
+export function DesktopHeader({ user, variant }: { user: HeaderUser | null; variant?: "flow" }) {
   const path = usePathname();
+  const flow = variant === "flow";
   return (
     <header className="sticky top-0 z-30 hidden border-b border-line bg-white sm:block">
       <div className="mx-auto flex h-[72px] max-w-[1280px] items-center gap-8 px-6 lg:px-0">
@@ -77,12 +78,14 @@ export function DesktopHeader({ user }: { user: HeaderUser | null }) {
             );
           })}
         </nav>
-        <div className="max-w-[460px] flex-1">
-          <SearchBox />
-        </div>
+        {flow ? null : (
+          <div className="max-w-[460px] flex-1">
+            <SearchBox />
+          </div>
+        )}
         <div className="ml-auto flex items-center gap-2">
-          <BellButton />
-          <CartButton />
+          {flow ? null : <BellButton />}
+          {flow && (path === "/keranjang" || path.startsWith("/bayar")) ? null : <CartButton />}
           {user ? (
             <Link href="/akun" className="ml-2 flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 hover:bg-bg">
               <span className="grid size-9 place-items-center rounded-full bg-purple-soft text-sm font-bold text-purple">{initials(user.name)}</span>
@@ -124,7 +127,7 @@ function SearchIconSmall() {
 }
 
 /** Header mobile dengan tombol kembali (halaman dalam). */
-export function MobileBackHeader({ title, showCart, backHref }: { title: string; showCart?: boolean; backHref?: string }) {
+export function MobileBackHeader({ title, showCart, backHref, right }: { title: React.ReactNode; showCart?: boolean; backHref?: string; right?: React.ReactNode }) {
   const router = useRouter();
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-white px-2 sm:hidden">
@@ -138,6 +141,7 @@ export function MobileBackHeader({ title, showCart, backHref }: { title: string;
       </button>
       <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold">{title}</h1>
       {showCart ? <CartButton /> : null}
+      {right}
     </header>
   );
 }

@@ -12,7 +12,7 @@ interface Form { label: string; recipient: string; phone: string; city_id: numbe
 const empty: Form = { label: "", recipient: "", phone: "", city_id: "", postal_code: "", district: "", address: "", courier_note: "" };
 
 /** Akun--alamat.jpg / Akun-M--alamat.jpg */
-export function AddressBook({ addresses, cities }: { addresses: Address[]; cities: City[] }) {
+export function AddressBook({ addresses, cities, next }: { addresses: Address[]; cities: City[]; next?: string }) {
   const router = useRouter();
   const toast = useToast();
   const id = useId();
@@ -43,7 +43,9 @@ export function AddressBook({ addresses, cities }: { addresses: Address[]; citie
       const r = await api<{ warning: { message: string } | null }>(editing ? `/me/addresses/${editing}` : "/me/addresses", { method: editing ? "PUT" : "POST", body });
       toast({ title: editing ? "Alamat diperbarui" : "Alamat tersimpan", description: r.warning?.message });
       reset();
-      router.refresh();
+      // Datang dari checkout: kembali ke sana setelah alamat tersimpan.
+      if (next) router.push(next);
+      else router.refresh();
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.fields).length) setErrors(err.fields);
       else toast({ tone: "error", title: "Gagal menyimpan alamat", description: err instanceof ApiError ? err.message : "Coba lagi." });

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn, waLink, FROSMART_WA, useToast } from "@frosmart/ui";
 import { initials } from "@/components/layout/Chrome";
+import { useCart } from "@/lib/cart";
 import { api } from "@/lib/api-client";
 import type { Me } from "@/lib/types";
 
@@ -21,6 +22,7 @@ export function useLogout() {
       setBusy(true);
       try {
         await api("/auth/logout", { method: "POST" });
+        useCart.getState().clear();
         router.replace("/");
         router.refresh();
       } catch {
