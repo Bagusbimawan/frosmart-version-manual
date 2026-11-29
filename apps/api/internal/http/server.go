@@ -71,6 +71,7 @@ func (s *Server) Routes() http.Handler {
 		r.Get("/cities", s.listCities)
 		r.With(rateLimit("suggest", 120, 30)).Get("/search/suggest", s.searchSuggest)
 		r.With(rateLimit("product-request", 10, 5)).Post("/product-requests", s.createProductRequest)
+		r.With(rateLimit("cart-resolve", 120, 30)).Post("/cart/resolve", s.resolveCart)
 
 		// Auth pembeli
 		r.Route("/auth", func(r chi.Router) {
@@ -99,6 +100,15 @@ func (s *Server) Routes() http.Handler {
 			r.With(rateLimit("upload", 20, 10)).Post("/uploads/presign", s.userPresign)
 			r.Post("/uploads/confirm", s.userConfirm)
 			r.Get("/uploads/{id}/url", s.userReadURL)
+
+			// Keranjang, checkout, pembayaran
+			r.Get("/cart", s.getCart)
+			r.With(rateLimit("cart", 120, 30)).Put("/cart", s.putCart)
+			r.With(rateLimit("cart", 120, 30)).Post("/cart/merge", s.mergeCart)
+			r.With(rateLimit("quote", 60, 20)).Post("/checkout/quote", s.checkoutQuote)
+			r.With(rateLimit("checkout", 10, 5)).Post("/orders", s.createOrder)
+			r.Get("/orders/{no}/payment", s.orderPayment)
+			r.With(rateLimit("proof", 10, 5)).Post("/orders/{no}/payment-proofs", s.submitProof)
 		})
 
 		// Admin

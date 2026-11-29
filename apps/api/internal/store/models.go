@@ -101,6 +101,7 @@ type CartItem struct {
 	Qty       int32     `json:"qty"`
 	Note      string    `json:"note"`
 	AddedAt   time.Time `json:"added_at"`
+	Selected  bool      `json:"selected"`
 }
 
 type Category struct {

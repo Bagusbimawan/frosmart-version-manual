@@ -139,3 +139,30 @@ func TestNormalizePhone(t *testing.T) {
 		t.Error("email tanpa domain titik diterima")
 	}
 }
+
+func TestNextPickup(t *testing.T) {
+	// Selasa 24 Nov 2026 14.12 WIB; jadwal Sen–Sab 11.00.
+	now := time.Date(2026, 11, 24, 14, 12, 0, 0, WIB)
+	slots := map[int]string{1: "11:00:00", 2: "11:00:00", 3: "11:00:00", 4: "11:00:00", 5: "11:00:00", 6: "11:00:00"}
+	at, ok := NextPickup(now.Add(VerifyBuffer), slots, nil)
+	if !ok || at.Day() != 25 || at.Hour() != 11 {
+		t.Fatalf("got %v %v", at, ok)
+	}
+	if got := RelativeDay(now, at); got != "besok" {
+		t.Fatalf("RelativeDay = %q", got)
+	}
+	// Rabu libur → Kamis.
+	at, _ = NextPickup(now.Add(VerifyBuffer), slots, map[string]bool{"2026-11-25": true})
+	if at.Day() != 26 {
+		t.Fatalf("libur dilewati: %v", at)
+	}
+	// Sabtu sore → Senin (Minggu tidak ada jadwal).
+	sat := time.Date(2026, 11, 28, 16, 0, 0, 0, WIB)
+	at, _ = NextPickup(sat, slots, nil)
+	if at.Day() != 30 || RelativeDay(sat, at) != "lusa" {
+		t.Fatalf("got %v %q", at, RelativeDay(sat, at))
+	}
+	if _, ok := NextPickup(now, map[int]string{}, nil); ok {
+		t.Fatal("tanpa jadwal harus false")
+	}
+}

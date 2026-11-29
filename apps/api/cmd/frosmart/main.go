@@ -84,7 +84,7 @@ func run(mode, assets string) error {
 		srv := asynq.NewServer(redisOpt, asynq.Config{Concurrency: 5})
 		sched := asynq.NewScheduler(redisOpt, &asynq.SchedulerOpts{Location: domain.WIB})
 		for task, spec := range jobs.Schedules() {
-			if _, err := sched.Register(spec, asynq.NewTask(task, nil), asynq.Unique(time.Hour)); err != nil {
+			if _, err := sched.Register(spec, asynq.NewTask(task, nil), asynq.Unique(55*time.Second)); err != nil {
 				return err
 			}
 		}
