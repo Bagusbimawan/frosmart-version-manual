@@ -12,7 +12,7 @@ export default async function TokoLayout({ children }: { children: React.ReactNo
         Lewati ke konten
       </a>
       <Suspense fallback={<div className="hidden h-[72px] border-b border-line bg-white sm:block" />}>
-        <DesktopHeader user={me ? { name: me.name } : null} />
+        <DesktopHeader user={me ? { name: me.name, unread: me.counts.notifikasi } : null} />
       </Suspense>
       <main id="konten">{children}</main>
       <Footer />

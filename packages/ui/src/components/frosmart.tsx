@@ -99,18 +99,20 @@ export const ORDER_STEPS = [
  * tahap current = kuning bernomor (atau merah bila `problem`, mis. bukti ditolak).
  * `allDone` untuk status Selesai.
  */
-export function StatusStepper({ current, problem, allDone, className }: {
-  current: number; problem?: boolean; allDone?: boolean; className?: string;
+export function StatusStepper({ current, problem, allDone, stopped, className }: {
+  current: number; problem?: boolean; allDone?: boolean;
+  /** Pesanan dibatalkan: tahap sebelum current selesai, tanpa tahap aktif. */
+  stopped?: boolean; className?: string;
 }) {
   return (
     <ol className={cn("grid grid-cols-7", className)} aria-label="Tahap pesanan">
       {ORDER_STEPS.map((label, i) => {
         const done = allDone || i < current;
-        const active = !allDone && i === current;
+        const active = !allDone && !stopped && i === current;
         return (
           <li key={label} className="relative flex flex-col items-center text-center" aria-current={active ? "step" : undefined}>
             {i > 0 ? (
-              <span aria-hidden className={cn("absolute right-1/2 top-[15px] h-0.5 w-full", done || active ? "bg-purple" : "bg-line")} />
+              <span aria-hidden className={cn("absolute right-1/2 top-[15px] h-0.5 w-full", (done || active) && !(stopped && i >= current) ? "bg-purple" : "bg-line")} />
             ) : null}
             <span
               className={cn(

@@ -9,7 +9,7 @@ import { cn, phoneDisplay, FROSMART_WA } from "@frosmart/ui";
 import { cartCount, useCart } from "@/lib/cart";
 import { SearchBox } from "./SearchBox";
 
-export interface HeaderUser { name: string }
+export interface HeaderUser { name: string; unread?: number }
 
 export function initials(name: string) {
   const p = name.trim().split(/\s+/);
@@ -43,10 +43,11 @@ export function CartButton({ className }: { className?: string }) {
   );
 }
 
-function BellButton() {
+export function BellButton({ count = 0 }: { count?: number }) {
   return (
-    <Link href="/notifikasi" className="grid size-10 place-items-center rounded-full hover:bg-bg" aria-label="Notifikasi">
-      <Bell size={21} aria-hidden />
+    <Link href="/notifikasi" className="relative grid size-10 place-items-center rounded-full border border-line hover:bg-bg sm:border-line" aria-label={count ? `Notifikasi, ${count} belum dibaca` : "Notifikasi"}>
+      <Bell size={20} aria-hidden />
+      {count ? <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-purple px-1 text-[11px] font-bold text-white">{count > 9 ? "9+" : count}</span> : null}
     </Link>
   );
 }
@@ -84,7 +85,7 @@ export function DesktopHeader({ user, variant }: { user: HeaderUser | null; vari
           </div>
         )}
         <div className="ml-auto flex items-center gap-2">
-          {flow ? null : <BellButton />}
+          {flow || !user ? null : <BellButton count={user.unread} />}
           {flow && (path === "/keranjang" || path.startsWith("/bayar")) ? null : <CartButton />}
           {user ? (
             <Link href="/akun" className="ml-2 flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 hover:bg-bg">

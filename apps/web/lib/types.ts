@@ -143,7 +143,7 @@ export interface Me {
   refund_account_name: string | null;
   member_since: string;
   password_changed_at: string | null;
-  counts: { belum_bayar: number; dicek_admin: number; dikirim: number; ulasan: number };
+  counts: { belum_bayar: number; dicek_admin: number; dikirim: number; ulasan: number; notifikasi: number };
 }
 
 export interface Address {
@@ -281,7 +281,7 @@ export interface PayProof {
 export interface Payment {
   order_no: string;
   payment_status: PaymentStatus;
-  display: { key: string; tab: string; shipped_count?: number; ship_count?: number };
+  display: Display;
   subtotal: number;
   shipping_total: number;
   unique_code: number;
@@ -291,10 +291,84 @@ export interface Payment {
   paid_at?: string;
   cancelled_reason?: string;
   verification_hours: string;
-  items: { name: string; slug: string; image: string; unit_price: number; qty: number; variant: string }[];
+  items: { product_id: string; name: string; slug: string; image: string; unit_price: number; qty: number; variant: string }[];
   shipments: { seq: number; kitchen_name: string; kitchen_city: string; fee: number; status: string }[];
   banks: { id: number; bank: string; account_no: string; account_name: string }[];
   proof: PayProof | null;
   events: { type: string; message: string; at: string }[];
   address: AddressSnapshot;
 }
+
+/* ---------- Pesanan saya, detail, notifikasi (Tahap 5) ---------- */
+export type DisplayKey = "bayar" | "verifikasi" | "ditolak" | "diterima" | "dikemas" | "dikirim" | "sampai" | "selesai" | "batal";
+export interface Display { key: DisplayKey; tab: string; shipped_count?: number; ship_count?: number }
+
+export interface MyOrder {
+  order_no: string;
+  display: Display;
+  payment_status: PaymentStatus;
+  total_transfer: number;
+  pay_deadline: string;
+  created_at: string;
+  names: string[];
+  images: string[];
+  item_count: number;
+  ship_count: number;
+  ship_statuses: string[];
+  proof_at: string | null;
+  next_pickup: string | null;
+  delivered_at: string | null;
+  arrival_temp: number | null;
+  cancelled_reason?: string;
+  cancelled_by?: string;
+}
+
+export interface MyOrders { items: MyOrder[]; counts: Record<string, number> }
+
+export interface TempView { stage: "jemput" | "perjalanan" | "tiba"; temp_c: number; text: string; safe: boolean; at: string }
+export interface PhotoView { kind: "dapur_segel" | "di_box" | "serah" | "diterima"; label: string; upload_id: string; url: string }
+
+export interface ShipmentView {
+  id: string;
+  seq: number;
+  status: "menunggu_jadwal" | "dikemas" | "dikirim" | "diterima" | "selesai" | "bermasalah" | "dibatalkan";
+  kitchen_name: string;
+  kitchen_slug?: string;
+  kitchen_city: string;
+  method: string;
+  method_label: string;
+  tracking_no: string | null;
+  courier_name: string | null;
+  courier_phone: string | null;
+  pickup_at: string | null;
+  slot_time?: string;
+  eta: string | null;
+  eta_end: string | null;
+  eta_text: string;
+  packed_at: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
+  completed_at: string | null;
+  shipping_charged: number;
+  ice_gel_packs: number;
+  duration_minutes: number;
+  version: number;
+  temps: TempView[];
+  photos: PhotoView[];
+  items: { name: string; qty: number; unit_price: number; variant: string; image: string }[];
+  auto_complete_at?: string;
+}
+
+export interface OrderDetail { payment: Payment; shipments: ShipmentView[]; verified_at: string | null; complaint_window_hours: number }
+
+export interface Notif {
+  id: number;
+  kind: string;
+  tone: "warn" | "success" | "ice" | "pay" | "info";
+  title: string;
+  body: string;
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+export interface Notifs { items: Notif[]; unread: number; prefs: { whatsapp?: boolean; email?: boolean; promo?: boolean }; phone_masked: string }

@@ -12,7 +12,7 @@ export default async function AlurLayout({ children }: { children: React.ReactNo
         Lewati ke konten
       </a>
       <Suspense fallback={<div className="hidden h-[72px] border-b border-line bg-white sm:block" />}>
-        <DesktopHeader user={me ? { name: me.name } : null} variant="flow" />
+        <DesktopHeader user={me ? { name: me.name, unread: me.counts.notifikasi } : null} variant="flow" />
       </Suspense>
       <main id="konten" className="min-h-[calc(100dvh-72px)]">{children}</main>
       <CartSync loggedIn={!!me} />
