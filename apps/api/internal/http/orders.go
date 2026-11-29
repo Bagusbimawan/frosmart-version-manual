@@ -111,11 +111,16 @@ func (s *Server) myOrderDetail(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
+	complaints, err := s.q.ListOrderComplaints(ctx, o.ID)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
 	var verifiedAt *time.Time
 	if p.Proof != nil && p.Proof.Status == "diterima" {
 		verifiedAt = p.Proof.ReviewedAt
 	}
-	ok(w, map[string]any{"payment": p, "shipments": ships, "verified_at": verifiedAt,
+	ok(w, map[string]any{"payment": p, "shipments": ships, "verified_at": verifiedAt, "complaints": complaints,
 		"complaint_window_hours": settingInt(ctx, s.q, "complaint_window_hours", 48)})
 }
 

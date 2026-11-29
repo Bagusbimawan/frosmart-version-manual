@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/frosmart/frosmart-manual/apps/api/internal/domain"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/store"
@@ -299,3 +300,6 @@ func settingJSON[T any](ctx context.Context, q *store.Queries, key string, def T
 var errNoRows = pgx.ErrNoRows
 
 func isNoRows(err error) bool { return errors.Is(err, errNoRows) }
+
+// nowPlus: waktu sekarang + n jam (dipakai tes).
+func (s *Shop) nowPlus(hours int) time.Time { return time.Now().Add(time.Duration(hours) * time.Hour) }

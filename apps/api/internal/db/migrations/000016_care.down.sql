@@ -1,0 +1,10 @@
+DROP INDEX refunds_status_idx;
+ALTER TABLE refunds DROP COLUMN from_bank_account_id;
+DROP INDEX complaints_order_idx;
+ALTER TABLE complaints DROP COLUMN reply_message;
+ALTER TABLE complaints DROP COLUMN refund_amount;
+ALTER TABLE reviews DROP COLUMN moderated_at;
+ALTER TABLE reviews DROP COLUMN moderated_by;
+ALTER TABLE reviews DROP COLUMN replied_at;
+ALTER TABLE reviews DROP COLUMN replied_by;
+ALTER TABLE users DROP COLUMN admin_note;

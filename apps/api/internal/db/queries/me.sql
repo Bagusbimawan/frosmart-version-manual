@@ -93,8 +93,8 @@ WHERE oi.id = $1 AND o.user_id = $2 AND s.status IN ('diterima','selesai')
 
 -- name: CreateReview :one
 -- Ulasan masuk antrean moderasi ("tinjau") lalu ditayangkan admin.
-INSERT INTO reviews (order_item_id, product_id, user_id, rating, tags, body, photo_upload_ids)
-VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, status;
+INSERT INTO reviews (order_item_id, product_id, user_id, rating, tags, body, photo_upload_ids, flag_reason)
+VALUES ($1, $2, $3, $4, $5, $6, $7, sqlc.narg(flag_reason)) RETURNING id, status;
 
 -- name: CountConfirmedUploadsOwned :one
 SELECT count(*)::int FROM uploads

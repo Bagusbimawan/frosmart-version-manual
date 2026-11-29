@@ -113,6 +113,8 @@ func (s *Server) Routes() http.Handler {
 			r.Get("/orders/{no}", s.myOrderDetail)
 			r.With(rateLimit("order-action", 20, 10)).Post("/orders/{no}/cancel", s.myOrderCancel)
 			r.With(rateLimit("order-action", 20, 10)).Post("/orders/{no}/complete", s.myOrderComplete)
+			r.Get("/orders/{no}/complaint-form", s.complaintForm)
+			r.With(rateLimit("complaint", 5, 3)).Post("/orders/{no}/complaints", s.createComplaint)
 			r.With(rateLimit("order-action", 20, 10)).Post("/orders/{no}/shipments/{n}/received", s.myShipmentReceived)
 			r.Get("/notifications", s.myNotifications)
 			r.Post("/notifications/read-all", s.readAllNotifications)
@@ -153,6 +155,34 @@ func (s *Server) Routes() http.Handler {
 					r.Post("/orders/{no}/notes", s.adminAddNote)
 				})
 				r.With(requirePerm(domain.PermCancelRefund)).Post("/orders/{no}/cancel", s.adminCancelOrder)
+
+				// Komplain & refund
+				r.Group(func(r chi.Router) {
+					r.Use(requirePerm(domain.PermComplaints))
+					r.Get("/complaints", s.adminComplaints)
+					r.Get("/complaints/{no}", s.adminComplaintDetail)
+					r.Post("/complaints/{no}/decide", s.adminDecideComplaint)
+					r.Post("/complaints/{no}/close", s.adminCloseComplaint)
+					r.Post("/complaints/{no}/reopen", s.adminReopenComplaint)
+				})
+				r.Group(func(r chi.Router) {
+					r.Use(requirePerm(domain.PermCancelRefund))
+					r.Get("/refunds/{id}", s.adminRefundDetail)
+					r.Post("/refunds/{id}/transfer", s.adminTransferRefund)
+				})
+
+				// Pembeli & ulasan
+				r.Group(func(r chi.Router) {
+					r.Use(requirePerm(domain.PermBuyersReviews))
+					r.Get("/buyers", s.adminBuyers)
+					r.Get("/buyers/{id}", s.adminBuyerDetail)
+					r.Put("/buyers/{id}/note", s.adminBuyerNote)
+					r.Post("/buyers/{id}/block", s.adminBlockBuyer)
+					r.Get("/reviews", s.adminReviews)
+					r.Post("/reviews/{id}/publish", s.adminPublishReview)
+					r.Post("/reviews/{id}/hide", s.adminHideReview)
+					r.Post("/reviews/{id}/reply", s.adminReplyReview)
+				})
 				r.With(rateLimit("admin-upload", 60, 20)).Post("/uploads/presign", s.adminPresign)
 				r.Post("/uploads/confirm", s.adminConfirm)
 				r.Get("/uploads/{id}/url", s.adminReadURL)

@@ -114,8 +114,8 @@ func (q *Queries) CreateAddress(ctx context.Context, arg CreateAddressParams) (u
 }
 
 const createReview = `-- name: CreateReview :one
-INSERT INTO reviews (order_item_id, product_id, user_id, rating, tags, body, photo_upload_ids)
-VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, status
+INSERT INTO reviews (order_item_id, product_id, user_id, rating, tags, body, photo_upload_ids, flag_reason)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, status
 `
 
 type CreateReviewParams struct {
@@ -126,6 +126,7 @@ type CreateReviewParams struct {
 	Tags           []string    `json:"tags"`
 	Body           string      `json:"body"`
 	PhotoUploadIds []uuid.UUID `json:"photo_upload_ids"`
+	FlagReason     *string     `json:"flag_reason"`
 }
 
 type CreateReviewRow struct {
@@ -143,6 +144,7 @@ func (q *Queries) CreateReview(ctx context.Context, arg CreateReviewParams) (Cre
 		arg.Tags,
 		arg.Body,
 		arg.PhotoUploadIds,
+		arg.FlagReason,
 	)
 	var i CreateReviewRow
 	err := row.Scan(&i.ID, &i.Status)
@@ -150,7 +152,7 @@ func (q *Queries) CreateReview(ctx context.Context, arg CreateReviewParams) (Cre
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (auth_user_id, name, phone, email) VALUES ($1, $2, $3, $4) RETURNING id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at
+INSERT INTO users (auth_user_id, name, phone, email) VALUES ($1, $2, $3, $4) RETURNING id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at, admin_note
 `
 
 type CreateUserParams struct {
@@ -184,6 +186,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.UpdatedAt,
 		&i.PasswordChangedAt,
 		&i.DeletedAt,
+		&i.AdminNote,
 	)
 	return i, err
 }
@@ -296,7 +299,7 @@ func (q *Queries) GetReviewableItem(ctx context.Context, arg GetReviewableItemPa
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at FROM users WHERE email = $1
+SELECT id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at, admin_note FROM users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email *string) (User, error) {
@@ -318,12 +321,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email *string) (User, erro
 		&i.UpdatedAt,
 		&i.PasswordChangedAt,
 		&i.DeletedAt,
+		&i.AdminNote,
 	)
 	return i, err
 }
 
 const getUserByPhone = `-- name: GetUserByPhone :one
-SELECT id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at FROM users WHERE phone = $1
+SELECT id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at, admin_note FROM users WHERE phone = $1
 `
 
 func (q *Queries) GetUserByPhone(ctx context.Context, phone string) (User, error) {
@@ -345,6 +349,7 @@ func (q *Queries) GetUserByPhone(ctx context.Context, phone string) (User, error
 		&i.UpdatedAt,
 		&i.PasswordChangedAt,
 		&i.DeletedAt,
+		&i.AdminNote,
 	)
 	return i, err
 }
@@ -626,7 +631,7 @@ func (q *Queries) UpdateUserPhone(ctx context.Context, arg UpdateUserPhoneParams
 
 const updateUserProfile = `-- name: UpdateUserProfile :one
 UPDATE users SET name = $2, email = $3, refund_bank_name = $4, refund_account_no = $5, refund_account_name = $6, updated_at = now()
-WHERE id = $1 RETURNING id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at
+WHERE id = $1 RETURNING id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at, admin_note
 `
 
 type UpdateUserProfileParams struct {
@@ -664,6 +669,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.UpdatedAt,
 		&i.PasswordChangedAt,
 		&i.DeletedAt,
+		&i.AdminNote,
 	)
 	return i, err
 }

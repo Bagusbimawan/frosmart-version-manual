@@ -142,6 +142,8 @@ type Complaint struct {
 	DueAt           time.Time   `json:"due_at"`
 	ClosedAt        *time.Time  `json:"closed_at"`
 	CreatedAt       time.Time   `json:"created_at"`
+	RefundAmount    *int64      `json:"refund_amount"`
+	ReplyMessage    string      `json:"reply_message"`
 }
 
 type ComplaintPhoto struct {
@@ -368,20 +370,21 @@ type ProductRequest struct {
 }
 
 type Refund struct {
-	ID              uuid.UUID       `json:"id"`
-	ComplaintID     *uuid.UUID      `json:"complaint_id"`
-	OrderID         uuid.UUID       `json:"order_id"`
-	Amount          int64           `json:"amount"`
-	LiableParty     string          `json:"liable_party"`
-	KitchenID       *uuid.UUID      `json:"kitchen_id"`
-	ToAccount       json.RawMessage `json:"to_account"`
-	ProofUploadID   *uuid.UUID      `json:"proof_upload_id"`
-	MutationChecked bool            `json:"mutation_checked"`
-	Status          string          `json:"status"`
-	CreatedBy       *uuid.UUID      `json:"created_by"`
-	TransferredBy   *uuid.UUID      `json:"transferred_by"`
-	TransferredAt   *time.Time      `json:"transferred_at"`
-	CreatedAt       time.Time       `json:"created_at"`
+	ID                uuid.UUID       `json:"id"`
+	ComplaintID       *uuid.UUID      `json:"complaint_id"`
+	OrderID           uuid.UUID       `json:"order_id"`
+	Amount            int64           `json:"amount"`
+	LiableParty       string          `json:"liable_party"`
+	KitchenID         *uuid.UUID      `json:"kitchen_id"`
+	ToAccount         json.RawMessage `json:"to_account"`
+	ProofUploadID     *uuid.UUID      `json:"proof_upload_id"`
+	MutationChecked   bool            `json:"mutation_checked"`
+	Status            string          `json:"status"`
+	CreatedBy         *uuid.UUID      `json:"created_by"`
+	TransferredBy     *uuid.UUID      `json:"transferred_by"`
+	TransferredAt     *time.Time      `json:"transferred_at"`
+	CreatedAt         time.Time       `json:"created_at"`
+	FromBankAccountID *int64          `json:"from_bank_account_id"`
 }
 
 type Review struct {
@@ -398,6 +401,10 @@ type Review struct {
 	AdminReply     *string     `json:"admin_reply"`
 	CreatedAt      time.Time   `json:"created_at"`
 	UpdatedAt      time.Time   `json:"updated_at"`
+	RepliedBy      *uuid.UUID  `json:"replied_by"`
+	RepliedAt      *time.Time  `json:"replied_at"`
+	ModeratedBy    *uuid.UUID  `json:"moderated_by"`
+	ModeratedAt    *time.Time  `json:"moderated_at"`
 }
 
 type SearchLog struct {
@@ -502,6 +509,7 @@ type User struct {
 	UpdatedAt         time.Time       `json:"updated_at"`
 	PasswordChangedAt *time.Time      `json:"password_changed_at"`
 	DeletedAt         *time.Time      `json:"deleted_at"`
+	AdminNote         string          `json:"admin_note"`
 }
 
 type WaLog struct {

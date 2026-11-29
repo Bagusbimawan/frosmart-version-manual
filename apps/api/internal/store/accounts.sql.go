@@ -132,7 +132,7 @@ func (q *Queries) GetAdminSession(ctx context.Context, id uuid.UUID) (AdminSessi
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at FROM users WHERE id = $1
+SELECT id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at, admin_note FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -154,12 +154,13 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.UpdatedAt,
 		&i.PasswordChangedAt,
 		&i.DeletedAt,
+		&i.AdminNote,
 	)
 	return i, err
 }
 
 const getUserByAuthID = `-- name: GetUserByAuthID :one
-SELECT id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at FROM users WHERE auth_user_id = $1
+SELECT id, auth_user_id, name, phone, email, status, blocked_reason, refund_bank_name, refund_account_no, refund_account_name, notif_prefs, created_at, updated_at, password_changed_at, deleted_at, admin_note FROM users WHERE auth_user_id = $1
 `
 
 func (q *Queries) GetUserByAuthID(ctx context.Context, authUserID *uuid.UUID) (User, error) {
@@ -181,6 +182,7 @@ func (q *Queries) GetUserByAuthID(ctx context.Context, authUserID *uuid.UUID) (U
 		&i.UpdatedAt,
 		&i.PasswordChangedAt,
 		&i.DeletedAt,
+		&i.AdminNote,
 	)
 	return i, err
 }

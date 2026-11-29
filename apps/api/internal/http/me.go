@@ -10,6 +10,7 @@ import (
 
 	"github.com/frosmart/frosmart-manual/apps/api/internal/auth"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/domain"
+	"github.com/frosmart/frosmart-manual/apps/api/internal/service"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/store"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -511,6 +512,7 @@ func (s *Server) createReview(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := s.q.CreateReview(ctx, store.CreateReviewParams{
 		OrderItemID: item.ID, ProductID: item.ProductID, UserID: u.ID, Rating: in.Rating, Tags: tags, Body: body, PhotoUploadIds: in.PhotoUploadIDs,
+		FlagReason: flagPtr(service.ReviewFlag(body)),
 	})
 	if err != nil {
 		writeErr(w, r, err)
@@ -518,4 +520,11 @@ func (s *Server) createReview(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"id": res.ID, "status": res.Status,
 		"message": "Terima kasih! Ulasanmu tampil setelah dicek tim Frosmart."})
+}
+
+func flagPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
