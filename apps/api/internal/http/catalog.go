@@ -433,18 +433,18 @@ func (s *Server) productDetail(w http.ResponseWriter, r *http.Request) {
 		"stock": p.Stock, "max_per_order": p.MaxPerOrder,
 		"net_weight": p.NetWeight, "contents": p.Contents, "storage_temp": p.StorageTemp, "shelf_life": p.ShelfLife,
 		"ship_weight_grams": p.ShipWeightGrams,
-		"description": p.Description, "ingredients": p.Ingredients, "cooking_guide": p.CookingGuide, "storage_guide": p.StorageGuide,
+		"description":       p.Description, "ingredients": p.Ingredients, "cooking_guide": p.CookingGuide, "storage_guide": p.StorageGuide,
 		"halal": p.HalalCertified, "halal_no": p.HalalNo, "pirt_no": p.PirtNo,
 		"is_new": p.IsNew, "badge": badge(p.Stock, p.KitchenStatus, p.IsNew, p.HalalCertified),
 		"rating_avg": p.RatingAvg, "rating_count": p.RatingCount, "sold_count": p.SoldCount,
-		"images": images,
+		"images":   images,
 		"category": map[string]string{"slug": p.CategorySlug, "name": p.CategoryName},
 		"kitchen": map[string]any{
 			"slug": p.KitchenSlug, "name": p.KitchenName, "status": p.KitchenStatus, "city": p.KitchenCity,
 			"area": p.KitchenArea, "since": since, "image": s.img(p.KitchenImage), "pickup": pk, "product_count": kitchenTotal,
 		},
-		"shipping_rates": rates,
-		"reviews":        reviewSummary{Avg: p.RatingAvg, Count: p.RatingCount, FrozenPct: s.frozenPct(ctx, &p.ID, nil), Items: revs},
+		"shipping_rates":    rates,
+		"reviews":           reviewSummary{Avg: p.RatingAvg, Count: p.RatingCount, FrozenPct: s.frozenPct(ctx, &p.ID, nil), Items: revs},
 		"more_from_kitchen": moreCards,
 	})
 }

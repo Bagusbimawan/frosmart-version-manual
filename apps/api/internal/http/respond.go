@@ -10,15 +10,17 @@ import (
 
 // Error adalah error yang aman ditampilkan ke pengguna (pesan Bahasa Indonesia).
 type Error struct {
-	Status  int    `json:"-"`
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Status  int               `json:"-"`
+	Code    string            `json:"code"`
+	Message string            `json:"message"`
 	Fields  map[string]string `json:"fields,omitempty"`
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Message }
 
-func NewError(status int, code, msg string) *Error { return &Error{Status: status, Code: code, Message: msg} }
+func NewError(status int, code, msg string) *Error {
+	return &Error{Status: status, Code: code, Message: msg}
+}
 
 var (
 	ErrUnauthorized = NewError(http.StatusUnauthorized, "unauthorized", "Silakan masuk dulu.")

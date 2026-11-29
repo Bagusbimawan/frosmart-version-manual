@@ -20,10 +20,10 @@ type Owner struct {
 }
 
 type UploadPolicy struct {
-	Actors   []string // user, admin
-	Public   bool     // bucket publik (foto produk)
-	Mimes    []string
-	AdminPerm string  // izin admin yang dibutuhkan (dicek handler)
+	Actors    []string // user, admin
+	Public    bool     // bucket publik (foto produk)
+	Mimes     []string
+	AdminPerm string // izin admin yang dibutuhkan (dicek handler)
 }
 
 var imageMimes = []string{"image/jpeg", "image/png", "image/webp", "image/heic"}
@@ -62,7 +62,9 @@ type UserError struct {
 
 func (e *UserError) Error() string { return e.Message }
 
-func userErr(status int, code, msg string) error { return &UserError{Status: status, Code: code, Message: msg} }
+func userErr(status int, code, msg string) error {
+	return &UserError{Status: status, Code: code, Message: msg}
+}
 
 type PresignResult struct {
 	UploadID  uuid.UUID         `json:"upload_id"`

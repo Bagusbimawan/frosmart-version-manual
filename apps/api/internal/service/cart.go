@@ -53,7 +53,7 @@ type CartItem struct {
 	Reason    string `json:"reason,omitempty"` // habis | nonaktif
 	LowStock  bool   `json:"low_stock"`
 	// Adjusted: qty diturunkan mengikuti stok / batas per pesanan.
-	Adjusted bool  `json:"adjusted"`
+	Adjusted  bool  `json:"adjusted"`
 	LineTotal int64 `json:"line_total"`
 
 	shipWeight int32
@@ -62,12 +62,12 @@ type CartItem struct {
 }
 
 type CartKitchen struct {
-	ID         uuid.UUID `json:"id"`
-	Slug       string    `json:"slug"`
-	Name       string    `json:"name"`
-	City       string    `json:"city"`
-	Status     string    `json:"status"`
-	PickupDays string    `json:"pickup_days"`
+	ID         uuid.UUID  `json:"id"`
+	Slug       string     `json:"slug"`
+	Name       string     `json:"name"`
+	City       string     `json:"city"`
+	Status     string     `json:"status"`
+	PickupDays string     `json:"pickup_days"`
 	Items      []CartItem `json:"items"`
 
 	cityID int64

@@ -388,7 +388,7 @@ func (s *Shop) Payment(ctx context.Context, userID uuid.UUID, orderNo string) (P
 		OrderNo: o.OrderNo, PaymentStatus: o.PaymentStatus, Subtotal: o.Subtotal, ShippingTotal: o.ShippingTotal,
 		UniqueCode: o.UniqueCode, TotalTransfer: o.TotalTransfer, PayDeadline: o.PayDeadline, CreatedAt: o.CreatedAt, PaidAt: o.PaidAt,
 		VerificationHours: settingJSON(ctx, s.Q, "verification_hours", "08.00 – 20.00 WIB"),
-		Items: []PayItem{}, Shipments: []PayShipment{}, Banks: []PayBank{}, Events: []PayEvent{},
+		Items:             []PayItem{}, Shipments: []PayShipment{}, Banks: []PayBank{}, Events: []PayEvent{},
 	}
 	if o.CancelledReason != nil {
 		p.CancelledReason = *o.CancelledReason

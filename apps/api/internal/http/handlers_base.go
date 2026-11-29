@@ -134,8 +134,12 @@ func (s *Server) adminPresign(w http.ResponseWriter, r *http.Request) {
 	}
 	ok(w, res)
 }
-func (s *Server) adminConfirm(w http.ResponseWriter, r *http.Request) { s.confirm(w, r, s.adminOwner(r)) }
-func (s *Server) adminReadURL(w http.ResponseWriter, r *http.Request) { s.readURL(w, r, s.adminOwner(r)) }
+func (s *Server) adminConfirm(w http.ResponseWriter, r *http.Request) {
+	s.confirm(w, r, s.adminOwner(r))
+}
+func (s *Server) adminReadURL(w http.ResponseWriter, r *http.Request) {
+	s.readURL(w, r, s.adminOwner(r))
+}
 
 func (s *Server) adminMe(w http.ResponseWriter, r *http.Request) {
 	a, _ := AdminFrom(r.Context())
