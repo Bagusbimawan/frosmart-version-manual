@@ -101,6 +101,11 @@ func (s *Server) readURL(w http.ResponseWriter, r *http.Request, viewer service.
 		writeErr(w, r, mapServiceErr(err))
 		return
 	}
+	if r.URL.Query().Get("redirect") == "1" {
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, r, url, http.StatusFound)
+		return
+	}
 	ok(w, map[string]string{"url": url})
 }
 
