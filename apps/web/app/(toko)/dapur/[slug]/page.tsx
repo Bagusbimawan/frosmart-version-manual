@@ -120,7 +120,7 @@ export default async function DapurPage({ params, searchParams }: { params: Prom
           </div>
 
           <a href={ask} target="_blank" rel="noopener noreferrer"
-            className="flex h-12 items-center justify-center rounded-xl bg-wa font-bold text-white sm:hidden">Tanya produk lewat admin</a>
+            className="flex h-12 items-center justify-center rounded-xl bg-wa-dark font-bold text-white sm:hidden">Tanya produk lewat admin</a>
         </div>
       </div>
     </>

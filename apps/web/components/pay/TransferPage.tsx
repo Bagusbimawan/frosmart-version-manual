@@ -375,7 +375,7 @@ export function TransferPage({ p, defaultName, replacing }: { p: Payment; defaul
               <h2 className="font-bold">Ada kendala transfer?</h2>
               <p className="text-[15px] text-muted">Chat tim Frosmart, sertakan nomor pesanan.</p>
               <a href={waTransferHelp(p.order_no)} target="_blank" rel="noopener noreferrer"
-                className="mt-3 flex h-12 items-center justify-center rounded-[11px] bg-wa font-bold text-white hover:brightness-95">
+                className="mt-3 flex h-12 items-center justify-center rounded-[11px] bg-wa-dark font-bold text-white hover:brightness-95">
                 WhatsApp 0838-7935-7540
               </a>
             </section>

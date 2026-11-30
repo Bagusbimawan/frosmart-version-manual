@@ -14,7 +14,7 @@ const btnVariant: Record<ButtonVariant, string> = {
   ghost: "text-purple hover:bg-purple-soft",
   dark: "bg-ink text-white hover:bg-black",
   danger: "bg-danger text-white hover:bg-[#912018]",
-  wa: "bg-wa text-white hover:bg-[#178f45]",
+  wa: "bg-wa-dark text-white hover:bg-[#126b33]",
 };
 const btnSize: Record<ButtonSize, string> = {
   sm: "h-9 px-3 text-sm",

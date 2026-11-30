@@ -45,9 +45,10 @@ export function CartButton({ className }: { className?: string }) {
 
 export function BellButton({ count = 0 }: { count?: number }) {
   return (
-    <Link href="/notifikasi" className="relative grid size-10 place-items-center rounded-full border border-line hover:bg-bg sm:border-line" aria-label={count ? `Notifikasi, ${count} belum dibaca` : "Notifikasi"}>
+    <Link href="/notifikasi" className="relative grid size-10 place-items-center rounded-full border border-line hover:bg-bg sm:border-line">
       <Bell size={20} aria-hidden />
-      {count ? <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-purple px-1 text-[11px] font-bold text-white">{count > 9 ? "9+" : count}</span> : null}
+      <span className="sr-only">{count ? `Notifikasi, ${count} belum dibaca` : "Notifikasi"}</span>
+      {count ? <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-purple px-1 text-[11px] font-bold text-white">{count > 9 ? "9+" : count}</span> : null}
     </Link>
   );
 }

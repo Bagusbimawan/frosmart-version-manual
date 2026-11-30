@@ -259,7 +259,7 @@ function Detail({ no, onChanged, onMoved }: { no: string; onChanged: () => void;
       <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line px-5 py-4">
         <h2 className="text-[18px] font-bold">{c.no}</h2>
         <Chip tone={statusChip[c.status]![1]}>{statusChip[c.status]![0]}</Chip>
-        <p className="text-[14px] text-muted">{d.buyer.name} · <Link href={`/pesanan/${d.order.order_no}`} className="font-bold text-purple hover:underline">{d.order.order_no}</Link> · masuk {dm(c.created_at)} {timeWIB(c.created_at)}</p>
+        <p className="text-[14px] text-muted">{d.buyer.name} · <Link href={`/pesanan/${d.order.order_no}`} className="font-bold text-purple underline underline-offset-2">{d.order.order_no}</Link> · masuk {dm(c.created_at)} {timeWIB(c.created_at)}</p>
         <a href={`https://wa.me/${d.buyer.phone}`} target="_blank" rel="noopener noreferrer" className="ml-auto text-[15px] font-bold text-purple">Chat pembeli</a>
       </header>
       <div className="space-y-5 px-5 py-5">
@@ -375,7 +375,7 @@ function CancelRefundPanel({ id, onChanged }: { id: string; onChanged: () => voi
   return (
     <section className="rounded-[18px] border border-line bg-white">
       <header className="border-b border-line px-5 py-4">
-        <h2 className="text-[18px] font-bold">Refund pembatalan · <Link href={`/pesanan/${d.order_no}`} className="text-purple hover:underline">{d.order_no}</Link></h2>
+        <h2 className="text-[18px] font-bold">Refund pembatalan · <Link href={`/pesanan/${d.order_no}`} className="text-purple underline underline-offset-2">{d.order_no}</Link></h2>
         <p className="text-[14px] text-muted">{d.buyer_name} · dicatat {dm(d.created_at)} {timeWIB(d.created_at)}</p>
       </header>
       <div className="px-5 py-5">

@@ -147,7 +147,7 @@ export function Payouts() {
         </div>
         <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_400px]">
           <div className="min-w-0 space-y-4">
-            <div className="overflow-x-auto rounded-[18px] border border-line bg-white">
+            <div tabIndex={0} className="overflow-x-auto rounded-[18px] border border-line bg-white">
               {items.length === 0 ? <Empty title="Belum ada dapur" /> : (
                 <table className="w-full min-w-[760px] text-left text-[15px]">
                   <thead className="border-b border-line text-[13px] text-muted"><tr><th className="px-5 py-3 font-semibold">Dapur</th><th className="px-3 py-3 text-right font-semibold">Pesanan selesai</th><th className="px-3 py-3 text-right font-semibold">Nilai produk</th><th className="px-3 py-3 text-right font-semibold">Refund ditanggung dapur</th><th className="py-3 pl-5 font-semibold">Potongan</th><th className="px-5 py-3 font-semibold">Status</th></tr></thead>
@@ -259,7 +259,7 @@ export function Reports({ canExport }: { canExport: boolean }) {
                 {Object.keys(data.cancel_reasons).length ? <p className="mt-2 text-[13px] text-muted">Alasan batal: {Object.entries(data.cancel_reasons).map(([r, n]) => `${n} ${r.toLowerCase() || "lainnya"}`).join(", ")}.</p> : null}
               </section>
             </div>
-            <section className="mt-5 overflow-x-auto rounded-[18px] border border-line bg-white">
+            <section tabIndex={0} className="mt-5 overflow-x-auto rounded-[18px] border border-line bg-white">
               <div className="flex justify-between px-5 py-4"><h2 className="text-[17px] font-bold">Rekap per dapur</h2><span className="text-[13px] text-muted">selisih = ongkir ditagih − biaya kurir aktual (kiriman yang sudah diisi)</span></div>
               <table className="w-full min-w-[760px] text-[15px]">
                 <thead className="border-y border-line text-[13px] text-muted"><tr><th className="px-5 py-2.5 text-left font-semibold">Dapur</th><th className="py-2.5 text-right font-semibold">Pesanan</th><th className="py-2.5 text-right font-semibold">Item</th><th className="py-2.5 text-right font-semibold">Nilai produk</th><th className="py-2.5 text-right font-semibold">Ongkir ditagih</th><th className="py-2.5 text-right font-semibold">Biaya kurir aktual</th><th className="px-5 py-2.5 text-right font-semibold">Selisih ongkir</th></tr></thead>
@@ -272,7 +272,7 @@ export function Reports({ canExport }: { canExport: boolean }) {
                 </tbody>
               </table>
             </section>
-            <section className="mt-5 overflow-x-auto rounded-[18px] border border-line bg-white">
+            <section tabIndex={0} className="mt-5 overflow-x-auto rounded-[18px] border border-line bg-white">
               <div className="flex justify-between px-5 py-4"><h2 className="text-[17px] font-bold">Transfer masuk terbaru</h2><Link href="/verifikasi?status=diterima" className="font-bold text-purple">Lihat semua {data.summary.paid_count}</Link></div>
               {data.recent.length === 0 ? <p className="px-5 pb-5 text-muted">Belum ada transfer terverifikasi di rentang ini.</p> : (
                 <table className="w-full min-w-[700px] text-[15px]">
@@ -340,7 +340,7 @@ export function AdminAccounts({ meId }: { meId: string }) {
         <p className="mt-2 text-[15px] text-muted">Hanya Pemilik yang bisa menambah admin, mengubah peran, dan mengubah rekening.</p>
         <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_340px]">
           <div className="min-w-0 space-y-5">
-            <section className="overflow-x-auto rounded-[18px] border border-line bg-white">
+            <section tabIndex={0} className="overflow-x-auto rounded-[18px] border border-line bg-white">
               <table className="w-full min-w-[640px] text-[15px]">
                 <thead className="border-b border-line text-left text-[13px] text-muted"><tr><th className="px-5 py-3 font-semibold">Nama</th><th className="py-3 font-semibold">Peran</th><th className="py-3 font-semibold">Status</th><th className="px-5 py-3"><span className="sr-only">Aksi</span></th></tr></thead>
                 <tbody className="divide-y divide-line">{data.items.map((a) => (
@@ -355,7 +355,7 @@ export function AdminAccounts({ meId }: { meId: string }) {
                   </tr>))}</tbody>
               </table>
             </section>
-            <section className="overflow-x-auto rounded-[18px] border border-line bg-white">
+            <section tabIndex={0} className="overflow-x-auto rounded-[18px] border border-line bg-white">
               <h2 className="px-5 py-4 text-[17px] font-bold">Hak akses per peran</h2>
               <table className="w-full min-w-[560px] text-[15px]">
                 <thead className="border-y border-line text-[13px] text-muted"><tr><th className="px-5 py-2.5 text-left font-semibold">Akses</th>{data.roles.map((r) => <th key={r.key} className="py-2.5 font-semibold">{r.label.replace("Admin ", "").replace(/^./, (c) => c.toUpperCase())}</th>)}</tr></thead>

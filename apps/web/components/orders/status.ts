@@ -33,4 +33,4 @@ export function shipmentChip(s: ShipmentView, payKey: string): string {
 export const btnBase = "inline-flex items-center justify-center rounded-[11px] px-5 font-bold";
 export const btnPrimary = cn(btnBase, "h-11 bg-purple text-white hover:bg-[#5b21b6]");
 export const btnOutline = cn(btnBase, "h-11 border border-ink/80 bg-white hover:bg-bg");
-export const btnWa = cn(btnBase, "h-11 bg-wa text-white hover:brightness-95");
+export const btnWa = cn(btnBase, "h-11 bg-wa-dark text-white hover:brightness-95");

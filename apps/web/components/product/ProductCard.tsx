@@ -79,7 +79,7 @@ export function ProductCard({ p, priority }: { p: Card; priority?: boolean }) {
         <ProductBadge badge={p.badge} stock={p.stock} className="absolute left-2.5 top-2.5" />
       </Link>
       <div className="flex flex-1 flex-col p-3 sm:p-3.5">
-        <p className={cn("truncate text-xs", soldOut ? "text-muted/80" : "text-muted")}>{p.kitchen_name}</p>
+        <p className={cn("truncate text-xs", "text-muted")}>{p.kitchen_name}</p>
         <h3 className={cn("mt-0.5 line-clamp-2 min-h-[2.6em] text-[15px] font-bold leading-snug", soldOut && "text-muted")}>
           <Link href={`/p/${p.slug}`} className="hover:underline">{p.name}</Link>
         </h3>

@@ -157,7 +157,7 @@ export function Notifications({ data, tab }: { data: Notifs; tab: string }) {
             <h2 className="text-[17px] font-bold">Tidak dapat notifikasi?</h2>
             <p className="mt-1.5 text-[15px] text-white/80">Pastikan nomor WhatsApp di profil aktif. Admin juga bisa dihubungi langsung.</p>
             <a href={waFrosmart("Halo Frosmart, saya tidak menerima notifikasi pesanan.")}
-              target="_blank" rel="noopener noreferrer" className="mt-4 flex h-12 items-center justify-center rounded-[11px] bg-wa font-bold">Chat 0838-7935-7540</a>
+              target="_blank" rel="noopener noreferrer" className="mt-4 flex h-12 items-center justify-center rounded-[11px] bg-wa-dark font-bold">Chat 0838-7935-7540</a>
           </section>
         </aside>
       </div>

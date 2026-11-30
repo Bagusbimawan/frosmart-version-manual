@@ -26,6 +26,7 @@
   --color-warn-soft: #fff1e6;
   --color-danger: #b42318;
   --color-wa: #1faf55;
+  --color-wa-dark: #15803d; /* latar tombol WA bertuliskan putih: kontras 5,02:1 (WCAG AA) */
   /* Turunan untuk teks di atas warna lembut (kontras ≥ 4.5:1). */
   --color-yellow-ink: #6b4a00;
   --color-danger-soft: #fdecea;

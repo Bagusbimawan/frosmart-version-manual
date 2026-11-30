@@ -276,7 +276,7 @@ function Help({ orderNo }: { orderNo: string }) {
     <section className="rounded-[18px] bg-purple-dark p-5 text-white">
       <h2 className="text-[17px] font-bold">Butuh bantuan?</h2>
       <p className="mt-1.5 text-[15px] text-white/80">Admin aktif 08.00–20.00 WIB. Sebutkan nomor pesanan supaya cepat dibantu.</p>
-      <a href={waHelp(orderNo)} target="_blank" rel="noopener noreferrer" className="mt-4 flex h-12 items-center justify-center rounded-[11px] bg-wa text-[16px] font-bold">Chat 0838-7935-7540</a>
+      <a href={waHelp(orderNo)} target="_blank" rel="noopener noreferrer" className="mt-4 flex h-12 items-center justify-center rounded-[11px] bg-wa-dark text-[16px] font-bold">Chat 0838-7935-7540</a>
     </section>
   );
 }

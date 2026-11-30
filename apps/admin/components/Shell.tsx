@@ -97,7 +97,7 @@ function Sidebar({ me }: { me: AdminMe }) {
           if (!items.length) return null;
           return (
             <div key={gi} className={gi ? "mt-4" : ""}>
-              {g.group ? <p className="label-mono mb-1.5 px-3 text-[10.5px] text-white/45">{g.group}</p> : null}
+              {g.group ? <p className="label-mono mb-1.5 px-3 text-[10.5px] text-white/65">{g.group}</p> : null}
               <ul className="space-y-0.5">
                 {items.map((n) => {
                   const active = isActive(n, path);

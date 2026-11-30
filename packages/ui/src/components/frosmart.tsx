@@ -185,7 +185,7 @@ export function WaButton({ phone, text = "", editable, onOpened, children, recip
         onClick={() => onOpened?.(text)}
         className={cn(
           "inline-flex items-center justify-center gap-2 rounded-[11px] font-bold transition-colors",
-          variant === "wa" ? "bg-wa text-white hover:bg-[#178f45]" : "border border-ink/80 bg-white text-ink hover:bg-bg",
+          variant === "wa" ? "bg-wa-dark text-white hover:bg-[#126b33]" : "border border-ink/80 bg-white text-ink hover:bg-bg",
           size === "sm" ? "h-9 px-3 text-sm" : size === "lg" ? "h-13 px-6" : "h-11 px-4 text-[15px]",
           block && "w-full", className,
         )}

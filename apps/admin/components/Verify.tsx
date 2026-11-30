@@ -400,7 +400,7 @@ export function VerifyView({ selectedNo }: { selectedNo?: string }) {
       <Search size={18} aria-hidden className="absolute left-3.5 top-1/2 hidden -translate-y-1/2 text-muted sm:block" />
       <input id={searchId} type="search" value={q} onChange={(e) => setQ(e.target.value)}
         placeholder="Cari no. pesanan, nama, atau nominal" className={cn(inputClass, "h-12 sm:pl-10 max-sm:placeholder:text-transparent")} />
-      <span aria-hidden className={cn("pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px] text-muted/80 sm:hidden", q && "hidden")}>Cari nominal, nama, no. pesanan</span>
+      <span aria-hidden className={cn("pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px] text-muted sm:hidden", q && "hidden")}>Cari nominal, nama, no. pesanan</span>
     </div>
   );
 

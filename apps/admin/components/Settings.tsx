@@ -200,7 +200,7 @@ export function ShippingSettings({ tab }: { tab: string }) {
         {tab === "ongkir" ? (
           <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_360px]">
             <div className="min-w-0 space-y-4">
-              <section className={cn(card, "overflow-x-auto")}>
+              <section tabIndex={0} className={cn(card, "overflow-x-auto")}>
                 <div className="flex items-center justify-between px-5 py-4"><h2 className="text-[17px] font-bold">Area layanan &amp; tarif per kiriman</h2>
                   <button type="button" onClick={() => setNewCity("")} className="h-11 rounded-[11px] border border-ink/80 px-4 font-bold hover:bg-bg">+ Tambah kota</button></div>
                 <table className="w-full min-w-[640px] text-left text-[15px]">
@@ -255,7 +255,7 @@ export function ShippingSettings({ tab }: { tab: string }) {
         {tab === "jadwal" ? (
           <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_360px]">
             <div className="min-w-0 space-y-4">
-              <section className={cn(card, "overflow-x-auto")}>
+              <section tabIndex={0} className={cn(card, "overflow-x-auto")}>
                 <div className="flex items-center justify-between px-5 py-4"><h2 className="text-[17px] font-bold">Jadwal jemput mingguan</h2><span className="text-[13px] text-muted">klik jam untuk mengubah</span></div>
                 <table className="w-full min-w-[620px] text-[15px]">
                   <thead className="border-y border-line text-[13px] text-muted"><tr><th className="px-5 py-2.5 text-left font-semibold">Dapur</th>{HARI.map((h) => <th key={h} className="py-2.5 font-semibold">{h}</th>)}</tr></thead>
@@ -297,7 +297,7 @@ export function ShippingSettings({ tab }: { tab: string }) {
 
         {tab === "permintaan" ? (
           <div className="mt-5 space-y-4">
-            <section className={cn(card, "overflow-x-auto")}>
+            <section tabIndex={0} className={cn(card, "overflow-x-auto")}>
               <div className="flex items-center justify-between px-5 py-4"><h2 className="text-[17px] font-bold">Permintaan produk dari pencarian</h2><span className="text-[13px] text-muted">dari tombol “Minta produk ini” dan “Ingatkan saat ada”</span></div>
               {data.requests.length === 0 ? <p className="px-5 pb-5 text-muted">Belum ada permintaan.</p> : (
                 <table className="w-full min-w-[720px] text-left text-[15px]">

@@ -162,7 +162,7 @@ export function TrackView({ d }: { d: OrderDetail }) {
             <section className="hidden rounded-[18px] border border-line bg-white px-5 py-4 sm:block">
               <h2 className="font-bold">Butuh bantuan soal pesanan ini?</h2>
               <p className="text-[15px] text-muted">Sertakan nomor pesanan {p.order_no}.</p>
-              <a href={help} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-12 items-center justify-center rounded-[11px] bg-wa font-bold text-white">WhatsApp 0838-7935-7540</a>
+              <a href={help} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-12 items-center justify-center rounded-[11px] bg-wa-dark font-bold text-white">WhatsApp 0838-7935-7540</a>
             </section>
             <a href={help} target="_blank" rel="noopener noreferrer" className="flex h-12 items-center justify-center rounded-[14px] border border-line bg-white font-bold sm:hidden">Bantuan via WhatsApp</a>
           </aside>
