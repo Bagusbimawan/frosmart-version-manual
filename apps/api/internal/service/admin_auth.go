@@ -77,7 +77,7 @@ func (a *AdminAuth) Login(ctx context.Context, email, password string, ip *netip
 	if adm.LockedUntil != nil && adm.LockedUntil.After(now) {
 		return AdminLoginResult{}, &AdminLoginError{Code: "locked", LockedUntil: *adm.LockedUntil}
 	}
-	if adm.Status != "aktif" {
+	if adm.Status != "aktif" && adm.Status != "diundang" {
 		return AdminLoginResult{}, &AdminLoginError{Code: "inactive"}
 	}
 	attempts := int(adm.FailedAttempts)
@@ -111,6 +111,10 @@ func (a *AdminAuth) Login(ctx context.Context, email, password string, ip *netip
 		return AdminLoginResult{}, err
 	}
 	if err := a.Q.MarkAdminLogin(ctx, store.MarkAdminLoginParams{ID: adm.ID, AuthUserID: &authID}); err != nil {
+		return AdminLoginResult{}, err
+	}
+	// Admin undangan menjadi aktif saat pertama kali masuk.
+	if err := a.Q.ActivateInvitedAdmin(ctx, adm.ID); err != nil {
 		return AdminLoginResult{}, err
 	}
 	ua := strings.TrimSpace(userAgent)

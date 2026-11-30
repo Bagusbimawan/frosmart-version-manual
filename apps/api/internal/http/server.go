@@ -214,6 +214,25 @@ func (s *Server) Routes() http.Handler {
 					r.Post("/product-requests/status", s.adminProductRequestStatus)
 				})
 
+				// Laporan (semua peran), CSV (Pemilik & operasional)
+				r.With(requirePerm(domain.PermDashboard)).Get("/reports", s.adminReports)
+				r.With(requirePerm(domain.PermExportCSV)).Get("/reports/export.csv", s.adminReportsCSV)
+				// Pencairan dapur (Pemilik)
+				r.Group(func(r chi.Router) {
+					r.Use(requirePerm(domain.PermPayouts))
+					r.Get("/payouts", s.adminPayouts)
+					r.Get("/payouts/orders", s.adminPayoutOrders)
+					r.Get("/payouts/export.csv", s.adminPayoutsCSV)
+					r.Post("/payouts", s.adminPayPayout)
+				})
+				// Akun admin (Pemilik)
+				r.Group(func(r chi.Router) {
+					r.Use(requirePerm(domain.PermAdminAccounts))
+					r.Get("/admins", s.adminAccounts)
+					r.With(rateLimit("admin-invite", 10, 5)).Post("/admins/invite", s.adminInvite)
+					r.Patch("/admins/{id}", s.adminPatchAccount)
+				})
+
 				// Pembeli & ulasan
 				r.Group(func(r chi.Router) {
 					r.Use(requirePerm(domain.PermBuyersReviews))

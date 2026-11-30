@@ -114,7 +114,7 @@ func (s *Server) adminForgot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if e, okE := domain.NormalizeEmail(in.Email); okE {
-		if a, err := s.q.GetAdminByEmail(r.Context(), e); err == nil && a.Status == "aktif" {
+		if a, err := s.q.GetAdminByEmail(r.Context(), e); err == nil && (a.Status == "aktif" || a.Status == "diundang") {
 			_ = s.supa.RecoverEmail(r.Context(), e, s.cfg.AdminOrigin+"/reset-sandi")
 		}
 	}
@@ -184,7 +184,7 @@ func (s *Server) adminResetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	authID, _ := uuid.Parse(claims.Subject)
 	a, err := s.q.GetAdminByAuthID(ctx, &authID)
-	if err != nil || a.Status != "aktif" {
+	if err != nil || (a.Status != "aktif" && a.Status != "diundang") {
 		writeErr(w, r, NewError(http.StatusBadRequest, "link_expired", "Tautan tidak valid untuk akun admin."))
 		return
 	}
