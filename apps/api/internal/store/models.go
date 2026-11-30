@@ -224,6 +224,19 @@ type Notification struct {
 	CreatedAt    time.Time  `json:"created_at"`
 }
 
+type NotificationDelivery struct {
+	ID             int64      `json:"id"`
+	NotificationID int64      `json:"notification_id"`
+	Channel        string     `json:"channel"`
+	Status         string     `json:"status"`
+	Recipient      *string    `json:"recipient"`
+	Attempts       int32      `json:"attempts"`
+	NextAt         time.Time  `json:"next_at"`
+	Error          *string    `json:"error"`
+	SentAt         *time.Time `json:"sent_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+}
+
 type Order struct {
 	ID               uuid.UUID       `json:"id"`
 	OrderNo          string          `json:"order_no"`

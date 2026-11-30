@@ -19,9 +19,12 @@ import (
 	"github.com/frosmart/frosmart-manual/apps/api/internal/domain"
 	httpapi "github.com/frosmart/frosmart-manual/apps/api/internal/http"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/jobs"
+	"github.com/frosmart/frosmart-manual/apps/api/internal/notify"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/seed"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/storage"
+	storedb "github.com/frosmart/frosmart-manual/apps/api/internal/store"
 	"github.com/hibiken/asynq"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -107,6 +110,7 @@ func run(mode, assets string) error {
 		if err := srv.Start(w.Mux()); err != nil {
 			return err
 		}
+		startAutoNotify(ctx, cfg, pool)
 		<-ctx.Done()
 		srv.Shutdown()
 		return nil
@@ -137,4 +141,26 @@ func run(mode, assets string) error {
 		return nil
 	}
 	return fmt.Errorf("mode tidak dikenal: %s (serve|worker|migrate|seed)", mode)
+}
+
+// startAutoNotify: sesi WhatsApp (kalau WA_AUTO_ENABLED) + pengirim antrean email/WA tiap 10 detik.
+// Jalankan worker hanya SATU instance: sesi WhatsApp tidak boleh dipakai dua proses.
+func startAutoNotify(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) {
+	d := &notify.Dispatcher{
+		Q: storedb.New(pool), WebOrigin: cfg.WebOrigin, OfficialWA: cfg.FrosmartWA,
+		Mailer: &notify.SMTPMailer{Cfg: notify.SMTPConfig{Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.SMTPFrom}},
+	}
+	if cfg.WAAutoEnabled {
+		var rdb *redis.Client
+		if opt, err := redis.ParseURL(cfg.RedisURL); err == nil {
+			rdb = redis.NewClient(opt)
+		}
+		wa := &notify.WhatsApp{DatabaseURL: cfg.DatabaseURL, Redis: rdb}
+		if err := wa.Start(ctx); err != nil {
+			slog.Error("WhatsApp otomatis tidak bisa dimulai", "err", err)
+		} else {
+			d.WA = wa
+		}
+	}
+	go d.Run(ctx, 10*time.Second)
 }

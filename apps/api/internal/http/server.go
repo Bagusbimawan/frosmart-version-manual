@@ -195,6 +195,11 @@ func (s *Server) Routes() http.Handler {
 				// Rekening & aturan pembayaran (Pemilik)
 				r.Group(func(r chi.Router) {
 					r.Use(requirePerm(domain.PermBankSettings))
+					r.Get("/auto-notify", s.adminAutoNotify)
+					r.Put("/auto-notify", s.adminSaveAutoNotify)
+					r.With(rateLimit("wa-cmd", 10, 5)).Post("/auto-notify/wa/pair", s.adminWAPair)
+					r.With(rateLimit("wa-cmd", 10, 5)).Post("/auto-notify/wa/logout", s.adminWALogout)
+					r.With(rateLimit("notify-test", 5, 3)).Post("/auto-notify/test", s.adminAutoNotifyTest)
 					r.Get("/payment-settings", s.adminPaymentSettings)
 					r.Put("/payment-settings", s.adminSavePaymentSettings)
 					r.Post("/bank-accounts", s.adminSaveBank)

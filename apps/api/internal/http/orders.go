@@ -243,7 +243,7 @@ type prefsReq struct {
 	Promo    bool `json:"promo"`
 }
 
-// PUT /me/notif-prefs — preferensi kanal (WA dikirim manual oleh admin; preferensi ditampilkan ke admin).
+// PUT /me/notif-prefs — preferensi kanal untuk notifikasi otomatis (internal/notify). Info pembayaran & pengiriman tetap dikirim lewat WA.
 func (s *Server) updateNotifPrefs(w http.ResponseWriter, r *http.Request) {
 	var in prefsReq
 	if err := decode(r, &in); err != nil {

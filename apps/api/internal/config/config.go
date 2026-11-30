@@ -43,6 +43,16 @@ type Config struct {
 
 	FrosmartWA string
 
+	// SMTP untuk email status pesanan ke pembeli (terpisah dari SMTP Supabase Auth, boleh kredensial yang sama).
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string // "Frosmart <noreply@domainanda>"
+
+	// WhatsApp otomatis lewat sesi WhatsApp Web (whatsmeow) di worker. false = worker tidak membuka sesi.
+	WAAutoEnabled bool
+
 	AdminIdleTimeout time.Duration
 	AdminMaxAttempts int
 	AdminLockFor     time.Duration
@@ -74,6 +84,12 @@ func Load() (Config, error) {
 		UploadMaxBytes:         int64(getInt("UPLOAD_MAX_MB", 5)) << 20,
 		PresignTTL:             time.Duration(getInt("PRESIGN_TTL_SECONDS", 300)) * time.Second,
 		FrosmartWA:             get("FROSMART_WA", "6283879357540"),
+		SMTPHost:               os.Getenv("SMTP_HOST"),
+		SMTPPort:               getInt("SMTP_PORT", 587),
+		SMTPUsername:           os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:           os.Getenv("SMTP_PASSWORD"),
+		SMTPFrom:               os.Getenv("SMTP_FROM"),
+		WAAutoEnabled:          getBool("WA_AUTO_ENABLED", true),
 		AdminIdleTimeout:       8 * time.Hour,
 		AdminMaxAttempts:       5,
 		AdminLockFor:           15 * time.Minute,
