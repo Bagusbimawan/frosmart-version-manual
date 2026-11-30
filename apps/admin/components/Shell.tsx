@@ -34,6 +34,7 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
   { group: "Pengaturan", items: [
     { href: "/pengiriman", label: "Ongkir, area & jadwal", perm: "shipping_config" },
     { href: "/rekening", label: "Rekening bank", perm: "bank_settings" },
+    { href: "/notifikasi", label: "Notifikasi otomatis", perm: "bank_settings" },
     { href: "/akun-admin", label: "Akun admin", perm: "admin_accounts" },
   ] },
 ];

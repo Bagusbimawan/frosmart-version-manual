@@ -313,7 +313,7 @@ function activityText(a: Accounts["activity"][number]) {
     "complaint.decide": `Memutuskan komplain ${id}`, "refund.transfer": "Menandai refund ditransfer", "payout.pay": "Menandai pencairan dapur dibayar",
     "admin.invite": `Mengundang ${after.email ?? ""} sebagai ${ROLE[after.role ?? ""]?.[0] ?? after.role ?? ""}`, "admin.role": "Mengubah peran admin", "admin.nonaktif": "Menonaktifkan admin", "admin.aktif": "Mengaktifkan admin",
     "auth.login": "Masuk ke panel admin", "auth.logout": "Keluar", "product.create": `Menambah produk ${after.name ?? ""}`, "product.update": `Mengubah produk ${after.name ?? ""}`,
-    "settings.payment": "Mengubah aturan pembayaran", "bank_account.update": "Mengubah rekening", "bank_account.create": "Menambah rekening", "report.export": "Mengunduh laporan CSV",
+    "settings.payment": "Mengubah aturan pembayaran", "bank_account.update": "Mengubah rekening", "bank_account.create": "Menambah rekening", "report.export": "Mengunduh laporan CSV", "settings.auto_notify": "Mengubah notifikasi otomatis", "wa.pair": "Menautkan WhatsApp notifikasi", "wa.logout": "Memutuskan WhatsApp notifikasi",
   };
   return m[a.action] ?? `${a.action.replace(/[._]/g, " ")} ${id}`.trim();
 }

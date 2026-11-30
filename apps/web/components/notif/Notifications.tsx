@@ -51,7 +51,7 @@ function Toggle({ label, desc, checked, onChange, disabled }: { label: string; d
 
 function Prefs({ data }: { data: Notifs }) {
   const toast = useToast();
-  const [p, setP] = useState({ whatsapp: data.prefs.whatsapp ?? true, email: data.prefs.email ?? false, promo: data.prefs.promo ?? false });
+  const [p, setP] = useState({ whatsapp: data.prefs.whatsapp ?? true, email: data.prefs.email ?? true, promo: data.prefs.promo ?? false });
   const save = async (next: typeof p) => {
     const prev = p;
     setP(next);
