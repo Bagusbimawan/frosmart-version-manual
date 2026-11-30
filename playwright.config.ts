@@ -6,11 +6,17 @@ import { defineConfig, devices } from "@playwright/test";
  *   E2E_JWT_SECRET   rahasia HS256 yang sama dengan SUPABASE_JWT_SECRET di API (lingkungan tes)
  *   E2E_AUTH_USER_ID auth_user_id milik pembeli seed (Rina)
  * Sesi dibuat dengan cookie fm_at bertanda tangan, jadi tes tidak bergantung pada Supabase Auth.
+ *
+ * Alur lengkap (e2e/full-flow.spec.ts) juga butuh panel admin:
+ *   E2E_ADMIN_URL           (default http://localhost:3001)
+ *   E2E_ADMIN_AUTH_USER_ID  auth_user_id admin operasional seed
+ *   E2E_DATABASE_URL        database tes API (untuk membuat baris admin_sessions)
  */
 export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
   fullyParallel: false,
+  workers: 1, // semua tes memakai pembeli seed yang sama (satu keranjang)
   retries: 0,
   reporter: [["list"]],
   use: {
