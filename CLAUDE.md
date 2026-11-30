@@ -8,6 +8,7 @@ Repo ini membangun **versi manual**, yaitu versi sebelum ada payment gateway dan
 - Admin **memesan kurir secara manual** di aplikasi mitra logistik, lalu mengisi nomor resi, nama/HP kurir, suhu, dan foto serah terima.
 - Satu checkout bisa berisi beberapa dapur. **Setiap dapur = satu kiriman (shipment)** dengan ongkir dan jadwal jemput sendiri.
 - **Notifikasi WhatsApp dikirim manual.** Admin menekan tombol, lalu `wa.me` terbuka dengan teks template yang sudah terisi.
+- **Notifikasi otomatis status pesanan** (keputusan pemilik, 30 Nov 2026): selain tombol manual, setiap notifikasi in-app pembeli juga dikirim otomatis lewat **email (SMTP)** dan **WhatsApp (sesi WhatsApp Web via whatsmeow, bukan API resmi)**. Keduanya mati sampai Pemilik menyalakannya di Pengaturan › Notifikasi otomatis. Lihat `docs/flow.md` §5a.
 
 Tiga aplikasi di satu monorepo:
 1. **apps/web**: web pembeli (desktop + mobile web, satu kode responsif).

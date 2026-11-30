@@ -5,7 +5,7 @@ Database (Postgres), Storage (S3), dan Auth memakai **Supabase hosted**, jadi ti
 - `web`: Next.js pembeli (`output: 'standalone'`, `infra/Dockerfile.next`), port 3000 → `frosmart.example`
 - `admin`: Next.js admin, port 3001 → `admin.frosmart.example`
 - `api`: Go, port 8080 (hanya localhost). Browser memanggil `/api/*` di origin web/admin, lalu Next meneruskannya ke `http://api:8080`. Migrasi dijalankan saat start.
-- `worker`: biner Go yang sama dengan mode `worker` (asynq: kadaluarsa, auto-selesai, pengingat).
+- `worker`: biner Go yang sama dengan mode `worker`. Isinya asynq (kadaluarsa, auto-selesai, pengingat) dan notifikasi otomatis email/WhatsApp. **Jalankan satu replika saja**, karena sesi WhatsApp tidak boleh dipakai dua proses.
 - `redis:7` (volume `redis`, AOF aktif).
 - **Supabase Storage** lewat protokol S3: bucket private `frosmart-private` untuk bukti transfer, foto serah terima, foto komplain, dan bukti refund/pencairan; bucket publik `frosmart-public` untuk foto produk. Seed membuat bucket kalau belum ada.
 
@@ -22,6 +22,8 @@ WEB_ORIGIN=https://frosmart.example  ADMIN_ORIGIN=https://admin.frosmart.example
 COOKIE_SECURE=true  (COOKIE_DOMAIN_* kosong = cookie host-only, disarankan)
 SEED_ADMIN_OWNER_EMAIL, SEED_ADMIN_OWNER_PASSWORD   (hanya untuk seed awal)
 FROSMART_WA=6283879357540
+SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM   (email status pesanan; boleh sama dengan SMTP Supabase Auth)
+WA_AUTO_ENABLED=true
 TZ=Asia/Jakarta
 ```
 Di Supabase Auth: atur **Site URL** dan **Redirect URLs** ke kedua origin (`/reset-sandi` admin & web) supaya tautan reset sandi/undangan admin bekerja.
@@ -37,3 +39,6 @@ Di Supabase Auth: atur **Site URL** dan **Redirect URLs** ke kedua origin (`/res
 6. Backup: aktifkan backup harian Supabase (atau `pg_dump` via cron ke bucket terpisah).
 7. Cek: `curl -s https://frosmart.example/api/v1/healthz` dan buka `https://admin.frosmart.example/login`.
 8. Setelah deploy, Pemilik login di admin dan mengisi **rekening bank asli**, tarif ongkir, dan jadwal jemput lewat panel.
+9. Notifikasi otomatis (opsional): buka Pengaturan › Notifikasi otomatis.
+   - **Email:** kirim email tes dulu, lalu nyalakan saklar. Domain pengirim perlu record SPF/DKIM dari layanan email supaya tidak masuk spam.
+   - **WhatsApp:** tekan *Hubungkan WhatsApp*, lalu scan QR dari HP (WhatsApp › Perangkat tertaut). Kirim pesan tes, baru nyalakan saklar. Ini memakai WhatsApp Web, bukan API resmi, jadi sebaiknya pakai nomor khusus notifikasi. HP nomor itu tidak perlu terus online, tapi jangan keluarkan perangkat "Frosmart" dari daftar perangkat tertaut.

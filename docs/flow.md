@@ -96,6 +96,20 @@ Halaman tanpa akses menampilkan state "Tidak punya akses" (`Admin-Kondisi.jpg` #
 - Template minimal: pembayaran diterima, bukti ditolak, pengingat bayar, info resi/dikirim, refund selesai, pesanan dibatalkan, pencairan dapur, penolakan pengajuan dapur.
 - **Notifikasi in-app** untuk pembeli (`notifications`) dibuat otomatis dari `order_events`.
 
+## 5a. Notifikasi otomatis (email + WhatsApp)
+Keputusan pemilik 30 Nov 2026. Tombol WA manual di atas tetap ada.
+- **Sumber:** setiap baris `notifications` dengan jenis `pesanan`, `pembayaran`, atau `pengiriman` masuk antrean `notification_deliveries` lewat trigger DB, satu baris per kanal (`email`, `wa`). Isi pesan sama dengan notifikasi in-app: judul, isi, dan tautan detail pesanan.
+- **Pengirim:** worker (`internal/notify`) memproses antrean tiap 10 detik.
+  - Email lewat SMTP (`SMTP_*`).
+  - WhatsApp lewat sesi WhatsApp Web yang ditautkan dengan scan QR di panel admin. Sesi disimpan di tabel `whatsmeow_*`, dengan RLS aktif.
+  - **Hanya satu worker** yang boleh berjalan, karena sesi WA tidak bisa dipakai dua proses.
+- **Saklar:** `settings.auto_notify` `{email, wa}`, keduanya mati secara bawaan. Diubah Pemilik di Pengaturan › Notifikasi otomatis (izin `bank_settings`). Setiap perubahan saklar dan setiap tautkan/putuskan nomor tercatat di log aktivitas. Menyalakan saklar selalu lewat dialog konfirmasi.
+- **Preferensi pembeli** (`users.notif_prefs`):
+  - Email dikirim kalau `email` aktif (bawaan aktif) dan akun punya email.
+  - WA untuk jenis `pembayaran` dan `pengiriman` selalu dikirim, sesuai copy "selalu dikirim lewat WhatsApp". Jenis lainnya mengikuti saklar `whatsapp` pembeli.
+- **Status kiriman:** `antre` → `terkirim` | `gagal` | `dilewati` (beserta alasannya). Kalau WA belum terhubung, pesan menunggu dan dicoba tiap menit. Antrean yang lebih tua dari 6 jam tidak dikirim, supaya pembeli tidak menerima kabar basi. Email dicoba ulang maksimal 5 kali.
+- **Risiko WhatsApp Web:** ini bukan API resmi WhatsApp Business, jadi nomor bisa dibatasi atau diblokir. Pesan dikirim berjeda ±4–6 detik. Disarankan memakai nomor khusus notifikasi. Kalau pengirimnya bukan nomor resmi, pesan menyebut WA resmi 0838-7935-7540 untuk pertanyaan.
+
 ## 6. Komplain & refund
 - Form komplain pembeli dibuka dari tombol "Laporkan masalah" di detail pesanan:
   - kategori;

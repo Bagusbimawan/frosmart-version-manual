@@ -29,7 +29,7 @@ services:
   worker:
     <<: *api-env
     build: { context: ../apps/api }
-    command: ["worker"]         # asynq: kadaluarsa, selesai otomatis, pengingat bukti
+    command: ["worker"]         # asynq + notifikasi otomatis (email/WA). HANYA 1 replika: sesi WhatsApp tidak boleh ganda.
 
   web:
     build:
