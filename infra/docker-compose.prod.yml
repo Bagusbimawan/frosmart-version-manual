@@ -1,0 +1,55 @@
+# Produksi di VPS. Database, Storage (S3), dan Auth memakai Supabase hosted (bukan container di sini).
+#   docker compose -f infra/docker-compose.prod.yml --env-file .env.production up -d --build
+name: frosmart
+x-api-env: &api-env
+  env_file: ../.env.production
+  environment:
+    APP_ENV: production
+    REDIS_URL: redis://redis:6379/0
+    COOKIE_SECURE: "true"
+    TZ: Asia/Jakarta
+  restart: unless-stopped
+  depends_on: { redis: { condition: service_healthy } }
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis:/data"]
+    restart: unless-stopped
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s }
+
+  api:
+    <<: *api-env
+    build: { context: ../apps/api }
+    command: ["serve"]          # migrasi dijalankan saat start
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck: { test: ["CMD", "/frosmart", "healthcheck"], interval: 15s }
+
+  worker:
+    <<: *api-env
+    build: { context: ../apps/api }
+    command: ["worker"]         # asynq: kadaluarsa, selesai otomatis, pengingat bukti
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.next
+      args: { APP: web, NEXT_PUBLIC_STORAGE_URL: "${NEXT_PUBLIC_STORAGE_URL}" }
+    environment: { API_INTERNAL_URL: "http://api:8080" }
+    ports: ["127.0.0.1:3000:3000"]
+    restart: unless-stopped
+    depends_on: [api]
+
+  admin:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.next
+      args: { APP: admin, NEXT_PUBLIC_STORAGE_URL: "${NEXT_PUBLIC_STORAGE_URL}" }
+    environment: { API_INTERNAL_URL: "http://api:8080" }
+    ports: ["127.0.0.1:3001:3000"]
+    restart: unless-stopped
+    depends_on: [api]
+
+volumes:
+  redis:

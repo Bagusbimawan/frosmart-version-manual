@@ -1,4 +1,4 @@
-// Biner tunggal Frosmart API. Mode: serve (default) | worker | migrate | seed.
+// Biner tunggal Frosmart API. Mode: serve (default) | worker | migrate | seed | healthcheck.
 package main
 
 import (
@@ -30,6 +30,18 @@ func main() {
 	mode := "serve"
 	if len(os.Args) > 1 {
 		mode = os.Args[1]
+	}
+	if mode == "healthcheck" { // untuk HEALTHCHECK docker (image distroless tanpa curl)
+		addr := os.Getenv("HTTP_ADDR")
+		if addr == "" || addr[0] == ':' {
+			addr = "127.0.0.1" + map[bool]string{true: addr, false: ":8080"}[addr != ""]
+		}
+		c := http.Client{Timeout: 3 * time.Second}
+		res, err := c.Get("http://" + addr + "/healthz")
+		if err != nil || res.StatusCode != http.StatusOK {
+			os.Exit(1)
+		}
+		return
 	}
 	fs := flag.NewFlagSet(mode, flag.ExitOnError)
 	assets := fs.String("assets", "../../assets/img/landing", "folder foto contoh untuk seed")

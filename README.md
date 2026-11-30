@@ -6,11 +6,12 @@ Konteks & aturan: `CLAUDE.md`. Logika bisnis: `docs/flow.md`.
 | Bagian | Isi |
 |---|---|
 | `apps/api` | Go: REST `/api/v1`, worker asynq, migrasi, seed |
-| `apps/web` | Next.js 15 — web pembeli (mulai Tahap 2) |
-| `apps/admin` | Next.js 15 — panel admin (mulai Tahap 4) |
+| `apps/web` | Next.js 15 — web pembeli (:3000) |
+| `apps/admin` | Next.js 15 — panel admin (:3001, subdomain `admin.`) |
 | `packages/ui` | Token Tailwind v4 + komponen bersama |
 | `supabase/` | Supabase lokal: Postgres, Storage (S3), Auth |
-| `infra/` | Redis dev, docker-compose, nginx |
+| `infra/` | Redis dev, compose produksi, Dockerfile Next, nginx |
+| `e2e/` | Playwright: alur pembeli & alur lengkap pembeli ↔ admin |
 
 ## Setup lokal
 
@@ -25,6 +26,22 @@ brew install go node@22 pnpm supabase/tap/supabase
 4. `cd apps/api && make seed` — migrasi, bucket, data contoh, akun demo, foto contoh.
 5. `make run` (API :8080) dan `make worker`.
 6. Cek: `curl localhost:8080/healthz`.
+7. Di root: `pnpm install`, lalu `pnpm dev:web` (:3000) dan `pnpm dev:admin` (:3001).
+   Keduanya meneruskan `/api/*` ke API (`API_INTERNAL_URL`, default `http://127.0.0.1:8080`).
+   `NEXT_PUBLIC_STORAGE_URL` = `SUPABASE_URL` (domain foto produk).
+
+### Key yang perlu diisi sebelum dipakai sungguhan
+| Variabel | Dari mana |
+|---|---|
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API |
+| `SUPABASE_JWT_SECRET` | Hanya kalau proyek memakai JWT HS256 (lokal). Kosong = verifikasi lewat JWKS |
+| `DATABASE_URL` | Supabase → Project Settings → Database (connection string, mode session) |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Supabase → Storage → S3 Connection |
+| `S3_PUBLIC_BASE_URL` | `<SUPABASE_URL>/storage/v1/object/public` |
+| `SEED_ADMIN_OWNER_EMAIL/PASSWORD`, `SEED_DEMO_PASSWORD` | Anda tentukan sendiri (hanya untuk seed) |
+
+Setelah login sebagai Pemilik, isi lewat panel (bukan di kode): **Rekening bank** asli, tarif **Ongkir**,
+**Jadwal jemput**, nomor PIRT/halal di **Produk**, dan skema bagi hasil di **Dapur mitra**.
 
 ### Akun demo (sandi dari `.env`, tidak ada di repo)
 | Peran | Login |
@@ -43,13 +60,31 @@ TEST_DATABASE_URL=postgres://… TEST_S3_ENDPOINT=http://127.0.0.1:9090 go test 
 pnpm --filter @frosmart/ui test
 ```
 
-Playwright (alur belanja → checkout → transfer → unggah bukti → menunggu verifikasi), desktop & mobile.
-Jalankan web + API dengan data seed dulu. Sesi pembeli dibuat dari cookie bertanda tangan, jadi
-**hanya untuk lingkungan tes** (rahasia JWT tes, bukan milik Supabase produksi):
+Playwright: (1) belanja → checkout → transfer → unggah bukti (desktop & mobile), (2) alur lengkap
+beli → bukti → admin terima → admin isi resi → pembeli konfirmasi diterima → selesai, (3) komplain →
+keputusan refund → refund ditransfer dengan bukti. Jalankan web, admin, dan API dengan data seed dulu.
+Sesi dibuat dari cookie bertanda tangan, jadi **hanya untuk lingkungan tes** (rahasia JWT tes):
 ```
-E2E_BASE_URL=http://localhost:3000 E2E_JWT_SECRET=<SUPABASE_JWT_SECRET lingkungan tes> \
-E2E_AUTH_USER_ID=<auth_user_id pembeli seed> npx playwright test
+E2E_BASE_URL=http://localhost:3000 E2E_ADMIN_URL=http://localhost:3001 \
+E2E_JWT_SECRET=<SUPABASE_JWT_SECRET lingkungan tes> \
+E2E_AUTH_USER_ID=<auth_user_id pembeli seed> E2E_ADMIN_AUTH_USER_ID=<auth_user_id admin operasional seed> \
+E2E_DATABASE_URL=<DATABASE_URL tes> npx playwright test
 ```
 
 Job worker (`frosmart worker`): pesanan yang lewat batas transfer dibatalkan tiap menit dan stoknya
-dikembalikan. Bukti yang sedang dicek admin tidak ikut kadaluarsa.
+dikembalikan (bukti yang sedang dicek admin tidak ikut kadaluarsa); pesanan yang sudah diterima selesai
+otomatis setelah N hari (diatur di Rekening & aturan); badge pengingat bukti yang menunggu > 30 menit.
+
+## Panel admin
+| Menu | Peran |
+|---|---|
+| Dashboard, Laporan | semua peran (unduh CSV: Pemilik & operasional) |
+| Verifikasi pembayaran, Pesanan & pengiriman, Komplain & refund, Pembeli & ulasan | Pemilik, operasional |
+| Produk, Dapur mitra | Pemilik, katalog |
+| Pencairan dapur, Ongkir/area/jadwal, Rekening bank, Akun admin | Pemilik |
+
+Izin dicek di API (`requirePerm`), bukan hanya disembunyikan di menu. Semua perubahan admin tercatat di
+`admin_activity_log`. Tombol WhatsApp hanya membuka `wa.me` dan dicatat sebagai "WA dibuka".
+
+## Deploy
+Lihat `docs/deploy-vps.md` (Docker Compose + Nginx + Certbot, data di Supabase).

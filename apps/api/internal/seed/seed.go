@@ -23,6 +23,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+//go:embed seed_base.sql
+var seedBaseSQL string
+
 //go:embed seed.sql
 var seedSQL string
 
@@ -61,6 +64,20 @@ func (s *Seeder) EnsureBuckets(ctx context.Context) error {
 func (s *Seeder) Run(ctx context.Context) error {
 	if err := s.EnsureBuckets(ctx); err != nil {
 		return err
+	}
+	if _, err := s.Pool.Exec(ctx, seedBaseSQL); err != nil {
+		return fmt.Errorf("seed_base.sql: %w", err)
+	}
+	if s.Cfg.Env == "production" {
+		// Produksi: hanya data dasar + akun Pemilik. Tanpa dapur, produk, pembeli, atau pesanan contoh.
+		if err := s.seedOwner(ctx); err != nil {
+			return err
+		}
+		if err := s.seedAuthUsers(ctx); err != nil {
+			return err
+		}
+		slog.Info("seed produksi selesai (data dasar + Pemilik)")
+		return nil
 	}
 	if _, err := s.Pool.Exec(ctx, seedSQL); err != nil {
 		return fmt.Errorf("seed.sql: %w", err)
