@@ -35,8 +35,7 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile.next
-      args: { APP: web, NEXT_PUBLIC_STORAGE_URL: "${NEXT_PUBLIC_STORAGE_URL}" }
-    environment: { API_INTERNAL_URL: "http://api:8080" }
+      args: { APP: web, NEXT_PUBLIC_STORAGE_URL: "${NEXT_PUBLIC_STORAGE_URL}", API_INTERNAL_URL: "http://api:8080" }
     ports: ["127.0.0.1:3000:3000"]
     restart: unless-stopped
     depends_on: [api]
@@ -45,8 +44,7 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile.next
-      args: { APP: admin, NEXT_PUBLIC_STORAGE_URL: "${NEXT_PUBLIC_STORAGE_URL}" }
-    environment: { API_INTERNAL_URL: "http://api:8080" }
+      args: { APP: admin, NEXT_PUBLIC_STORAGE_URL: "${NEXT_PUBLIC_STORAGE_URL}", API_INTERNAL_URL: "http://api:8080" }
     ports: ["127.0.0.1:3001:3000"]
     restart: unless-stopped
     depends_on: [api]
