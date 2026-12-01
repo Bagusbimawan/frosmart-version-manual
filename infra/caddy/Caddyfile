@@ -1,0 +1,78 @@
+# Reverse proxy produksi: HTTPS otomatis (Let's Encrypt), rate limit per IP, timeout anti-slowloris.
+# Domain dari env: WEB_DOMAIN (mis. frosmart.example), ADMIN_DOMAIN (mis. admin.frosmart.example), ACME_EMAIL.
+#
+# IP klien: kalau koneksi datang dari IP Cloudflare, IP asli diambil dari CF-Connecting-IP;
+# selain itu dari alamat koneksi. Header IP kiriman klien TIDAK diteruskan: X-Real-IP selalu ditimpa
+# di sini, dan API hanya mempercayai X-Real-IP untuk rate limit.
+{
+	email {$ACME_EMAIL}
+	order rate_limit before reverse_proxy
+	servers {
+		trusted_proxies cloudflare {
+			interval 12h
+			timeout 15s
+		}
+		client_ip_headers CF-Connecting-IP
+		timeouts {
+			read_header 10s
+			read_body 15s
+			write 60s
+			idle 2m
+		}
+	}
+}
+
+# import proxy <upstream> <nama-zona>
+(proxy) {
+	request_body {
+		max_size 6MB
+	}
+	header {
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	# Login, daftar, lupa/reset sandi: lebih ketat (API juga membatasi per IP & per akun).
+	@auth path_regexp ^/api/v1/(admin/)?auth/(login|register|forgot|reset|refresh)
+	rate_limit @auth {
+		zone {args[1]}_auth {
+			key {client_ip}
+			events 20
+			window 1m
+		}
+	}
+	# Batas umum per IP. Longgar untuk pengguna seluler yang berbagi IP (CGNAT).
+	rate_limit {
+		zone {args[1]}_all {
+			key {client_ip}
+			events 1200
+			window 1m
+		}
+	}
+	reverse_proxy {args[0]} {
+		header_up X-Real-IP {client_ip}
+		header_up X-Forwarded-For {client_ip}
+		header_up -True-Client-IP
+		header_up -CF-Connecting-IP
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 30s
+		}
+	}
+}
+
+{$WEB_DOMAIN} {
+	import proxy web:3000 web
+	header Referrer-Policy strict-origin-when-cross-origin
+}
+
+www.{$WEB_DOMAIN} {
+	redir https://{$WEB_DOMAIN}{uri} permanent
+}
+
+{$ADMIN_DOMAIN} {
+	import proxy admin:3000 admin
+	header {
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+	}
+}

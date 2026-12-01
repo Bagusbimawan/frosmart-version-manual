@@ -36,7 +36,7 @@ services:
       context: ..
       dockerfile: infra/Dockerfile.next
       args: { APP: web, NEXT_PUBLIC_STORAGE_URL: "${NEXT_PUBLIC_STORAGE_URL}", API_INTERNAL_URL: "http://api:8080" }
-    ports: ["127.0.0.1:3000:3000"]
+    expose: ["3000"]            # hanya lewat Caddy (jaringan internal Docker)
     restart: unless-stopped
     depends_on: [api]
 
@@ -45,9 +45,23 @@ services:
       context: ..
       dockerfile: infra/Dockerfile.next
       args: { APP: admin, NEXT_PUBLIC_STORAGE_URL: "${NEXT_PUBLIC_STORAGE_URL}", API_INTERNAL_URL: "http://api:8080" }
-    ports: ["127.0.0.1:3001:3000"]
+    expose: ["3000"]
     restart: unless-stopped
     depends_on: [api]
 
+  # Reverse proxy + HTTPS otomatis + rate limit per IP (infra/caddy/Caddyfile).
+  caddy:
+    build: { context: ./caddy }
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      WEB_DOMAIN: "${WEB_DOMAIN}"
+      ADMIN_DOMAIN: "${ADMIN_DOMAIN}"
+      ACME_EMAIL: "${ACME_EMAIL}"
+    volumes: ["caddy_data:/data", "caddy_config:/config"]
+    restart: unless-stopped
+    depends_on: [web, admin]
+
 volumes:
   redis:
+  caddy_data:     # sertifikat HTTPS, jangan dihapus
+  caddy_config:
