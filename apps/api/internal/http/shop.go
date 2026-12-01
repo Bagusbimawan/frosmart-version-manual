@@ -127,13 +127,33 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	res, err := s.shop().CreateOrder(r.Context(), me(r).ID, in.AddressID, in.ExpectedTotal)
+	key := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	if key != "" && !idemKeyRe.MatchString(key) {
+		writeErr(w, r, NewError(http.StatusBadRequest, "bad_idempotency_key", "Idempotency-Key harus 8–64 karakter huruf, angka, atau tanda hubung."))
+		return
+	}
+	// Gerbang war: batasi checkout bersamaan per produk sebelum masuk transaksi DB.
+	ids, err := s.shop().SelectedProductIDs(r.Context(), me(r).ID)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	release, admitted := s.gate.Enter(r.Context(), ids)
+	defer release()
+	if !admitted {
+		w.Header().Set("Retry-After", "2")
+		writeErr(w, r, NewError(http.StatusTooManyRequests, "checkout_busy", "Lagi banyak yang checkout produk ini. Pesananmu dicoba lagi otomatis."))
+		return
+	}
+	res, err := s.shop().CreateOrder(r.Context(), me(r).ID, in.AddressID, in.ExpectedTotal, key)
 	if err != nil {
 		writeErr(w, r, mapServiceErr(err))
 		return
 	}
 	writeJSON(w, http.StatusCreated, res)
 }
+
+var idemKeyRe = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
 
 var orderNoRe = regexp.MustCompile(`^ORD-[0-9]{6}-[0-9]{4}$`)
 

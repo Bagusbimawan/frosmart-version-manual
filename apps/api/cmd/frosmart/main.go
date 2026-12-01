@@ -68,7 +68,13 @@ func run(mode, assets string) error {
 		return db.Migrate(cfg.DatabaseURL)
 	}
 
-	pool, err := db.Connect(ctx, cfg.DatabaseURL)
+	// Worker cukup 4 koneksi (+ ±4 untuk sesi WhatsApp); sisanya untuk API saat ramai.
+	// Total semua proses harus di bawah batas pooler Supabase (mode session).
+	maxConns := cfg.DBMaxConns
+	if mode != "serve" {
+		maxConns = min(maxConns, 4)
+	}
+	pool, err := db.Connect(ctx, cfg.DatabaseURL, maxConns)
 	if err != nil {
 		return err
 	}

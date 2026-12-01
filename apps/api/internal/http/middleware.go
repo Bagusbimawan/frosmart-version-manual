@@ -71,7 +71,7 @@ func cors(origins ...string) func(http.Handler) http.Handler {
 				h := w.Header()
 				h.Set("Access-Control-Allow-Origin", o)
 				h.Set("Access-Control-Allow-Credentials", "true")
-				h.Set("Access-Control-Allow-Headers", "Content-Type, X-Requested-With")
+				h.Set("Access-Control-Allow-Headers", "Content-Type, X-Requested-With, Idempotency-Key")
 				h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 				h.Add("Vary", "Origin")
 				if r.Method == http.MethodOptions {
@@ -133,12 +133,25 @@ type limiter struct {
 }
 
 func rateLimit(name string, perMinute, burst int) func(http.Handler) http.Handler {
+	return rateLimitBy(name, perMinute, burst, false)
+}
+
+// rateLimitUser: per akun pembeli (bukan per IP). Banyak pengguna seluler berbagi satu IP (CGNAT),
+// jadi batas per IP bisa memblokir pembeli sungguhan saat ramai.
+func rateLimitUser(name string, perMinute, burst int) func(http.Handler) http.Handler {
+	return rateLimitBy(name, perMinute, burst, true)
+}
+
+func rateLimitBy(name string, perMinute, burst int, perUser bool) func(http.Handler) http.Handler {
 	l := &limiter{buckets: map[string]*rate.Limiter{}, every: rate.Limit(float64(perMinute) / 60), burst: burst}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			key := name + "|" + r.RemoteAddr
 			if ip := clientIP(r); ip != nil {
 				key = name + "|" + ip.String()
+			}
+			if u, ok := UserFrom(r.Context()); perUser && ok {
+				key = name + "|u|" + u.ID.String()
 			}
 			l.mu.Lock()
 			b, ok := l.buckets[key]

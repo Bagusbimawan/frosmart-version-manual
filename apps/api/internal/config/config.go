@@ -43,6 +43,11 @@ type Config struct {
 
 	FrosmartWA string
 
+	// Saat war: maks. checkout bersamaan per produk yang boleh menunggu kunci stok di DB (gerbang Redis).
+	CheckoutGatePerProduct int
+	// Ukuran pool koneksi Postgres per proses (perhatikan batas pooler Supabase).
+	DBMaxConns int
+
 	// SMTP untuk email status pesanan ke pembeli (terpisah dari SMTP Supabase Auth, boleh kredensial yang sama).
 	SMTPHost     string
 	SMTPPort     int
@@ -84,6 +89,8 @@ func Load() (Config, error) {
 		UploadMaxBytes:         int64(getInt("UPLOAD_MAX_MB", 5)) << 20,
 		PresignTTL:             time.Duration(getInt("PRESIGN_TTL_SECONDS", 300)) * time.Second,
 		FrosmartWA:             get("FROSMART_WA", "6283879357540"),
+		CheckoutGatePerProduct: getInt("CHECKOUT_GATE_PER_PRODUCT", 4),
+		DBMaxConns:             getInt("DB_MAX_CONNS", 8),
 		SMTPHost:               os.Getenv("SMTP_HOST"),
 		SMTPPort:               getInt("SMTP_PORT", 587),
 		SMTPUsername:           os.Getenv("SMTP_USERNAME"),

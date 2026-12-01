@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Info, MapPin, Truck } from "lucide-react";
 import { BottomSheet, Button, Chip, Dialog, Empty, PlaceholderChip, Skeleton, cn, rupiah, useToast } from "@frosmart/ui";
@@ -151,6 +151,9 @@ export function CheckoutPage({ addresses }: { addresses: Address[] }) {
   const [addressId, setAddressId] = useState(initial?.id ?? "");
   const [picker, setPicker] = useState(false);
   const [creating, setCreating] = useState(false);
+  // Satu kunci per percobaan checkout: klik ganda / request yang diulang mengembalikan pesanan yang sama.
+  const requestKey = useRef<string>(crypto.randomUUID());
+  const [queued, setQueued] = useState(false);
   const address = addresses.find((a) => a.id === addressId);
 
   const quote = useQuery({
@@ -167,13 +170,27 @@ export function CheckoutPage({ addresses }: { addresses: Address[] }) {
     if (!q) return;
     setCreating(true);
     try {
-      const r = await api<{ order_no: string }>("/orders", { method: "POST", body: { address_id: addressId, expected_total: q.total } });
+      // Saat ramai (war), server menjawab checkout_busy: coba lagi otomatis dengan kunci yang sama
+      // (aman: tidak mungkin jadi dua pesanan), jeda 1,5–3 dtk, maksimal ±30 dtk.
+      let r: { order_no: string } | undefined;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          r = await api<{ order_no: string }>("/orders", { method: "POST", body: { address_id: addressId, expected_total: q.total }, headers: { "Idempotency-Key": requestKey.current } });
+          break;
+        } catch (e) {
+          if (!(e instanceof ApiError && e.code === "checkout_busy") || attempt >= 12) throw e;
+          setQueued(true);
+          await new Promise((res) => setTimeout(res, 1500 + Math.random() * 1500));
+        }
+      }
+      setQueued(false);
       await reloadServerCart().catch(() => undefined);
       router.push(`/bayar/${r.order_no}`);
     } catch (e) {
       setCreating(false);
-      if (e instanceof ApiError && e.code === "stock_changed") {
-        toast({ tone: "error", title: "Stok berubah", description: e.message, action: { label: "Buka keranjang", onClick: () => router.push("/keranjang") } });
+      setQueued(false);
+      if (e instanceof ApiError && (e.code === "stock_changed" || e.code === "sold_out")) {
+        toast({ tone: "error", title: e.code === "sold_out" ? "Stok habis" : "Stok berubah", description: e.message, action: { label: "Buka keranjang", onClick: () => router.push("/keranjang") } });
         await reloadServerCart().catch(() => undefined);
       } else if (e instanceof ApiError && e.code === "price_changed") {
         toast({ tone: "error", title: "Ringkasan diperbarui", description: e.message });
@@ -255,6 +272,7 @@ export function CheckoutPage({ addresses }: { addresses: Address[] }) {
               <Button block size="lg" className="h-[52px] rounded-xl" disabled={blocked} loading={creating} onClick={create}>
                 Buat pesanan &amp; lihat cara transfer <ArrowRight size={18} aria-hidden />
               </Button>
+              {queued ? <p role="status" className="mt-3 text-center text-[14px] font-semibold text-warn">Lagi ramai, pesananmu sedang diantrekan. Jangan tutup halaman ini.</p> : null}
               <p className="mt-3 text-center text-[13px] text-muted">Stok ditahan {q?.deadline_hours ?? 24} jam sampai pembayaran diverifikasi.</p>
             </div>
           </aside>
@@ -265,7 +283,7 @@ export function CheckoutPage({ addresses }: { addresses: Address[] }) {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3">
           <div>
-            <p className="text-[13px] text-muted">Total</p>
+            {queued ? <p role="status" className="text-[13px] font-semibold text-warn">Lagi ramai, sedang diantrekan…</p> : <p className="text-[13px] text-muted">Total</p>}
             <p className="text-[22px] font-extrabold leading-tight">{q ? rupiah(q.total) : "—"}</p>
           </div>
           <Button size="lg" className="h-12 rounded-xl px-5" disabled={blocked} loading={creating} onClick={create}>Buat pesanan</Button>

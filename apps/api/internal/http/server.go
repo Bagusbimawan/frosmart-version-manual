@@ -7,6 +7,7 @@ import (
 	"github.com/frosmart/frosmart-manual/apps/api/internal/auth"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/config"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/domain"
+	"github.com/frosmart/frosmart-manual/apps/api/internal/gate"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/service"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/storage"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/store"
@@ -25,6 +26,7 @@ type Server struct {
 	supa     *auth.Supabase
 	verifier *auth.Verifier
 	uploads  *service.Uploads
+	gate     *gate.Gate
 }
 
 type Deps struct {
@@ -41,6 +43,7 @@ func New(d Deps) *Server {
 	return &Server{
 		cfg: d.Config, pool: d.Pool, q: q, redis: d.Redis, storage: d.Storage,
 		supa: d.Supabase, verifier: d.Verifier,
+		gate: &gate.Gate{Redis: d.Redis, PerProduct: d.Config.CheckoutGatePerProduct},
 		uploads: &service.Uploads{
 			Q: q, Store: d.Storage,
 			PrivateBucket: d.Config.S3BucketPrivate, PublicBucket: d.Config.S3BucketPublic,
@@ -98,16 +101,16 @@ func (s *Server) Routes() http.Handler {
 			r.Delete("/me/addresses/{id}", s.deleteAddress)
 			r.Get("/me/reviews", s.myReviews)
 			r.Post("/reviews", s.createReview)
-			r.With(rateLimit("upload", 20, 10)).Post("/uploads/presign", s.userPresign)
+			r.With(rateLimitUser("upload", 20, 10)).Post("/uploads/presign", s.userPresign)
 			r.Post("/uploads/confirm", s.userConfirm)
 			r.Get("/uploads/{id}/url", s.userReadURL)
 
 			// Keranjang, checkout, pembayaran
 			r.Get("/cart", s.getCart)
-			r.With(rateLimit("cart", 120, 30)).Put("/cart", s.putCart)
-			r.With(rateLimit("cart", 120, 30)).Post("/cart/merge", s.mergeCart)
-			r.With(rateLimit("quote", 60, 20)).Post("/checkout/quote", s.checkoutQuote)
-			r.With(rateLimit("checkout", 10, 5)).Post("/orders", s.createOrder)
+			r.With(rateLimitUser("cart", 120, 30)).Put("/cart", s.putCart)
+			r.With(rateLimitUser("cart", 120, 30)).Post("/cart/merge", s.mergeCart)
+			r.With(rateLimitUser("quote", 60, 20)).Post("/checkout/quote", s.checkoutQuote)
+			r.With(rateLimitUser("checkout", 30, 10)).Post("/orders", s.createOrder)
 			r.Get("/orders/{no}/payment", s.orderPayment)
 			r.With(rateLimit("proof", 10, 5)).Post("/orders/{no}/payment-proofs", s.submitProof)
 			r.Get("/orders", s.myOrders)
