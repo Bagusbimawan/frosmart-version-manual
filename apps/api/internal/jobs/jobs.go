@@ -54,7 +54,8 @@ func (w *Worker) cleanupUploads(ctx context.Context, _ *asynq.Task) error {
 		_ = w.Storage.Delete(ctx, r.Bucket, r.ObjectKey)
 	}
 	slog.InfoContext(ctx, "upload pending dibersihkan", "jumlah", len(rows))
-	return nil
+	// Idempotency-Key checkout cukup disimpan 7 hari.
+	return q.DeleteOldOrderRequestKeys(ctx, time.Now().Add(-7*24*time.Hour))
 }
 
 // expireOrders: pesanan yang lewat batas transfer → kadaluarsa, stok dikembalikan.

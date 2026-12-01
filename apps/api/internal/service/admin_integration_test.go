@@ -96,7 +96,7 @@ func orderWithProof(t *testing.T, shop *Shop, pool *pgxpool.Pool) (string, uuid.
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := shop.CreateOrder(ctx, uid, aid, q.Total)
+	res, err := shop.CreateOrder(ctx, uid, aid, q.Total, "")
 	if err != nil {
 		t.Fatal(err)
 	}

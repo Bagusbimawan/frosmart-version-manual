@@ -125,7 +125,7 @@ func TestCancelFlows(t *testing.T) {
 	_, _ = shop.ReplaceCart(ctx, uid, []CartLineIn{{ProductID: pBakso, Qty: 2}})
 	q, _ := shop.Quote(ctx, uid, aid)
 	before := stock(t, pool, pBakso)
-	res, err := shop.CreateOrder(ctx, uid, aid, q.Total)
+	res, err := shop.CreateOrder(ctx, uid, aid, q.Total, "")
 	if err != nil {
 		t.Fatal(err)
 	}

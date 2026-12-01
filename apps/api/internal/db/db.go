@@ -16,10 +16,15 @@ import (
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
-func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
+// Connect membuka pool. maxConns (opsional) menimpa ukuran bawaan pgx (= jumlah CPU, minimal 4),
+// yang terlalu kecil saat banyak checkout bersamaan.
+func Connect(ctx context.Context, url string, maxConns ...int) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, fmt.Errorf("DATABASE_URL tidak valid: %w", err)
+	}
+	if len(maxConns) > 0 && maxConns[0] > 0 {
+		cfg.MaxConns = int32(maxConns[0])
 	}
 	cfg.ConnConfig.RuntimeParams["timezone"] = "UTC"
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)

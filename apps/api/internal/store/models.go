@@ -293,6 +293,13 @@ type OrderNote struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type OrderRequest struct {
+	UserID    uuid.UUID `json:"user_id"`
+	Key       string    `json:"key"`
+	OrderID   uuid.UUID `json:"order_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type PaymentProof struct {
 	ID                uuid.UUID  `json:"id"`
 	OrderID           uuid.UUID  `json:"order_id"`

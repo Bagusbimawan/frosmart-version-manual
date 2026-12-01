@@ -145,12 +145,12 @@ func TestCheckoutFlow(t *testing.T) {
 		t.Fatalf("IDOR alamat: %v", err)
 	}
 	// Total berubah → 409.
-	if _, err := shop.CreateOrder(ctx, uid, aid, q.Total-1); code(err) != "price_changed" {
+	if _, err := shop.CreateOrder(ctx, uid, aid, q.Total-1, ""); code(err) != "price_changed" {
 		t.Fatalf("harus price_changed: %v", err)
 	}
 
 	before := stock(t, pool, pDimsum)
-	res, err := shop.CreateOrder(ctx, uid, aid, q.Total)
+	res, err := shop.CreateOrder(ctx, uid, aid, q.Total, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestExpireRestoresStock(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := stock(t, pool, pDimsum)
-	res, err := shop.CreateOrder(ctx, uid, aid, q.Total)
+	res, err := shop.CreateOrder(ctx, uid, aid, q.Total, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,13 +300,13 @@ func TestCheckoutStockRace(t *testing.T) {
 		wg.Add(1)
 		go func(b buyer) {
 			defer wg.Done()
-			_, err := shop.CreateOrder(ctx, b.uid, b.aid, b.total)
+			_, err := shop.CreateOrder(ctx, b.uid, b.aid, b.total, "")
 			mu.Lock()
 			defer mu.Unlock()
 			switch code(err) {
 			case "":
 				okCount++
-			case "stock_changed", "price_changed", "cart_empty":
+			case "stock_changed", "price_changed", "sold_out":
 				conflicts++
 			default:
 				t.Errorf("error tak terduga: %v", err)
@@ -333,7 +333,7 @@ func TestUniqueTotals(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		res, err := shop.CreateOrder(ctx, uid, aid, q.Total)
+		res, err := shop.CreateOrder(ctx, uid, aid, q.Total, "")
 		if err != nil {
 			t.Fatal(err)
 		}

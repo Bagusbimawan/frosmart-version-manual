@@ -169,10 +169,25 @@ type CreatedOrder struct {
 
 // CreateOrder: kunci stok (FOR UPDATE), hitung ulang, simpan pesanan + kiriman + item, kurangi stok,
 // buat kode unik yang belum dipakai pesanan lain yang belum dibayar, kosongkan barang terpilih di keranjang.
-func (s *Shop) CreateOrder(ctx context.Context, userID, addressID uuid.UUID, expectedTotal int64) (CreatedOrder, error) {
+// requestKey (Idempotency-Key, boleh kosong): request ulang dengan kunci sama mengembalikan pesanan yang sama.
+func (s *Shop) CreateOrder(ctx context.Context, userID, addressID uuid.UUID, expectedTotal int64, requestKey string) (CreatedOrder, error) {
 	var res CreatedOrder
 	err := s.inTx(ctx, func(q *store.Queries, tx pgx.Tx) error {
 		now := time.Now()
+		// Kunci keranjang dulu: klik ganda / request paralel dari pembeli yang sama menunggu di sini,
+		// lalu membaca keranjang yang sudah dikosongkan request pertama.
+		cartID, err := q.LockCart(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if requestKey != "" {
+			if no, err := q.GetOrderByRequestKey(ctx, store.GetOrderByRequestKeyParams{UserID: userID, Key: requestKey}); err == nil {
+				res.OrderNo = no
+				return nil
+			} else if !isNoRows(err) {
+				return err
+			}
+		}
 		lines, err := s.serverLines(ctx, q, userID)
 		if err != nil {
 			return err
@@ -192,6 +207,16 @@ func (s *Shop) CreateOrder(ctx context.Context, userID, addressID uuid.UUID, exp
 		cart, err := s.Resolve(ctx, q, lines)
 		if err != nil {
 			return err
+		}
+		// Semua barang terpilih habis direbut pembeli lain (war) → katakan "stok habis", bukan "keranjang kosong".
+		if cart.SelectedQty == 0 {
+			for _, k := range cart.Kitchens {
+				for _, it := range k.Items {
+					if !it.Available && it.Reason == "habis" {
+						return userErr(409, "sold_out", fmt.Sprintf("Yah, stok %s baru saja habis dipesan pembeli lain.", it.Name))
+					}
+				}
+			}
 		}
 		// Barang yang tidak tersedia memang tidak ikut checkout (sama seperti di ringkasan).
 		// Barang tersedia yang qty-nya harus diturunkan karena stok berkurang → minta pembeli cek ulang.
@@ -269,9 +294,10 @@ func (s *Shop) CreateOrder(ctx context.Context, userID, addressID uuid.UUID, exp
 				}
 			}
 		}
-		cartID, err := q.EnsureCart(ctx, userID)
-		if err != nil {
-			return err
+		if requestKey != "" {
+			if err := q.SaveOrderRequestKey(ctx, store.SaveOrderRequestKeyParams{UserID: userID, Key: requestKey, OrderID: order.ID}); err != nil {
+				return err
+			}
 		}
 		var ordered []uuid.UUID
 		for _, sh := range qt.Shipments {

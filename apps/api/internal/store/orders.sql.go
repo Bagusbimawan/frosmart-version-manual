@@ -230,6 +230,15 @@ func (q *Queries) DecrementStock(ctx context.Context, arg DecrementStockParams) 
 	return err
 }
 
+const deleteOldOrderRequestKeys = `-- name: DeleteOldOrderRequestKeys :exec
+DELETE FROM order_requests WHERE created_at < $1
+`
+
+func (q *Queries) DeleteOldOrderRequestKeys(ctx context.Context, createdAt time.Time) error {
+	_, err := q.db.Exec(ctx, deleteOldOrderRequestKeys, createdAt)
+	return err
+}
+
 const expireOrder = `-- name: ExpireOrder :exec
 UPDATE orders SET payment_status = 'kadaluarsa', cancelled_reason = 'Lewat batas transfer',
        cancelled_by_type = 'sistem', updated_at = now()
@@ -239,6 +248,23 @@ WHERE id = $1
 func (q *Queries) ExpireOrder(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, expireOrder, id)
 	return err
+}
+
+const getOrderByRequestKey = `-- name: GetOrderByRequestKey :one
+SELECT o.order_no FROM order_requests r JOIN orders o ON o.id = r.order_id
+WHERE r.user_id = $1 AND r.key = $2
+`
+
+type GetOrderByRequestKeyParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Key    string    `json:"key"`
+}
+
+func (q *Queries) GetOrderByRequestKey(ctx context.Context, arg GetOrderByRequestKeyParams) (string, error) {
+	row := q.db.QueryRow(ctx, getOrderByRequestKey, arg.UserID, arg.Key)
+	var order_no string
+	err := row.Scan(&order_no)
+	return order_no, err
 }
 
 const getOrderForUpdate = `-- name: GetOrderForUpdate :one
@@ -598,6 +624,20 @@ func (q *Queries) ListOrderShipments(ctx context.Context, orderID uuid.UUID) ([]
 	return items, nil
 }
 
+const lockCart = `-- name: LockCart :one
+INSERT INTO carts (user_id) VALUES ($1)
+ON CONFLICT (user_id) DO UPDATE SET updated_at = now()
+RETURNING id
+`
+
+// Kunci keranjang pembeli di awal checkout: checkout dari pembeli yang sama berjalan satu per satu.
+func (q *Queries) LockCart(ctx context.Context, userID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockCart, userID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockExpiredOrders = `-- name: LockExpiredOrders :many
 SELECT id, user_id, order_no FROM orders
 WHERE payment_status IN ('menunggu_pembayaran','bukti_ditolak') AND pay_deadline < $1
@@ -663,6 +703,21 @@ WHERE p.id = x.product_id
 
 func (q *Queries) RestoreOrderStock(ctx context.Context, orderID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, restoreOrderStock, orderID)
+	return err
+}
+
+const saveOrderRequestKey = `-- name: SaveOrderRequestKey :exec
+INSERT INTO order_requests (user_id, key, order_id) VALUES ($1, $2, $3)
+`
+
+type SaveOrderRequestKeyParams struct {
+	UserID  uuid.UUID `json:"user_id"`
+	Key     string    `json:"key"`
+	OrderID uuid.UUID `json:"order_id"`
+}
+
+func (q *Queries) SaveOrderRequestKey(ctx context.Context, arg SaveOrderRequestKeyParams) error {
+	_, err := q.db.Exec(ctx, saveOrderRequestKey, arg.UserID, arg.Key, arg.OrderID)
 	return err
 }
 

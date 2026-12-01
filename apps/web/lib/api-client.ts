@@ -9,7 +9,7 @@ export class ApiError extends Error {
 }
 
 /** Panggilan dari browser ke /api/v1 (same-origin, cookie HttpOnly ikut otomatis). */
-export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string> } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
@@ -17,6 +17,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       headers: {
         "X-Requested-With": "fetch",
         ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...init.headers,
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       credentials: "same-origin",

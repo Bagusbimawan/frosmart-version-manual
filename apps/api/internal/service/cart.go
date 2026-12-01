@@ -190,6 +190,21 @@ func (s *Shop) pickupSummary(ctx context.Context, q *store.Queries, kitchenID uu
 	return domain.SummarizePickup(days, times), nil
 }
 
+// SelectedProductIDs: produk terpilih di keranjang server (untuk gerbang checkout; baca saja, tanpa kunci).
+func (s *Shop) SelectedProductIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	lines, err := s.serverLines(ctx, s.Q, userID)
+	if err != nil {
+		return nil, err
+	}
+	var ids []uuid.UUID
+	for _, l := range lines {
+		if l.isSelected() {
+			ids = append(ids, l.ProductID)
+		}
+	}
+	return ids, nil
+}
+
 func (s *Shop) serverLines(ctx context.Context, q *store.Queries, userID uuid.UUID) ([]CartLineIn, error) {
 	rows, err := q.ListCartItems(ctx, userID)
 	if err != nil {

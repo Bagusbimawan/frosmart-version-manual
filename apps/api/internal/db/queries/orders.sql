@@ -105,3 +105,19 @@ WHERE id = $1;
 -- name: CancelOrderShipments :exec
 UPDATE shipments SET status = 'dibatalkan', updated_at = now(), version = version + 1
 WHERE order_id = $1 AND status <> 'dibatalkan';
+
+-- name: LockCart :one
+-- Kunci keranjang pembeli di awal checkout: checkout dari pembeli yang sama berjalan satu per satu.
+INSERT INTO carts (user_id) VALUES ($1)
+ON CONFLICT (user_id) DO UPDATE SET updated_at = now()
+RETURNING id;
+
+-- name: GetOrderByRequestKey :one
+SELECT o.order_no FROM order_requests r JOIN orders o ON o.id = r.order_id
+WHERE r.user_id = $1 AND r.key = $2;
+
+-- name: SaveOrderRequestKey :exec
+INSERT INTO order_requests (user_id, key, order_id) VALUES ($1, $2, $3);
+
+-- name: DeleteOldOrderRequestKeys :exec
+DELETE FROM order_requests WHERE created_at < $1;
