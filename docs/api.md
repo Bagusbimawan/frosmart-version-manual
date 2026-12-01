@@ -60,7 +60,8 @@ GET  /search/suggest?q=                       POST /product-requests
 POST /auth/register | /auth/login | /auth/refresh | /auth/logout | /auth/forgot | /auth/reset
 GET/PUT /me   GET/POST/PUT/DELETE /me/addresses   GET /cities
 GET/PUT /cart   POST /cart/items   PATCH/DELETE /cart/items/{id}   POST /cart/merge
-POST /checkout/quote   POST /orders                    (409 kalau stok berubah)
+POST /checkout/quote   POST /orders                    (409 stock_changed/price_changed/sold_out; 429 checkout_busy + Retry-After saat ramai)
+                       header Idempotency-Key (8–64 karakter): request ulang dengan kunci sama → pesanan yang sama
 GET  /orders?tab=&q=   GET /orders/{no}   POST /orders/{no}/cancel   POST /orders/{no}/shipments/{n}/received
 GET  /orders/{no}/payment   (rekening aktif, nominal, deadline)
 POST /uploads/presign  →  { url, key }        POST /uploads/{key}/confirm

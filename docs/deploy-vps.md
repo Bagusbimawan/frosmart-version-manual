@@ -24,6 +24,7 @@ SEED_ADMIN_OWNER_EMAIL, SEED_ADMIN_OWNER_PASSWORD   (hanya untuk seed awal)
 FROSMART_WA=6283879357540
 SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM   (email status pesanan; boleh sama dengan SMTP Supabase Auth)
 WA_AUTO_ENABLED=true
+CHECKOUT_GATE_PER_PRODUCT=4  DB_MAX_CONNS=8   (lihat "Saat ramai" di bawah)
 TZ=Asia/Jakarta
 ```
 Di Supabase Auth: atur **Site URL** dan **Redirect URLs** ke kedua origin (`/reset-sandi` admin & web) supaya tautan reset sandi/undangan admin bekerja.
@@ -42,3 +43,11 @@ Di Supabase Auth: atur **Site URL** dan **Redirect URLs** ke kedua origin (`/res
 9. Notifikasi otomatis (opsional): buka Pengaturan › Notifikasi otomatis.
    - **Email:** kirim email tes dulu, lalu nyalakan saklar. Domain pengirim perlu record SPF/DKIM dari layanan email supaya tidak masuk spam.
    - **WhatsApp:** tekan *Hubungkan WhatsApp*, lalu scan QR dari HP (WhatsApp › Perangkat tertaut). Kirim pesan tes, baru nyalakan saklar. Ini memakai WhatsApp Web, bukan API resmi, jadi sebaiknya pakai nomor khusus notifikasi. HP nomor itu tidak perlu terus online, tapi jangan keluarkan perangkat "Frosmart" dari daftar perangkat tertaut.
+
+## Saat ramai ("war" produk terbatas)
+Stok tidak bisa jebol: checkout mengunci baris stok di Postgres (`FOR UPDATE`) dan ada `CHECK (stock >= 0)`. Yang perlu dijaga adalah koneksi database.
+- **Gerbang Redis per produk** (`CHECKOUT_GATE_PER_PRODUCT`, bawaan 4): hanya sejumlah ini checkout per produk yang boleh menunggu kunci stok sekaligus. Sisanya mendapat `429 checkout_busy`, lalu web mengulang otomatis dengan `Idempotency-Key` yang sama dan menampilkan "Lagi ramai, pesananmu sedang diantrekan". Kalau Redis mati, gerbang terbuka (checkout tetap jalan).
+- **Pool koneksi** (`DB_MAX_CONNS`, bawaan 8 untuk API; worker 4; sesi WA ±4). Jumlah semuanya harus di bawah batas pooler Supabase mode session untuk ukuran compute Anda (Dashboard › Database › Connection pooling). Kalau perlu lebih, naikkan compute Supabase dulu, baru naikkan `DB_MAX_CONNS`.
+- **Rate limit** keranjang, quote, checkout, dan unggah dihitung **per akun**, bukan per IP, karena banyak pengguna seluler berbagi IP (CGNAT).
+- **Idempotency-Key** di `POST /orders`: klik ganda atau request yang diulang mengembalikan pesanan yang sama. Kunci disimpan 7 hari.
+- Uji lokal: 60 pembeli serentak (dengan klik ganda) untuk 1 produk berstok 20 menghasilkan tepat 20 pesanan, stok 0, 40 jawaban "stok habis", tanpa pesanan ganda dan tanpa error 5xx.
