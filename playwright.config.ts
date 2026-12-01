@@ -3,9 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * Tes alur pembeli (Playwright). Butuh web + API yang sudah berjalan dengan data seed:
  *   E2E_BASE_URL     (default http://localhost:3000)
- *   E2E_JWT_SECRET   rahasia HS256 yang sama dengan SUPABASE_JWT_SECRET di API (lingkungan tes)
+ *   E2E_JWT_SECRET   rahasia HS256 yang sama dengan AUTH_JWT_SECRET di API (lingkungan tes)
  *   E2E_AUTH_USER_ID auth_user_id milik pembeli seed (Rina)
- * Sesi dibuat dengan cookie fm_at bertanda tangan, jadi tes tidak bergantung pada Supabase Auth.
+ * Sesi dibuat dengan cookie fm_at bertanda tangan, jadi tes tidak perlu login lewat form.
  *
  * Alur lengkap (e2e/full-flow.spec.ts) juga butuh panel admin:
  *   E2E_ADMIN_URL           (default http://localhost:3001)

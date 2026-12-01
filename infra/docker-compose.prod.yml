@@ -1,4 +1,4 @@
-# Produksi di VPS. Database, Storage (S3), dan Auth memakai Supabase hosted (bukan container di sini).
+# Produksi di VPS. Postgres di server sendiri dan object storage Cloudflare R2 (keduanya di luar compose ini).
 #   docker compose -f infra/docker-compose.prod.yml --env-file .env.production up -d --build
 name: frosmart
 x-api-env: &api-env
