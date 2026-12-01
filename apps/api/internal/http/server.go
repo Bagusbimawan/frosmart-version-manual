@@ -54,7 +54,7 @@ func New(d Deps) *Server {
 
 func (s *Server) Routes() http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.RealIP, requestLogger, middleware.Recoverer, securityHeaders)
+	r.Use(middleware.RequestID, trustedRealIP, requestLogger, middleware.Recoverer, securityHeaders)
 	r.Use(cors(s.cfg.WebOrigin, s.cfg.AdminOrigin))
 
 	r.Get("/healthz", s.health)

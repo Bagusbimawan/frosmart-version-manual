@@ -111,7 +111,7 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// clientIP: chi RealIP sudah menimpa RemoteAddr dari X-Forwarded-For (di belakang nginx).
+// clientIP: RemoteAddr sudah ditimpa trustedRealIP dari X-Real-IP (di belakang Caddy).
 func clientIP(r *http.Request) *netip.Addr {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -124,12 +124,55 @@ func clientIP(r *http.Request) *netip.Addr {
 	return &a
 }
 
-// rateLimit: token bucket per IP per grup (login, checkout, upload). In-memory per instance.
+// trustedRealIP: IP klien HANYA dari X-Real-IP, yang selalu ditimpa Caddy dengan {client_ip}
+// (IP asli dari Cloudflare kalau lewat Cloudflare). Header lain (True-Client-IP, X-Forwarded-For)
+// bisa dipalsukan pengirim dan dipakai untuk melewati rate limit, jadi diabaikan.
+// Web/admin/API tidak terbuka ke internet selain lewat Caddy, jadi X-Real-IP selalu dari Caddy.
+func trustedRealIP(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if v := strings.TrimSpace(r.Header.Get("X-Real-IP")); v != "" {
+			if a, err := netip.ParseAddr(v); err == nil {
+				r.RemoteAddr = net.JoinHostPort(a.String(), "0")
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// rateLimit: token bucket per IP (atau per akun) per grup. In-memory per instance.
+// Bucket yang lama tidak dipakai dibuang, supaya banjir IP acak tidak menghabiskan memori.
 type limiter struct {
-	mu      sync.Mutex
-	buckets map[string]*rate.Limiter
-	every   rate.Limit
-	burst   int
+	mu        sync.Mutex
+	buckets   map[string]*bucket
+	every     rate.Limit
+	burst     int
+	lastSweep time.Time
+}
+
+type bucket struct {
+	lim  *rate.Limiter
+	seen time.Time
+}
+
+func (l *limiter) get(key string) *rate.Limiter {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	if now.Sub(l.lastSweep) > time.Minute {
+		for k, b := range l.buckets {
+			if now.Sub(b.seen) > 10*time.Minute {
+				delete(l.buckets, k)
+			}
+		}
+		l.lastSweep = now
+	}
+	b, ok := l.buckets[key]
+	if !ok {
+		b = &bucket{lim: rate.NewLimiter(l.every, l.burst)}
+		l.buckets[key] = b
+	}
+	b.seen = now
+	return b.lim
 }
 
 func rateLimit(name string, perMinute, burst int) func(http.Handler) http.Handler {
@@ -143,7 +186,7 @@ func rateLimitUser(name string, perMinute, burst int) func(http.Handler) http.Ha
 }
 
 func rateLimitBy(name string, perMinute, burst int, perUser bool) func(http.Handler) http.Handler {
-	l := &limiter{buckets: map[string]*rate.Limiter{}, every: rate.Limit(float64(perMinute) / 60), burst: burst}
+	l := &limiter{buckets: map[string]*bucket{}, every: rate.Limit(float64(perMinute) / 60), burst: burst, lastSweep: time.Now()}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			key := name + "|" + r.RemoteAddr
@@ -153,14 +196,7 @@ func rateLimitBy(name string, perMinute, burst int, perUser bool) func(http.Hand
 			if u, ok := UserFrom(r.Context()); perUser && ok {
 				key = name + "|u|" + u.ID.String()
 			}
-			l.mu.Lock()
-			b, ok := l.buckets[key]
-			if !ok {
-				b = rate.NewLimiter(l.every, l.burst)
-				l.buckets[key] = b
-			}
-			l.mu.Unlock()
-			if !b.Allow() {
+			if !l.get(key).Allow() {
 				w.Header().Set("Retry-After", "60")
 				writeErr(w, r, ErrRateLimited)
 				return
