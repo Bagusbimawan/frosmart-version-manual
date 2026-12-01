@@ -9,17 +9,27 @@ Konteks & aturan: `CLAUDE.md`. Logika bisnis: `docs/flow.md`.
 | `apps/web` | Next.js 15 — web pembeli (:3000) |
 | `apps/admin` | Next.js 15 — panel admin (:3001, subdomain `admin.`) |
 | `packages/ui` | Token Tailwind v4 + komponen bersama |
-| `infra/` | Compose dev (Postgres, MinIO, Redis), compose produksi, Dockerfile Next, Caddy (reverse proxy + HTTPS + rate limit) |
+| `infra/` | `Dockerfile` satu container (Caddy + web + admin + API + worker + Redis), compose lokal & produksi, compose dev, Caddyfile |
 | `e2e/` | Playwright: alur pembeli & alur lengkap pembeli ↔ admin |
 
-## Setup lokal
+## Jalankan lokal dengan Docker (paling mudah)
+Satu container yang sama dengan produksi, plus Postgres dan storage S3 tiruan. Hanya butuh Docker.
+1. `cp .env.example .env`, lalu isi `AUTH_JWT_SECRET` (`openssl rand -base64 48`), `SEED_ADMIN_OWNER_EMAIL`, `SEED_ADMIN_OWNER_PASSWORD`, dan `SEED_DEMO_PASSWORD`.
+2. `docker compose -f infra/docker-compose.local.yml up -d --build`
+3. Seed data contoh (sekali): `docker compose -f infra/docker-compose.local.yml exec frosmart frosmart seed -assets /app/seed-assets`
+4. Buka web di http://localhost:3000 dan admin di http://localhost:3001.
+
+Log semua proses: `docker compose -f infra/docker-compose.local.yml logs -f`. Status proses:
+`docker compose -f infra/docker-compose.local.yml exec frosmart supervisorctl status`.
+
+## Setup lokal untuk mengembangkan kode
 
 Prasyarat (pasang sendiri): Go ≥ 1.26, Docker, Node 22 + pnpm.
 ```
 brew install go node@22 pnpm
 ```
 
-1. `docker compose -f infra/docker-compose.yml up -d` (Postgres :5433, MinIO :9000, Redis :6379).
+1. `docker compose -f infra/docker-compose.yml up -d` (Postgres :5433, storage S3 tiruan :9000, Redis :6379).
 2. `cp .env.example .env`, lalu isi `AUTH_JWT_SECRET` (`openssl rand -base64 48`), `SEED_ADMIN_OWNER_EMAIL`, `SEED_ADMIN_OWNER_PASSWORD`, dan `SEED_DEMO_PASSWORD` (min. 8 karakter).
 3. `cd apps/api && make seed` — migrasi, bucket, data contoh, akun demo, foto contoh.
 4. `make run` (API :8080) dan `make worker`.
@@ -85,4 +95,4 @@ Izin dicek di API (`requirePerm`), bukan hanya disembunyikan di menu. Semua peru
 `admin_activity_log`. Tombol WhatsApp hanya membuka `wa.me` dan dicatat sebagai "WA dibuka".
 
 ## Deploy
-Lihat `docs/deploy-vps.md` (Docker Compose + Caddy; Postgres sendiri, Cloudflare R2).
+Lihat `docs/deploy-vps.md`: satu container (`infra/Dockerfile`) dengan Docker Compose; Postgres sendiri dan Cloudflare R2 di luar container.

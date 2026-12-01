@@ -2,13 +2,20 @@
 
 ## Layanan
 Database: **Postgres di server sendiri** (di luar compose). Storage: **Cloudflare R2**. Login dan sandi dikelola API sendiri (`auth_accounts`), jadi tidak ada layanan auth pihak ketiga.
-- `web`: Next.js pembeli (`output: 'standalone'`, `infra/Dockerfile.next`) → `frosmart.example`
-- `admin`: Next.js admin → `admin.frosmart.example`
-- `api`: Go, port 8080 (hanya localhost). Browser memanggil `/api/*` di origin web/admin, lalu Next meneruskannya ke `http://api:8080`. Migrasi dijalankan saat start.
-- `worker`: biner Go yang sama dengan mode `worker`. Isinya asynq (kadaluarsa, auto-selesai, pengingat) dan notifikasi otomatis email/WhatsApp. **Jalankan satu replika saja**, karena sesi WhatsApp tidak boleh dipakai dua proses.
-- `redis:7` (volume `redis`, AOF aktif).
-- `caddy`: reverse proxy di port 80/443 dengan HTTPS otomatis (Let's Encrypt, tanpa certbot), rate limit per IP, dan timeout anti-slowloris (`infra/caddy/`). Web dan admin hanya bisa diakses lewat Caddy.
-- **Cloudflare R2** lewat protokol S3: bucket private `frosmart-private` untuk bukti transfer, foto serah terima, foto komplain, dan bukti refund/pencairan; bucket publik `frosmart-public` untuk foto produk. Seed membuat bucket kalau belum ada.
+Semua bagian aplikasi berjalan dalam **satu container** (`infra/Dockerfile`, service `frosmart`). Prosesnya dijaga `supervisord`, jadi proses yang mati di-restart otomatis:
+- `caddy`: port 80/443, HTTPS otomatis (Let's Encrypt, tanpa certbot), rate limit per IP, dan timeout anti-slowloris (`infra/caddy/Caddyfile`).
+- `web` (Next.js pembeli, internal :13000) → `frosmart.example`, dan `admin` (Next.js admin, internal :13001) → `admin.frosmart.example`. Browser memanggil `/api/*` di origin web/admin, lalu Next meneruskannya ke API di `127.0.0.1:8080`.
+- `api`: Go, internal :8080. Migrasi dijalankan saat start.
+- `worker`: job (kadaluarsa, selesai otomatis, pengingat) dan notifikasi otomatis email/WhatsApp. Mulai setelah API sehat. Cukup satu container, karena sesi WhatsApp tidak boleh dipakai dua proses.
+- `redis`: antrean job, hanya di dalam container. Data Redis dan sertifikat HTTPS disimpan di volume `frosmart_data` (`/data`).
+
+Perintah berguna:
+```
+docker compose -f infra/docker-compose.prod.yml logs -f              # log semua proses
+docker compose -f infra/docker-compose.prod.yml exec frosmart supervisorctl status
+docker compose -f infra/docker-compose.prod.yml exec frosmart supervisorctl restart worker
+```
+- **Cloudflare R2** lewat protokol S3: satu bucket **privat** untuk semua file. Bukti transfer, foto serah terima, foto komplain, dan bukti refund/pencairan dibuka lewat presigned GET; foto produk disajikan lewat `/api/v1/media`.
 
 ## Variabel env (`.env.production`, jangan di-commit)
 Salin dari `.env.example`, lalu ubah:
@@ -40,9 +47,9 @@ TZ=Asia/Jakarta
 1. Di VPS: `apt install docker.io docker-compose-plugin`. Arahkan DNS kedua domain (A/AAAA) ke IP VPS.
 2. Clone repo, lalu buat `.env.production` di root repo.
 3. `docker compose -f infra/docker-compose.prod.yml --env-file .env.production up -d --build`
-   Seed awal (sekali, membuat bucket + akun Pemilik): `docker compose -f infra/docker-compose.prod.yml --env-file .env.production run --rm api seed`.
+   Seed awal (sekali, membuat data dasar + akun Pemilik): `docker compose -f infra/docker-compose.prod.yml --env-file .env.production exec frosmart frosmart seed`.
    Dengan `APP_ENV=production`, seed hanya membuat data dasar (kota, pengaturan, placeholder rekening, kategori) dan akun Pemilik. Dapur, produk, pembeli, dan pesanan contoh hanya dibuat di luar produksi.
-4. HTTPS: tidak perlu langkah tambahan. Caddy mengambil sertifikat sendiri saat pertama kali start (port 80 dan 443 harus terbuka). Cek dengan `docker compose -f infra/docker-compose.prod.yml logs caddy`.
+4. HTTPS: tidak perlu langkah tambahan. Caddy mengambil sertifikat sendiri saat pertama kali start (port 80 dan 443 harus terbuka). Cek dengan `docker compose -f infra/docker-compose.prod.yml logs -f`.
 5. Atur CORS bucket R2 (lihat di atas).
 6. Backup: `pg_dump` harian lewat cron ke tempat terpisah (mis. bucket R2 lain), simpan minimal 7 hari, dan uji pemulihannya sesekali.
 7. Cek: `curl -s https://frosmart.example/api/v1/healthz` dan buka `https://admin.frosmart.example/login`.

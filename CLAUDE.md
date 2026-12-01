@@ -72,12 +72,12 @@ frosmart/
   apps/admin   → Next.js 15 (App Router, TS strict, Tailwind v4)
   apps/api     → Go 1.23 (chi, pgx + sqlc, golang-migrate, slog, asynq)
   packages/ui  → token Tailwind + komponen bersama (React)
-  infra/       → docker-compose (web, admin, api, worker, redis 7, caddy), Caddyfile
+  infra/       → Dockerfile SATU container (caddy, web, admin, api, worker, redis 7 di bawah supervisord), compose lokal/produksi/dev, Caddyfile
 ```
 - **Data**: fetch dari API Go di Server Components; TanStack Query untuk interaksi klien. Keranjang tamu disimpan di Zustand + localStorage, lalu digabung ke keranjang server saat login.
 - **Validasi**: zod di web dan admin, validator di handler Go. Pesan error dalam Bahasa Indonesia.
 - **Penyimpanan file (S3-compatible)**:
-  - Buat interface `ObjectStorage` (aws-sdk-go-v2 dengan endpoint dari env), diarahkan ke **Cloudflare R2** (dev: MinIO di `infra/docker-compose.yml`). Satu bucket privat; foto produk disajikan lewat `GET /api/v1/media/...` hanya untuk file yang tercatat publik di `uploads`.
+  - Buat interface `ObjectStorage` (aws-sdk-go-v2 dengan endpoint dari env), diarahkan ke **Cloudflare R2** (dev: storage S3 tiruan di `infra/docker-compose.yml`). Satu bucket privat; foto produk disajikan lewat `GET /api/v1/media/...` hanya untuk file yang tercatat publik di `uploads`.
   - Upload memakai **presigned PUT** dari API (cek tipe dan maks. 5 MB), lalu API mengonfirmasi upload dan mencatat `uploads`.
   - Bucket **private**. File dibaca lewat **presigned GET** berumur pendek, dan bukti transfer hanya bisa dibuka pemilik pesanan dan admin.
   - Foto produk boleh di bucket/prefix publik.
