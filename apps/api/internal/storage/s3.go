@@ -21,7 +21,7 @@ type S3Config struct {
 	AccessKey     string
 	SecretKey     string
 	UsePathStyle  bool
-	PublicBaseURL string // mis. http://127.0.0.1:54321/storage/v1/object/public
+	PublicBaseURL string // mis. https://frosmart.example/api/v1/media (foto produk lewat API)
 }
 
 type S3 struct {
@@ -79,6 +79,18 @@ func (s *S3) Head(ctx context.Context, bucket, key string) (ObjectInfo, error) {
 		return ObjectInfo{}, err
 	}
 	return ObjectInfo{Size: aws.ToInt64(out.ContentLength), ContentType: aws.ToString(out.ContentType)}, nil
+}
+
+func (s *S3) Get(ctx context.Context, bucket, key string) (io.ReadCloser, ObjectInfo, error) {
+	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
+	if err != nil {
+		var re interface{ HTTPStatusCode() int }
+		if errors.As(err, &re) && re.HTTPStatusCode() == http.StatusNotFound {
+			return nil, ObjectInfo{}, ErrNotFound
+		}
+		return nil, ObjectInfo{}, err
+	}
+	return out.Body, ObjectInfo{Size: aws.ToInt64(out.ContentLength), ContentType: aws.ToString(out.ContentType)}, nil
 }
 
 func (s *S3) Put(ctx context.Context, bucket, key, contentType string, body io.Reader, size int64) error {

@@ -17,3 +17,8 @@ RETURNING *;
 -- name: DeleteStalePendingUploads :many
 DELETE FROM uploads WHERE status = 'pending' AND created_at < $1
 RETURNING bucket, object_key;
+
+-- name: GetPublicUploadByKey :one
+-- Hanya file publik (foto produk) yang boleh disajikan GET /media.
+SELECT mime, size_bytes FROM uploads
+WHERE bucket = $1 AND object_key = $2 AND is_private = false AND status = 'confirmed';
