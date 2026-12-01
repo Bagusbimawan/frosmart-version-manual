@@ -64,7 +64,7 @@ Tiga aplikasi di satu monorepo:
 - **Mobile admin**: bottom nav (Beranda, Verifikasi, Pesanan, Lainnya). Desktop memakai sidebar gelap berkelompok.
 
 ## Stack
-> Keputusan pemilik (25 Nov 2026): backend tetap Go; database, storage, dan auth memakai **Supabase**.
+> Keputusan pemilik (1 Des 2026, menggantikan keputusan Supabase 25 Nov): backend Go; **database Postgres di server sendiri**, **object storage Cloudflare R2** (S3-compatible, satu bucket privat), dan **auth dibuat sendiri** di API Go (`internal/auth`). Tidak ada Supabase.
 
 ```
 frosmart/
@@ -72,21 +72,20 @@ frosmart/
   apps/admin   → Next.js 15 (App Router, TS strict, Tailwind v4)
   apps/api     → Go 1.23 (chi, pgx + sqlc, golang-migrate, slog, asynq)
   packages/ui  → token Tailwind + komponen bersama (React)
-  supabase/    → proyek Supabase lokal (CLI): Postgres, Storage, Auth
   infra/       → docker-compose (web, admin, api, worker, redis 7, caddy), Caddyfile
 ```
 - **Data**: fetch dari API Go di Server Components; TanStack Query untuk interaksi klien. Keranjang tamu disimpan di Zustand + localStorage, lalu digabung ke keranjang server saat login.
 - **Validasi**: zod di web dan admin, validator di handler Go. Pesan error dalam Bahasa Indonesia.
 - **Penyimpanan file (S3-compatible)**:
-  - Buat interface `ObjectStorage` (aws-sdk-go-v2 dengan endpoint dari env), diarahkan ke **endpoint S3 Supabase Storage** (dev: Supabase lokal via CLI).
+  - Buat interface `ObjectStorage` (aws-sdk-go-v2 dengan endpoint dari env), diarahkan ke **Cloudflare R2** (dev: MinIO di `infra/docker-compose.yml`). Satu bucket privat; foto produk disajikan lewat `GET /api/v1/media/...` hanya untuk file yang tercatat publik di `uploads`.
   - Upload memakai **presigned PUT** dari API (cek tipe dan maks. 5 MB), lalu API mengonfirmasi upload dan mencatat `uploads`.
   - Bucket **private**. File dibaca lewat **presigned GET** berumur pendek, dan bukti transfer hanya bisa dibuka pemilik pesanan dan admin.
   - Foto produk boleh di bucket/prefix publik.
 - **Auth pembeli**:
-  - JWT akses (15 menit) + refresh token berotasi (30 hari) dari Supabase Auth, keduanya di cookie HttpOnly, Secure, SameSite=Lax.
-  - Login dengan nomor WhatsApp **atau** email + kata sandi. Identitas & hash sandi dikelola **Supabase Auth**; API Go memanggil Supabase Auth, memverifikasi JWT Supabase, dan menyimpan token di cookie HttpOnly. Browser tidak memanggil Supabase langsung.
+  - JWT akses HS256 (15 menit) + refresh token berotasi (30 hari, hash di `auth_sessions`, pemakaian ulang token lama mencabut sesi), keduanya di cookie HttpOnly, Secure, SameSite=Lax.
+  - Login dengan nomor WhatsApp **atau** email + kata sandi. Identitas & hash sandi (bcrypt) di tabel `auth_accounts`, dikelola API Go (`internal/auth`). Reset sandi & undangan admin lewat tautan email sekali pakai (SMTP). Browser hanya bicara dengan API.
 - **Auth admin**:
-  - akun di Supabase Auth, ditautkan ke tabel `admins` (`auth_user_id`) yang menyimpan peran, percobaan gagal, dan kunci;
+  - akun login di `auth_accounts`, ditautkan ke tabel `admins` (`auth_user_id`) yang menyimpan peran, percobaan gagal, dan kunci;
   - tabel `admins` terpisah, cookie terpisah di domain `admin.`;
   - kunci akun 15 menit setelah 5 kali gagal;
   - keluar otomatis setelah 8 jam tidak aktif;

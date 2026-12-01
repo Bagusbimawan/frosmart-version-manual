@@ -9,35 +9,33 @@ Konteks & aturan: `CLAUDE.md`. Logika bisnis: `docs/flow.md`.
 | `apps/web` | Next.js 15 — web pembeli (:3000) |
 | `apps/admin` | Next.js 15 — panel admin (:3001, subdomain `admin.`) |
 | `packages/ui` | Token Tailwind v4 + komponen bersama |
-| `supabase/` | Supabase lokal: Postgres, Storage (S3), Auth |
-| `infra/` | Redis dev, compose produksi, Dockerfile Next, Caddy (reverse proxy + HTTPS + rate limit) |
+| `infra/` | Compose dev (Postgres, MinIO, Redis), compose produksi, Dockerfile Next, Caddy (reverse proxy + HTTPS + rate limit) |
 | `e2e/` | Playwright: alur pembeli & alur lengkap pembeli ↔ admin |
 
 ## Setup lokal
 
-Prasyarat (pasang sendiri): Go ≥ 1.25, Docker, Node 22 + pnpm, Supabase CLI.
+Prasyarat (pasang sendiri): Go ≥ 1.26, Docker, Node 22 + pnpm.
 ```
-brew install go node@22 pnpm supabase/tap/supabase
+brew install go node@22 pnpm
 ```
 
-1. `supabase start` → catat `API URL`, `anon key`, `service_role key`, `JWT secret`, `S3 Access Key`, `S3 Secret Key` dari `supabase status`.
-2. `cp .env.example .env` lalu isi nilai di atas + `SEED_ADMIN_OWNER_EMAIL`, `SEED_ADMIN_OWNER_PASSWORD`, `SEED_DEMO_PASSWORD` (min. 8 karakter).
-3. `docker compose -f infra/docker-compose.yml up -d redis`
-4. `cd apps/api && make seed` — migrasi, bucket, data contoh, akun demo, foto contoh.
-5. `make run` (API :8080) dan `make worker`.
-6. Cek: `curl localhost:8080/healthz`.
-7. Di root: `pnpm install`, lalu `pnpm dev:web` (:3000) dan `pnpm dev:admin` (:3001).
+1. `docker compose -f infra/docker-compose.yml up -d` (Postgres :5433, MinIO :9000, Redis :6379).
+2. `cp .env.example .env`, lalu isi `AUTH_JWT_SECRET` (`openssl rand -base64 48`), `SEED_ADMIN_OWNER_EMAIL`, `SEED_ADMIN_OWNER_PASSWORD`, dan `SEED_DEMO_PASSWORD` (min. 8 karakter).
+3. `cd apps/api && make seed` — migrasi, bucket, data contoh, akun demo, foto contoh.
+4. `make run` (API :8080) dan `make worker`.
+5. Cek: `curl localhost:8080/healthz`.
+6. Di root: `pnpm install`, lalu `pnpm dev:web` (:3000) dan `pnpm dev:admin` (:3001).
    Keduanya meneruskan `/api/*` ke API (`API_INTERNAL_URL`, default `http://127.0.0.1:8080`).
-   `NEXT_PUBLIC_STORAGE_URL` = `SUPABASE_URL` (domain foto produk).
+   `NEXT_PUBLIC_STORAGE_URL` = origin web (`http://localhost:3000`), karena foto produk disajikan lewat `/api/v1/media`.
 
 ### Key yang perlu diisi sebelum dipakai sungguhan
 | Variabel | Dari mana |
 |---|---|
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API |
-| `SUPABASE_JWT_SECRET` | Hanya kalau proyek memakai JWT HS256 (lokal). Kosong = verifikasi lewat JWKS |
-| `DATABASE_URL` | Supabase → Project Settings → Database (connection string, mode session) |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Supabase → Storage → S3 Connection |
-| `S3_PUBLIC_BASE_URL` | `<SUPABASE_URL>/storage/v1/object/public` |
+| `DATABASE_URL` | Server Postgres Anda |
+| `AUTH_JWT_SECRET` | `openssl rand -base64 48` (rahasia, jangan dibagikan) |
+| `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` | Cloudflare R2 → API token (Object Read & Write) |
+| `S3_PUBLIC_BASE_URL` | `<origin web>/api/v1/media` |
+| `SMTP_*` | Layanan email transaksional (reset sandi, undangan admin, notifikasi pesanan) |
 | `SEED_ADMIN_OWNER_EMAIL/PASSWORD`, `SEED_DEMO_PASSWORD` | Anda tentukan sendiri (hanya untuk seed) |
 
 Setelah login sebagai Pemilik, isi lewat panel (bukan di kode): **Rekening bank** asli, tarif **Ongkir**,
@@ -66,7 +64,7 @@ keputusan refund → refund ditransfer dengan bukti. Jalankan web, admin, dan AP
 Sesi dibuat dari cookie bertanda tangan, jadi **hanya untuk lingkungan tes** (rahasia JWT tes):
 ```
 E2E_BASE_URL=http://localhost:3000 E2E_ADMIN_URL=http://localhost:3001 \
-E2E_JWT_SECRET=<SUPABASE_JWT_SECRET lingkungan tes> \
+E2E_JWT_SECRET=<AUTH_JWT_SECRET lingkungan tes> \
 E2E_AUTH_USER_ID=<auth_user_id pembeli seed> E2E_ADMIN_AUTH_USER_ID=<auth_user_id admin operasional seed> \
 E2E_DATABASE_URL=<DATABASE_URL tes> npx playwright test
 ```
@@ -87,4 +85,4 @@ Izin dicek di API (`requirePerm`), bukan hanya disembunyikan di menu. Semua peru
 `admin_activity_log`. Tombol WhatsApp hanya membuka `wa.me` dan dicatat sebagai "WA dibuka".
 
 ## Deploy
-Lihat `docs/deploy-vps.md` (Docker Compose + Nginx + Certbot, data di Supabase).
+Lihat `docs/deploy-vps.md` (Docker Compose + Caddy; Postgres sendiri, Cloudflare R2).
