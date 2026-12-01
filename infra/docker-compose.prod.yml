@@ -1,67 +1,25 @@
-# Produksi di VPS. Postgres di server sendiri dan object storage Cloudflare R2 (keduanya di luar compose ini).
+# Produksi di VPS: SATU container berisi Caddy, web, admin, API, worker, dan Redis (infra/Dockerfile).
+# Postgres di server sendiri dan object storage Cloudflare R2 berada di luar container.
 #   docker compose -f infra/docker-compose.prod.yml --env-file .env.production up -d --build
+#   Seed awal: docker compose -f infra/docker-compose.prod.yml exec frosmart frosmart seed
 name: frosmart
-x-api-env: &api-env
-  env_file: ../.env.production
-  environment:
-    APP_ENV: production
-    REDIS_URL: redis://redis:6379/0
-    COOKIE_SECURE: "true"
-    TZ: Asia/Jakarta
-  restart: unless-stopped
-  depends_on: { redis: { condition: service_healthy } }
-
 services:
-  redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes: ["redis:/data"]
-    restart: unless-stopped
-    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s }
-
-  api:
-    <<: *api-env
-    build: { context: ../apps/api }
-    command: ["serve"]          # migrasi dijalankan saat start
-    ports: ["127.0.0.1:8080:8080"]
-    healthcheck: { test: ["CMD", "/frosmart", "healthcheck"], interval: 15s }
-
-  worker:
-    <<: *api-env
-    build: { context: ../apps/api }
-    command: ["worker"]         # asynq + notifikasi otomatis (email/WA). HANYA 1 replika: sesi WhatsApp tidak boleh ganda.
-
-  web:
+  frosmart:
     build:
       context: ..
-      dockerfile: infra/Dockerfile.next
-      args: { APP: web, NEXT_PUBLIC_STORAGE_URL: "${NEXT_PUBLIC_STORAGE_URL}", API_INTERNAL_URL: "http://api:8080" }
-    expose: ["3000"]            # hanya lewat Caddy (jaringan internal Docker)
-    restart: unless-stopped
-    depends_on: [api]
-
-  admin:
-    build:
-      context: ..
-      dockerfile: infra/Dockerfile.next
-      args: { APP: admin, NEXT_PUBLIC_STORAGE_URL: "${NEXT_PUBLIC_STORAGE_URL}", API_INTERNAL_URL: "http://api:8080" }
-    expose: ["3000"]
-    restart: unless-stopped
-    depends_on: [api]
-
-  # Reverse proxy + HTTPS otomatis + rate limit per IP (infra/caddy/Caddyfile).
-  caddy:
-    build: { context: ./caddy }
-    ports: ["80:80", "443:443", "443:443/udp"]
+      dockerfile: infra/Dockerfile
+      args: { NEXT_PUBLIC_STORAGE_URL: "${NEXT_PUBLIC_STORAGE_URL}" }
+    image: frosmart:latest
+    env_file: ../.env.production
     environment:
-      WEB_DOMAIN: "${WEB_DOMAIN}"
-      ADMIN_DOMAIN: "${ADMIN_DOMAIN}"
-      ACME_EMAIL: "${ACME_EMAIL}"
-    volumes: ["caddy_data:/data", "caddy_config:/config"]
+      APP_ENV: production
+      COOKIE_SECURE: "true"
+      REDIS_URL: redis://127.0.0.1:6379/0
+      TZ: Asia/Jakarta
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["frosmart_data:/data"]   # Redis (antrean job) + sertifikat HTTPS Caddy. Jangan dihapus.
     restart: unless-stopped
-    depends_on: [web, admin]
+    stop_grace_period: 30s
 
 volumes:
-  redis:
-  caddy_data:     # sertifikat HTTPS, jangan dihapus
-  caddy_config:
+  frosmart_data:

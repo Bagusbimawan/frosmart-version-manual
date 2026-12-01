@@ -1,0 +1,25 @@
+# Lokal (docker-compose.local.yml): HTTP biasa, web di :3000 dan admin di :3001, tanpa sertifikat.
+{
+	auto_https off
+	admin off
+}
+
+(proxy) {
+	request_body {
+		max_size 6MB
+	}
+	reverse_proxy {args[0]} {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up -True-Client-IP
+		header_up -CF-Connecting-IP
+	}
+}
+
+:3000 {
+	import proxy 127.0.0.1:13000
+}
+
+:3001 {
+	import proxy 127.0.0.1:13001
+}
