@@ -10,7 +10,7 @@ Konteks & aturan: `CLAUDE.md`. Logika bisnis: `docs/flow.md`.
 | `apps/admin` | Next.js 15 — panel admin (:3001, subdomain `admin.`) |
 | `packages/ui` | Token Tailwind v4 + komponen bersama |
 | `supabase/` | Supabase lokal: Postgres, Storage (S3), Auth |
-| `infra/` | Redis dev, compose produksi, Dockerfile Next, nginx |
+| `infra/` | Redis dev, compose produksi, Dockerfile Next, Caddy (reverse proxy + HTTPS + rate limit) |
 | `e2e/` | Playwright: alur pembeli & alur lengkap pembeli ↔ admin |
 
 ## Setup lokal

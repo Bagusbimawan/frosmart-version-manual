@@ -73,7 +73,7 @@ frosmart/
   apps/api     → Go 1.23 (chi, pgx + sqlc, golang-migrate, slog, asynq)
   packages/ui  → token Tailwind + komponen bersama (React)
   supabase/    → proyek Supabase lokal (CLI): Postgres, Storage, Auth
-  infra/       → docker-compose (web, admin, api, worker, redis 7), nginx.conf
+  infra/       → docker-compose (web, admin, api, worker, redis 7, caddy), Caddyfile
 ```
 - **Data**: fetch dari API Go di Server Components; TanStack Query untuk interaksi klien. Keranjang tamu disimpan di Zustand + localStorage, lalu digabung ke keranjang server saat login.
 - **Validasi**: zod di web dan admin, validator di handler Go. Pesan error dalam Bahasa Indonesia.
