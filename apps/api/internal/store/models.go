@@ -77,6 +77,36 @@ type AdminSession struct {
 	RevokedAt  *time.Time  `json:"revoked_at"`
 }
 
+type AuthAccount struct {
+	ID                uuid.UUID       `json:"id"`
+	Email             *string         `json:"email"`
+	Phone             *string         `json:"phone"`
+	PasswordHash      string          `json:"password_hash"`
+	Meta              json.RawMessage `json:"meta"`
+	PasswordChangedAt time.Time       `json:"password_changed_at"`
+	CreatedAt         time.Time       `json:"created_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
+}
+
+type AuthRecovery struct {
+	Jti       uuid.UUID  `json:"jti"`
+	AccountID uuid.UUID  `json:"account_id"`
+	ExpiresAt time.Time  `json:"expires_at"`
+	UsedAt    *time.Time `json:"used_at"`
+	CreatedAt time.Time  `json:"created_at"`
+}
+
+type AuthSession struct {
+	ID          uuid.UUID  `json:"id"`
+	AccountID   uuid.UUID  `json:"account_id"`
+	RefreshHash []byte     `json:"refresh_hash"`
+	PrevHash    []byte     `json:"prev_hash"`
+	ExpiresAt   time.Time  `json:"expires_at"`
+	RevokedAt   *time.Time `json:"revoked_at"`
+	RotatedAt   *time.Time `json:"rotated_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
 type BankAccount struct {
 	ID          int64     `json:"id"`
 	Bank        string    `json:"bank"`

@@ -22,13 +22,10 @@ type Config struct {
 	CookieDomainAdmin string
 	CookieSecure      bool
 
-	// Supabase Auth (GoTrue). Browser tidak pernah memanggil Supabase langsung.
-	SupabaseURL            string // mis. http://127.0.0.1:54321
-	SupabaseAnonKey        string
-	SupabaseServiceRoleKey string
-	SupabaseJWTSecret      string // HS256 (Supabase lokal / proyek lama). Kosong = pakai JWKS.
+	// Autentikasi sendiri (internal/auth): kunci tanda tangan JWT HS256, minimal 32 karakter acak.
+	AuthJWTSecret string
 
-	// Object storage: endpoint S3 Supabase Storage (atau S3/R2/MinIO lain).
+	// Object storage S3-compatible (Cloudflare R2, MinIO, S3). Boleh satu bucket untuk privat & publik.
 	S3Endpoint      string
 	S3Region        string
 	S3AccessKey     string
@@ -45,10 +42,10 @@ type Config struct {
 
 	// Saat war: maks. checkout bersamaan per produk yang boleh menunggu kunci stok di DB (gerbang Redis).
 	CheckoutGatePerProduct int
-	// Ukuran pool koneksi Postgres per proses (perhatikan batas pooler Supabase).
+	// Ukuran pool koneksi Postgres per proses (total semua proses < max_connections).
 	DBMaxConns int
 
-	// SMTP untuk email status pesanan ke pembeli (terpisah dari SMTP Supabase Auth, boleh kredensial yang sama).
+	// SMTP: reset sandi, undangan admin, dan email status pesanan ke pembeli.
 	SMTPHost     string
 	SMTPPort     int
 	SMTPUsername string
@@ -74,16 +71,13 @@ func Load() (Config, error) {
 		AdminOrigin:            get("ADMIN_ORIGIN", "http://localhost:3001"),
 		CookieDomainWeb:        os.Getenv("COOKIE_DOMAIN_WEB"),
 		CookieDomainAdmin:      os.Getenv("COOKIE_DOMAIN_ADMIN"),
-		SupabaseURL:            strings.TrimRight(os.Getenv("SUPABASE_URL"), "/"),
-		SupabaseAnonKey:        os.Getenv("SUPABASE_ANON_KEY"),
-		SupabaseServiceRoleKey: os.Getenv("SUPABASE_SERVICE_ROLE_KEY"),
-		SupabaseJWTSecret:      os.Getenv("SUPABASE_JWT_SECRET"),
+		AuthJWTSecret:          os.Getenv("AUTH_JWT_SECRET"),
 		S3Endpoint:             os.Getenv("S3_ENDPOINT"),
-		S3Region:               get("S3_REGION", "local"),
-		S3AccessKey:            os.Getenv("S3_ACCESS_KEY"),
-		S3SecretKey:            os.Getenv("S3_SECRET_KEY"),
-		S3BucketPrivate:        get("S3_BUCKET_PRIVATE", "frosmart-private"),
-		S3BucketPublic:         get("S3_BUCKET_PUBLIC", "frosmart-public"),
+		S3Region:               get("S3_REGION", "auto"),
+		S3AccessKey:            get("S3_ACCESS_KEY", os.Getenv("S3_ACCESS_KEY_ID")),
+		S3SecretKey:            get("S3_SECRET_KEY", os.Getenv("S3_SECRET_ACCESS_KEY")),
+		S3BucketPrivate:        get("S3_BUCKET_PRIVATE", get("S3_BUCKET", "frosmart-private")),
+		S3BucketPublic:         get("S3_BUCKET_PUBLIC", get("S3_BUCKET", "frosmart-public")),
 		S3PublicBaseURL:        strings.TrimRight(os.Getenv("S3_PUBLIC_BASE_URL"), "/"),
 		S3UsePathStyle:         getBool("S3_USE_PATH_STYLE", true),
 		UploadMaxBytes:         int64(getInt("UPLOAD_MAX_MB", 5)) << 20,
@@ -106,8 +100,8 @@ func Load() (Config, error) {
 
 	var missing []string
 	for k, v := range map[string]string{
-		"DATABASE_URL": c.DatabaseURL,
-		"SUPABASE_URL": c.SupabaseURL,
+		"DATABASE_URL":    c.DatabaseURL,
+		"AUTH_JWT_SECRET": c.AuthJWTSecret,
 	} {
 		if v == "" {
 			missing = append(missing, k)
@@ -115,6 +109,9 @@ func Load() (Config, error) {
 	}
 	if len(missing) > 0 {
 		return c, fmt.Errorf("env wajib belum diisi: %s", strings.Join(missing, ", "))
+	}
+	if len(c.AuthJWTSecret) < 32 {
+		return c, fmt.Errorf("AUTH_JWT_SECRET minimal 32 karakter (buat dengan: openssl rand -base64 48)")
 	}
 	return c, nil
 }

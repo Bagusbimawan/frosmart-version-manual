@@ -219,7 +219,7 @@ func (s *Server) clearCookie(w http.ResponseWriter, name, domain string) {
 }
 
 // verifyOrRefresh memverifikasi access token di cookie; kalau kedaluwarsa dan ada refresh token,
-// token diputar lewat Supabase dan cookie baru dipasang.
+// token diputar dan cookie baru dipasang.
 func (s *Server) verifyOrRefresh(w http.ResponseWriter, r *http.Request, atName, rtName, domain string) (*auth.Claims, error) {
 	if c, err := r.Cookie(atName); err == nil {
 		if claims, err := s.verifier.Verify(r.Context(), c.Value); err == nil {
@@ -230,7 +230,7 @@ func (s *Server) verifyOrRefresh(w http.ResponseWriter, r *http.Request, atName,
 	if err != nil {
 		return nil, ErrUnauthorized
 	}
-	sess, err := s.supa.Refresh(r.Context(), rt.Value)
+	sess, err := s.idp.Refresh(r.Context(), rt.Value)
 	if err != nil {
 		s.clearCookie(w, atName, domain)
 		s.clearCookie(w, rtName, domain)

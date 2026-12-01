@@ -2,9 +2,11 @@ package httpapi
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
+	"github.com/frosmart/frosmart-manual/apps/api/internal/auth"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/domain"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/service"
 	"github.com/frosmart/frosmart-manual/apps/api/internal/store"
@@ -24,7 +26,7 @@ func (s *Server) adminLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	svc := &service.AdminAuth{Q: s.q, Auth: s.supa, MaxAttempts: s.cfg.AdminMaxAttempts, LockFor: s.cfg.AdminLockFor}
+	svc := &service.AdminAuth{Q: s.q, Auth: s.idp, MaxAttempts: s.cfg.AdminMaxAttempts, LockFor: s.cfg.AdminLockFor}
 	res, err := svc.Login(r.Context(), in.Email, in.Password, clientIP(r), r.UserAgent())
 	var le *service.AdminLoginError
 	if errors.As(err, &le) {
@@ -92,9 +94,14 @@ func (s *Server) adminLogout(w http.ResponseWriter, r *http.Request) {
 			_ = s.q.RevokeAdminSession(ctx, sid)
 		}
 	}
+	var at, rt string
 	if c, err := r.Cookie(cookieAdminAccess); err == nil {
-		_ = s.supa.SignOut(ctx, c.Value)
+		at = c.Value
 	}
+	if c, err := r.Cookie(cookieAdminRefresh); err == nil {
+		rt = c.Value
+	}
+	_ = s.idp.SignOut(ctx, at, rt)
 	if a, okA := AdminFrom(ctx); okA {
 		_ = service.RecordActivity(ctx, s.q, service.ActivityEntry{AdminID: a.ID, Action: "auth.logout", Entity: "admin", EntityID: a.ID.String(), IP: clientIP(r)})
 	}
@@ -106,7 +113,7 @@ type adminForgotReq struct {
 	Email string `json:"email"`
 }
 
-// POST /admin/auth/forgot — kirim tautan reset dari Supabase Auth ke email admin. Respons selalu sama.
+// POST /admin/auth/forgot — kirim tautan atur ulang sandi ke email admin. Respons selalu sama.
 func (s *Server) adminForgot(w http.ResponseWriter, r *http.Request) {
 	var in adminForgotReq
 	if err := decode(r, &in); err != nil {
@@ -115,14 +122,16 @@ func (s *Server) adminForgot(w http.ResponseWriter, r *http.Request) {
 	}
 	if e, okE := domain.NormalizeEmail(in.Email); okE {
 		if a, err := s.q.GetAdminByEmail(r.Context(), e); err == nil && (a.Status == "aktif" || a.Status == "diundang") {
-			_ = s.supa.RecoverEmail(r.Context(), e, s.cfg.AdminOrigin+"/reset-sandi")
+			if err := s.idp.SendRecovery(r.Context(), e, s.cfg.AdminOrigin+"/reset-sandi", auth.PurposeReset); err != nil {
+				slog.ErrorContext(r.Context(), "email reset admin gagal", "err", err)
+			}
 		}
 	}
 	ok(w, map[string]any{"message": "Kalau email terdaftar sebagai admin, tautan atur ulang kata sandi sudah dikirim. Atau minta pemilik mereset kata sandimu."})
 }
 
 // POST /admin/auth/refresh — dipanggil middleware panel admin sebelum render server.
-// Sesi (fma_sid) tetap wajib aktif; refresh token diputar lewat Supabase.
+// Sesi (fma_sid) tetap wajib aktif; refresh token diputar (auth.Local).
 func (s *Server) adminRefresh(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	sidC, err1 := r.Cookie(cookieAdminSession)
@@ -142,7 +151,7 @@ func (s *Server) adminRefresh(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, ErrSessionEnded)
 		return
 	}
-	tok, err := s.supa.Refresh(ctx, rt.Value)
+	tok, err := s.idp.Refresh(ctx, rt.Value)
 	if err != nil {
 		s.clearAdminCookies(w)
 		writeErr(w, r, ErrSessionEnded)
@@ -162,7 +171,7 @@ func adminKeep(r *http.Request) time.Duration {
 	return 0
 }
 
-// POST /admin/auth/reset — tautan pemulihan Supabase (access_token type=recovery) → sandi baru. Kunci akun dibuka.
+// POST /admin/auth/reset — tautan pemulihan sekali pakai (access_token type=recovery) → sandi baru. Kunci akun dibuka.
 func (s *Server) adminResetPassword(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var in struct {
@@ -177,23 +186,24 @@ func (s *Server) adminResetPassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, Validation(map[string]string{"password": "Kata sandi admin minimal 10 karakter."}))
 		return
 	}
-	claims, err := s.verifier.Verify(ctx, in.AccessToken)
+	sub, err := s.idp.ConsumeRecovery(ctx, in.AccessToken)
 	if err != nil {
-		writeErr(w, r, NewError(http.StatusBadRequest, "link_expired", "Tautan sudah kedaluwarsa. Minta tautan baru."))
+		writeErr(w, r, NewError(http.StatusBadRequest, "link_expired", "Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru."))
 		return
 	}
-	authID, _ := uuid.Parse(claims.Subject)
+	authID, _ := uuid.Parse(sub)
 	a, err := s.q.GetAdminByAuthID(ctx, &authID)
 	if err != nil || (a.Status != "aktif" && a.Status != "diundang") {
 		writeErr(w, r, NewError(http.StatusBadRequest, "link_expired", "Tautan tidak valid untuk akun admin."))
 		return
 	}
-	if err := s.supa.UpdatePassword(ctx, claims.Subject, in.Password); err != nil {
+	if err := s.idp.UpdatePassword(ctx, sub, in.Password); err != nil {
 		writeErr(w, r, err)
 		return
 	}
 	_ = s.q.SetAdminLoginState(ctx, store.SetAdminLoginStateParams{ID: a.ID})
 	_ = s.q.RevokeAdminSessionsFor(ctx, a.ID)
+	_ = s.idp.RevokeAll(ctx, sub)
 	_ = service.RecordActivity(ctx, s.q, service.ActivityEntry{AdminID: a.ID, Action: "auth.password_reset", Entity: "admin", EntityID: a.ID.String(), IP: clientIP(r)})
 	ok(w, map[string]any{"ok": true})
 }

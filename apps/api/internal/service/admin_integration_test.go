@@ -60,7 +60,7 @@ func TestAdminLoginLockout(t *testing.T) {
 	if !errors.As(err, &le) || le.Code != "locked" || !le.LockedUntil.Equal(now.Add(15*time.Minute)) {
 		t.Fatalf("percobaan ke-5 harus mengunci: %+v", err)
 	}
-	// Sandi benar pun ditolak selama terkunci, dan Supabase tidak dipanggil.
+	// Sandi benar pun ditolak selama terkunci, dan pemeriksa sandi tidak dipanggil.
 	calls := fake.calls
 	if _, err := svc.Login(ctx, email, "benar-sekali", nil, "tes"); !errors.As(err, &le) || le.Code != "locked" || fake.calls != calls {
 		t.Fatalf("saat terkunci: %+v (calls %d→%d)", err, calls, fake.calls)

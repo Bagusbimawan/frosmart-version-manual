@@ -120,16 +120,16 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Samakan identitas login di Supabase Auth dulu, baru simpan profil.
-	authFields := map[string]any{}
+	// Samakan identitas login (auth_accounts) dulu, baru simpan profil.
+	newPhone, newEmail := "", ""
 	if phone != u.Phone {
-		authFields["phone"], authFields["phone_confirm"] = phone, true
+		newPhone = phone
 	}
 	if deref(email) != deref(u.Email) && email != nil {
-		authFields["email"], authFields["email_confirm"] = *email, true
+		newEmail = *email
 	}
-	if len(authFields) > 0 && u.AuthUserID != nil {
-		if err := s.supa.UpdateUser(ctx, u.AuthUserID.String(), authFields); errors.Is(err, auth.ErrAlreadyRegistered) {
+	if (newPhone != "" || newEmail != "") && u.AuthUserID != nil {
+		if err := s.idp.UpdateIdentity(ctx, u.AuthUserID.String(), newEmail, newPhone); errors.Is(err, auth.ErrAlreadyRegistered) {
 			writeErr(w, r, Validation(map[string]string{"email": "Nomor atau email sudah dipakai akun lain."}))
 			return
 		} else if err != nil {
@@ -168,11 +168,11 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, Validation(map[string]string{"new": "Kata sandi baru minimal 8 karakter."}))
 		return
 	}
-	if _, err := s.supa.SignInPassword(ctx, "", u.Phone, in.Current); err != nil {
+	if _, err := s.idp.SignInPassword(ctx, "", u.Phone, in.Current); err != nil {
 		writeErr(w, r, Validation(map[string]string{"current": "Kata sandi lama salah."}))
 		return
 	}
-	if err := s.supa.UpdatePassword(ctx, u.AuthUserID.String(), in.New); err != nil {
+	if err := s.idp.UpdatePassword(ctx, u.AuthUserID.String(), in.New); err != nil {
 		writeErr(w, r, err)
 		return
 	}
@@ -194,7 +194,7 @@ func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u.AuthUserID != nil {
-		if err := s.supa.DeleteUser(ctx, u.AuthUserID.String()); err != nil {
+		if err := s.idp.DeleteUser(ctx, u.AuthUserID.String()); err != nil {
 			writeErr(w, r, err)
 			return
 		}

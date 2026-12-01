@@ -69,7 +69,7 @@ func run(mode, assets string) error {
 	}
 
 	// Worker cukup 4 koneksi (+ ±4 untuk sesi WhatsApp); sisanya untuk API saat ramai.
-	// Total semua proses harus di bawah batas pooler Supabase (mode session).
+	// Total semua proses harus di bawah max_connections Postgres.
 	maxConns := cfg.DBMaxConns
 	if mode != "serve" {
 		maxConns = min(maxConns, 4)
@@ -87,14 +87,18 @@ func run(mode, assets string) error {
 	if err != nil {
 		return err
 	}
-	supa := auth.NewSupabase(cfg.SupabaseURL, cfg.SupabaseAnonKey, cfg.SupabaseServiceRoleKey)
+	mailer := &notify.SMTPMailer{Cfg: notify.SMTPConfig{Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.SMTPFrom}}
+	idp, err := auth.NewLocal(storedb.New(pool), cfg.AuthJWTSecret, mailer)
+	if err != nil {
+		return err
+	}
 
 	switch mode {
 	case "seed":
 		if err := db.Migrate(cfg.DatabaseURL); err != nil {
 			return err
 		}
-		return (&seed.Seeder{Cfg: cfg, Pool: pool, Storage: store, Supa: supa, AssetsDir: assets}).Run(ctx)
+		return (&seed.Seeder{Cfg: cfg, Pool: pool, Storage: store, Auth: idp, AssetsDir: assets}).Run(ctx)
 
 	case "worker":
 		redisOpt, err := asynq.ParseRedisURI(cfg.RedisURL)
@@ -131,8 +135,8 @@ func run(mode, assets string) error {
 			defer rdb.Close()
 		}
 		srv := httpapi.New(httpapi.Deps{
-			Config: cfg, Pool: pool, Redis: rdb, Storage: store, Supabase: supa,
-			Verifier: auth.NewVerifier(cfg.SupabaseURL, cfg.SupabaseJWTSecret),
+			Config: cfg, Pool: pool, Redis: rdb, Storage: store, Auth: idp,
+			Verifier: idp.Verifier(),
 		}).HTTPServer()
 		go func() {
 			<-ctx.Done()

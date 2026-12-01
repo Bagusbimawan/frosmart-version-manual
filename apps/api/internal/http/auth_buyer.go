@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -104,7 +103,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	au, err := s.supa.CreateUser(ctx, deref(email), phone, in.Password, map[string]any{"name": name, "kind": "users"})
+	au, err := s.idp.CreateUser(ctx, deref(email), phone, in.Password, map[string]any{"name": name, "kind": "users"})
 	if errors.Is(err, auth.ErrAlreadyRegistered) {
 		writeErr(w, r, Validation(map[string]string{"phone": "Nomor atau email ini sudah terdaftar. Silakan masuk."}))
 		return
@@ -114,11 +113,11 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	}
 	authID := uuid.MustParse(au.ID)
 	if _, err := s.q.CreateUser(ctx, store.CreateUserParams{AuthUserID: &authID, Name: name, Phone: phone, Email: email}); err != nil {
-		_ = s.supa.DeleteUser(context.WithoutCancel(ctx), au.ID)
+		_ = s.idp.DeleteUser(context.WithoutCancel(ctx), au.ID)
 		writeErr(w, r, err)
 		return
 	}
-	sess, err := s.supa.SignInPassword(ctx, "", phone, in.Password)
+	sess, err := s.idp.SignInPassword(ctx, "", phone, in.Password)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -178,7 +177,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, NewError(http.StatusForbidden, "blocked", "Akunmu diblokir. Hubungi WhatsApp Frosmart 0838-7935-7540."))
 		return
 	}
-	sess, err := s.supa.SignInPassword(ctx, email, phone, in.Password)
+	sess, err := s.idp.SignInPassword(ctx, email, phone, in.Password)
 	if errors.Is(err, auth.ErrInvalidCredentials) {
 		writeErr(w, r, errWrongLogin)
 		return
@@ -197,9 +196,14 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 
 // POST /auth/logout
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	var at, rt string
 	if c, err := r.Cookie(cookieAccess); err == nil {
-		_ = s.supa.SignOut(r.Context(), c.Value)
+		at = c.Value
 	}
+	if c, err := r.Cookie(cookieRefresh); err == nil {
+		rt = c.Value
+	}
+	_ = s.idp.SignOut(r.Context(), at, rt)
 	s.clearSessionCookies(w)
 	ok(w, map[string]any{"ok": true})
 }
@@ -211,7 +215,7 @@ func (s *Server) refresh(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, ErrUnauthorized)
 		return
 	}
-	sess, err := s.supa.Refresh(r.Context(), c.Value)
+	sess, err := s.idp.Refresh(r.Context(), c.Value)
 	if err != nil {
 		s.clearSessionCookies(w)
 		writeErr(w, r, ErrSessionEnded)
@@ -222,7 +226,7 @@ func (s *Server) refresh(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /auth/forgot {identifier}
-// Email: tautan reset dari Supabase Auth. Nomor WhatsApp: tautan dikirim ke email akun kalau ada;
+// Email: tautan reset sekali pakai lewat SMTP. Nomor WhatsApp: tautan dikirim ke email akun kalau ada;
 // kalau akun tidak punya email, pembeli diarahkan ke admin (tidak ada pengiriman WA otomatis).
 func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -234,7 +238,7 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimSpace(in.Identifier)
-	redirect := url.QueryEscape(s.cfg.WebOrigin + "/reset-sandi")
+	redirect := s.cfg.WebOrigin + "/reset-sandi"
 	if strings.Contains(id, "@") {
 		e, valid := domain.NormalizeEmail(id)
 		if !valid {
@@ -242,7 +246,7 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if u, err := s.q.GetUserByEmail(ctx, &e); err == nil && u.Status == "aktif" {
-			if err := s.supa.RecoverEmail(ctx, e, redirect); err != nil {
+			if err := s.idp.SendRecovery(ctx, e, redirect, auth.PurposeReset); err != nil {
 				slog.ErrorContext(ctx, "recover email gagal", "err", err)
 			}
 		}
@@ -256,7 +260,7 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u, err := s.q.GetUserByPhone(ctx, p); err == nil && u.Status == "aktif" && u.Email != nil {
-		if err := s.supa.RecoverEmail(ctx, *u.Email, redirect); err != nil {
+		if err := s.idp.SendRecovery(ctx, *u.Email, redirect, auth.PurposeReset); err != nil {
 			slog.ErrorContext(ctx, "recover email gagal", "err", err)
 		}
 		ok(w, map[string]any{"channel": "email", "sent_to": domain.MaskEmail(*u.Email), "valid_minutes": 30})
@@ -265,7 +269,7 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{"channel": "admin", "admin_wa": s.cfg.FrosmartWA})
 }
 
-// POST /auth/reset {access_token, password} — dari tautan pemulihan Supabase.
+// POST /auth/reset {access_token, password} — dari tautan pemulihan (sekali pakai).
 func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var in struct {
@@ -280,21 +284,22 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, Validation(map[string]string{"password": "Kata sandi minimal 8 karakter."}))
 		return
 	}
-	claims, err := s.verifier.Verify(ctx, in.AccessToken)
+	sub, err := s.idp.ConsumeRecovery(ctx, in.AccessToken)
 	if err != nil {
-		writeErr(w, r, NewError(http.StatusBadRequest, "link_expired", "Tautan reset sudah kedaluwarsa. Minta tautan baru."))
+		writeErr(w, r, NewError(http.StatusBadRequest, "link_expired", "Tautan reset sudah kedaluwarsa atau sudah dipakai. Minta tautan baru."))
 		return
 	}
-	authID, _ := uuid.Parse(claims.Subject)
+	authID, _ := uuid.Parse(sub)
 	u, err := s.q.GetUserByAuthID(ctx, &authID)
 	if err != nil {
 		writeErr(w, r, NewError(http.StatusBadRequest, "link_expired", "Tautan reset tidak valid. Minta tautan baru."))
 		return
 	}
-	if err := s.supa.UpdatePassword(ctx, claims.Subject, in.Password); err != nil {
+	if err := s.idp.UpdatePassword(ctx, sub, in.Password); err != nil {
 		writeErr(w, r, err)
 		return
 	}
+	_ = s.idp.RevokeAll(ctx, sub) // keluarkan semua perangkat lain
 	_ = s.q.TouchPasswordChanged(ctx, u.ID)
 	ok(w, map[string]any{"ok": true})
 }

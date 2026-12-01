@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -496,7 +497,7 @@ type inviteReq struct {
 	Role  string `json:"role"`
 }
 
-// POST /admin/admins/invite — akun dibuat di Supabase Auth, admin membuat sandi sendiri lewat tautan email (berlaku 48 jam).
+// POST /admin/admins/invite — akun login dibuat, admin membuat sandi sendiri lewat tautan email (berlaku 72 jam).
 func (s *Server) adminInvite(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var in inviteReq
@@ -525,7 +526,7 @@ func (s *Server) adminInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	tmp := make([]byte, 24)
 	_, _ = rand.Read(tmp)
-	u, err := s.supa.CreateUser(ctx, email, "", hex.EncodeToString(tmp), map[string]any{"name": in.Name, "admin": true})
+	u, err := s.idp.CreateUser(ctx, email, "", hex.EncodeToString(tmp), map[string]any{"name": in.Name, "admin": true})
 	if err != nil && err != auth.ErrAlreadyRegistered {
 		writeErr(w, r, NewError(http.StatusBadGateway, "auth_unavailable", "Layanan akun belum bisa dihubungi. Coba lagi nanti."))
 		return
@@ -542,7 +543,9 @@ func (s *Server) adminInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	hash := sha256.Sum256(tmp)
 	_ = s.q.CreateAdminInvite(ctx, store.CreateAdminInviteParams{Email: email, Role: in.Role, TokenHash: hex.EncodeToString(hash[:]), InvitedBy: &a.ID, ExpiresAt: time.Now().Add(48 * time.Hour)})
-	_ = s.supa.RecoverEmail(ctx, email, s.cfg.AdminOrigin+"/reset-sandi")
+	if err := s.idp.SendRecovery(ctx, email, s.cfg.AdminOrigin+"/reset-sandi", auth.PurposeInvite); err != nil {
+		slog.ErrorContext(ctx, "email undangan admin gagal", "err", err)
+	}
 	s.logAct(r, "admin.invite", "admin", id.String(), map[string]any{"email": email, "role": in.Role})
 	writeJSON(w, http.StatusCreated, map[string]any{"id": id})
 }

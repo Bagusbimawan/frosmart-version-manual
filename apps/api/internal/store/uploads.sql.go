@@ -119,6 +119,29 @@ func (q *Queries) DeleteStalePendingUploads(ctx context.Context, createdAt time.
 	return items, nil
 }
 
+const getPublicUploadByKey = `-- name: GetPublicUploadByKey :one
+SELECT mime, size_bytes FROM uploads
+WHERE bucket = $1 AND object_key = $2 AND is_private = false AND status = 'confirmed'
+`
+
+type GetPublicUploadByKeyParams struct {
+	Bucket    string `json:"bucket"`
+	ObjectKey string `json:"object_key"`
+}
+
+type GetPublicUploadByKeyRow struct {
+	Mime      string `json:"mime"`
+	SizeBytes int64  `json:"size_bytes"`
+}
+
+// Hanya file publik (foto produk) yang boleh disajikan GET /media.
+func (q *Queries) GetPublicUploadByKey(ctx context.Context, arg GetPublicUploadByKeyParams) (GetPublicUploadByKeyRow, error) {
+	row := q.db.QueryRow(ctx, getPublicUploadByKey, arg.Bucket, arg.ObjectKey)
+	var i GetPublicUploadByKeyRow
+	err := row.Scan(&i.Mime, &i.SizeBytes)
+	return i, err
+}
+
 const getUpload = `-- name: GetUpload :one
 SELECT id, bucket, object_key, purpose, mime, size_bytes, owner_type, owner_id, is_private, status, created_at, confirmed_at FROM uploads WHERE id = $1
 `

@@ -270,7 +270,7 @@ export function ForgotForm() {
   );
 }
 
-/* ---------- Reset sandi (dari tautan Supabase: #access_token=…&type=recovery) ---------- */
+/* ---------- Reset sandi (dari tautan email: #access_token=…&type=recovery) ---------- */
 export function ResetForm() {
   const router = useRouter();
   const id = useId();

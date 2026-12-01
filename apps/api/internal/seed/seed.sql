@@ -98,7 +98,7 @@ INSERT INTO products (id, kitchen_id, category_id, name, slug, description, ingr
    65000, 15, 5, '500 gr', '', 600, '−18 °C', '3 bulan di freezer', false, false, 'tayang', 0, 0, 0)
 ON CONFLICT (id) DO NOTHING;
 
--- Pembeli demo & alamat. auth_user_id ditautkan oleh seed Go (Supabase Auth).
+-- Pembeli demo & alamat. auth_user_id ditautkan oleh seed Go (auth_accounts).
 INSERT INTO users (id, name, phone, email) VALUES
   ('44444444-0000-4000-8000-000000000001', 'Rina Marlina', '6281200003390', 'rina@frosmart.test')
 ON CONFLICT (id) DO NOTHING;

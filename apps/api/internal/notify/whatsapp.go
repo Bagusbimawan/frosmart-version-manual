@@ -117,7 +117,7 @@ func (w *WhatsApp) Start(ctx context.Context) error {
 	return nil
 }
 
-// lockDownTables: tabel sesi berisi kunci enkripsi. Tutup dari PostgREST/anon Supabase.
+// lockDownTables: tabel sesi berisi kunci enkripsi. RLS aktif + cabut akses peran anon (kalau ada).
 func lockDownTables(ctx context.Context, db *sql.DB) error {
 	_, err := db.ExecContext(ctx, `DO $$
 DECLARE t record;

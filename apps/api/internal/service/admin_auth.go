@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// PasswordSignIn: Supabase Auth (atau tiruan di tes).
+// PasswordSignIn: auth.Local (atau tiruan di tes).
 type PasswordSignIn interface {
 	SignInPassword(ctx context.Context, email, phone, password string) (auth.Session, error)
 }

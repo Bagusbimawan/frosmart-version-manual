@@ -23,7 +23,7 @@ type Server struct {
 	q        *store.Queries
 	redis    *redis.Client
 	storage  storage.ObjectStorage
-	supa     *auth.Supabase
+	idp      *auth.Local
 	verifier *auth.Verifier
 	uploads  *service.Uploads
 	gate     *gate.Gate
@@ -34,7 +34,7 @@ type Deps struct {
 	Pool     *pgxpool.Pool
 	Redis    *redis.Client
 	Storage  storage.ObjectStorage
-	Supabase *auth.Supabase
+	Auth     *auth.Local
 	Verifier *auth.Verifier
 }
 
@@ -42,7 +42,7 @@ func New(d Deps) *Server {
 	q := store.New(d.Pool)
 	return &Server{
 		cfg: d.Config, pool: d.Pool, q: q, redis: d.Redis, storage: d.Storage,
-		supa: d.Supabase, verifier: d.Verifier,
+		idp: d.Auth, verifier: d.Verifier,
 		gate: &gate.Gate{Redis: d.Redis, PerProduct: d.Config.CheckoutGatePerProduct},
 		uploads: &service.Uploads{
 			Q: q, Store: d.Storage,
@@ -61,6 +61,8 @@ func (s *Server) Routes() http.Handler {
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(csrf)
+		// Foto publik (produk, dapur, kategori) dari bucket privat.
+		r.With(rateLimit("media", 3000, 500)).Get("/media/{bucket}/*", s.media)
 		r.Get("/health", s.health)
 
 		// Publik: katalog

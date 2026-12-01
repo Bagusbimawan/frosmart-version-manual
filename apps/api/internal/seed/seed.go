@@ -1,4 +1,4 @@
-// Package seed mengisi data contoh: bucket storage, data SQL, akun Supabase Auth demo, dan foto produk.
+// Package seed mengisi data contoh: bucket storage, data SQL, akun login demo, dan foto produk.
 package seed
 
 import (
@@ -39,21 +39,18 @@ type Seeder struct {
 	Cfg       config.Config
 	Pool      *pgxpool.Pool
 	Storage   storage.ObjectStorage
-	Supa      *auth.Supabase
+	Auth      *auth.Local
 	AssetsDir string // folder assets/img/landing
 }
 
-var privateMimes = []string{"image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"}
-
-// EnsureBuckets membuat bucket private & publik. Supabase: lewat Storage REST (bisa menandai publik).
+// EnsureBuckets memastikan bucket ada (boleh satu bucket untuk privat & publik, mis. R2).
+// Semua bucket tetap privat: foto produk disajikan lewat GET /api/v1/media.
 func (s *Seeder) EnsureBuckets(ctx context.Context) error {
-	if s.Supa != nil && s.Cfg.SupabaseServiceRoleKey != "" {
-		if err := s.Supa.EnsureStorageBucket(ctx, s.Cfg.S3BucketPrivate, false, s.Cfg.UploadMaxBytes, privateMimes); err != nil {
-			return fmt.Errorf("bucket private: %w", err)
-		}
-		return s.Supa.EnsureStorageBucket(ctx, s.Cfg.S3BucketPublic, true, s.Cfg.UploadMaxBytes, privateMimes[:4])
+	buckets := []string{s.Cfg.S3BucketPrivate}
+	if s.Cfg.S3BucketPublic != s.Cfg.S3BucketPrivate {
+		buckets = append(buckets, s.Cfg.S3BucketPublic)
 	}
-	for _, b := range []string{s.Cfg.S3BucketPrivate, s.Cfg.S3BucketPublic} {
+	for _, b := range buckets {
 		if err := s.Storage.EnsureBucket(ctx, b); err != nil {
 			return err
 		}
@@ -115,13 +112,9 @@ func (s *Seeder) seedOwner(ctx context.Context) error {
 	return err
 }
 
-// seedAuthUsers membuat akun Supabase Auth untuk admin & pembeli demo yang belum tertaut.
+// seedAuthUsers membuat akun login (auth_accounts) untuk admin & pembeli demo yang belum tertaut.
 // Sandi dari env (tidak pernah disimpan di repo).
 func (s *Seeder) seedAuthUsers(ctx context.Context) error {
-	if s.Supa == nil || s.Cfg.SupabaseServiceRoleKey == "" {
-		slog.Warn("SUPABASE_SERVICE_ROLE_KEY kosong: akun login demo tidak dibuat")
-		return nil
-	}
 	ownerPw, demoPw := os.Getenv("SEED_ADMIN_OWNER_PASSWORD"), os.Getenv("SEED_DEMO_PASSWORD")
 
 	type acct struct{ table, id, email, phone, name, pw string }
@@ -162,14 +155,9 @@ func (s *Seeder) seedAuthUsers(ctx context.Context) error {
 			slog.Warn("sandi seed kosong/terlalu pendek (min 8): akun dilewati", "email", a.email)
 			continue
 		}
-		u, err := s.Supa.CreateUser(ctx, a.email, a.phone, a.pw, map[string]any{"name": a.name, "kind": a.table})
-		if errors.Is(err, auth.ErrAlreadyRegistered) {
-			sess, lerr := s.Supa.SignInPassword(ctx, a.email, a.phone, a.pw)
-			if lerr != nil {
-				slog.Warn("akun sudah ada di Supabase Auth tapi sandi berbeda; tautkan manual", "email", a.email)
-				continue
-			}
-			u = sess.User
+		u, err := s.Auth.CreateUser(ctx, a.email, a.phone, a.pw, map[string]any{"name": a.name, "kind": a.table})
+		if errors.Is(err, auth.ErrAlreadyRegistered) && u.ID != "" {
+			slog.Info("akun login sudah ada, ditautkan", "email", a.email)
 		} else if err != nil {
 			return fmt.Errorf("buat akun %s: %w", a.email, err)
 		}
