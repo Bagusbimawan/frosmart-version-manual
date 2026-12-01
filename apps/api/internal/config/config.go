@@ -26,14 +26,15 @@ type Config struct {
 	AuthJWTSecret string
 
 	// Object storage S3-compatible (Cloudflare R2, MinIO, S3). Boleh satu bucket untuk privat & publik.
-	S3Endpoint      string
-	S3Region        string
-	S3AccessKey     string
-	S3SecretKey     string
-	S3BucketPrivate string
-	S3BucketPublic  string
-	S3PublicBaseURL string
-	S3UsePathStyle  bool
+	S3Endpoint        string
+	S3Region          string
+	S3AccessKey       string
+	S3SecretKey       string
+	S3BucketPrivate   string
+	S3BucketPublic    string
+	S3PublicBaseURL   string
+	S3PresignEndpoint string // opsional: alamat storage untuk browser (lihat storage.S3Config)
+	S3UsePathStyle    bool
 
 	UploadMaxBytes int64
 	PresignTTL     time.Duration
@@ -79,6 +80,7 @@ func Load() (Config, error) {
 		S3BucketPrivate:        get("S3_BUCKET_PRIVATE", get("S3_BUCKET", "frosmart-private")),
 		S3BucketPublic:         get("S3_BUCKET_PUBLIC", get("S3_BUCKET", "frosmart-public")),
 		S3PublicBaseURL:        strings.TrimRight(os.Getenv("S3_PUBLIC_BASE_URL"), "/"),
+		S3PresignEndpoint:      strings.TrimRight(os.Getenv("S3_PRESIGN_ENDPOINT"), "/"),
 		S3UsePathStyle:         getBool("S3_USE_PATH_STYLE", true),
 		UploadMaxBytes:         int64(getInt("UPLOAD_MAX_MB", 5)) << 20,
 		PresignTTL:             time.Duration(getInt("PRESIGN_TTL_SECONDS", 300)) * time.Second,

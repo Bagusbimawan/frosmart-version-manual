@@ -22,6 +22,9 @@ type S3Config struct {
 	SecretKey     string
 	UsePathStyle  bool
 	PublicBaseURL string // mis. https://frosmart.example/api/v1/media (foto produk lewat API)
+	// PresignEndpoint: alamat storage yang dibuka BROWSER untuk presigned PUT/GET, kalau berbeda dari
+	// alamat yang dipakai server (mis. Docker lokal: server → http://minio:9000, browser → http://localhost:9000).
+	PresignEndpoint string
 }
 
 type S3 struct {
@@ -39,11 +42,20 @@ func NewS3(cfg S3Config) (*S3, error) {
 		BaseEndpoint: aws.String(cfg.Endpoint),
 		UsePathStyle: cfg.UsePathStyle,
 		Credentials:  credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, ""),
-		// Supabase Storage/MinIO belum mendukung checksum CRC default SDK terbaru.
+		// Sebagian storage S3-compatible (MinIO lama, mock) belum mendukung checksum CRC default SDK terbaru.
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
 	})
-	return &S3{client: client, presign: s3.NewPresignClient(client), cfg: cfg}, nil
+	presignClient := client
+	if cfg.PresignEndpoint != "" && cfg.PresignEndpoint != cfg.Endpoint {
+		presignClient = s3.New(s3.Options{
+			Region: cfg.Region, BaseEndpoint: aws.String(cfg.PresignEndpoint), UsePathStyle: cfg.UsePathStyle,
+			Credentials:                credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, ""),
+			RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
+			ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
+		})
+	}
+	return &S3{client: client, presign: s3.NewPresignClient(presignClient), cfg: cfg}, nil
 }
 
 func (s *S3) PresignPut(ctx context.Context, bucket, key, contentType string, ttl time.Duration) (string, error) {
