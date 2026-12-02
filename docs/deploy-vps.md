@@ -4,7 +4,7 @@
 Database: **Postgres di server sendiri** (di luar compose). Storage: **Cloudflare R2**. Login dan sandi dikelola API sendiri (`auth_accounts`), jadi tidak ada layanan auth pihak ketiga.
 Semua bagian aplikasi berjalan dalam **satu container** (`infra/Dockerfile`, service `frosmart`). Prosesnya dijaga `supervisord`, jadi proses yang mati di-restart otomatis:
 - `caddy`: port 80/443, HTTPS otomatis (Let's Encrypt, tanpa certbot), rate limit per IP, dan timeout anti-slowloris (`infra/caddy/Caddyfile`).
-- `web` (Next.js pembeli, internal :13000) → `frosmart.example`, dan `admin` (Next.js admin, internal :13001) → `admin.frosmart.example`. Browser memanggil `/api/*` di origin web/admin, lalu Next meneruskannya ke API di `127.0.0.1:8080`.
+- `web` (Next.js pembeli, internal :13000) → `frosmart.example`, dan `admin` (Next.js admin, internal :13001) → `frosmart.example/admin`. Browser memanggil `/api/*` di domain yang sama, lalu Next meneruskannya ke API di `127.0.0.1:8080`.
 - `api`: Go, internal :8080. Migrasi dijalankan saat start.
 - `worker`: job (kadaluarsa, selesai otomatis, pengingat) dan notifikasi otomatis email/WhatsApp. Mulai setelah API sehat. Cukup satu container, karena sesi WhatsApp tidak boleh dipakai dua proses.
 - `redis`: antrean job, hanya di dalam container. Data Redis dan sertifikat HTTPS disimpan di volume `frosmart_data` (`/data`).
@@ -27,8 +27,8 @@ S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com  S3_REGION=auto  S3_BU
 S3_ACCESS_KEY, S3_SECRET_KEY   (R2 API token, Object Read & Write untuk bucket itu)
 S3_PUBLIC_BASE_URL=https://frosmart.example/api/v1/media
 NEXT_PUBLIC_STORAGE_URL=https://frosmart.example   (dipakai saat build image web/admin; domain foto produk)
-WEB_ORIGIN=https://frosmart.example  ADMIN_ORIGIN=https://admin.frosmart.example
-WEB_DOMAIN=frosmart.example  ADMIN_DOMAIN=admin.frosmart.example   (belum punya domain: <ip-strip>.sslip.io)
+WEB_ORIGIN=https://frosmart.example  ADMIN_URL=https://frosmart.example/admin
+WEB_DOMAIN=frosmart.example   (belum punya domain: <ip-strip>.sslip.io)
 COOKIE_SECURE=true  (COOKIE_DOMAIN_* kosong = cookie host-only, disarankan)
 SEED_ADMIN_OWNER_EMAIL, SEED_ADMIN_OWNER_PASSWORD   (hanya untuk seed awal)
 FROSMART_WA=6283879357540
@@ -39,7 +39,7 @@ TZ=Asia/Jakarta
 ```
 **R2:** bucket harus **privat** (jangan aktifkan Public access / r2.dev). Atur **CORS** bucket (R2 › bucket › Settings › CORS) supaya browser bisa mengunggah lewat presigned PUT:
 ```json
-[{"AllowedOrigins":["https://frosmart.example","https://admin.frosmart.example"],"AllowedMethods":["PUT","GET","HEAD"],"AllowedHeaders":["content-type"],"MaxAgeSeconds":3600}]
+[{"AllowedOrigins":["https://frosmart.example"],"AllowedMethods":["PUT","GET","HEAD"],"AllowedHeaders":["content-type"],"MaxAgeSeconds":3600}]
 ```
 **Postgres:** pengguna DB perlu hak membuat ekstensi `citext`, `pgcrypto`, dan `pg_trgm` (dijalankan migrasi). Kalau DB tidak di jaringan privat yang sama dengan VPS, aktifkan SSL di server Postgres dan pakai `sslmode=require`.
 
@@ -59,7 +59,7 @@ Skrip ini mengirim `.env.production`, memasang Docker dan firewall (port 22/80/4
 4. HTTPS: tidak perlu langkah tambahan. Caddy mengambil sertifikat sendiri saat pertama kali start (port 80 dan 443 harus terbuka). Cek dengan `docker compose -f infra/docker-compose.prod.yml logs -f`.
 5. Atur CORS bucket R2 (lihat di atas).
 6. Backup: `pg_dump` harian lewat cron ke tempat terpisah (mis. bucket R2 lain), simpan minimal 7 hari, dan uji pemulihannya sesekali.
-7. Cek: `curl -s https://frosmart.example/api/v1/healthz` dan buka `https://admin.frosmart.example/login`.
+7. Cek: `curl -s https://frosmart.example/api/v1/healthz` dan buka `https://frosmart.example/admin/login`.
 8. Setelah deploy, Pemilik login di admin dan mengisi **rekening bank asli**, tarif ongkir, dan jadwal jemput lewat panel.
 9. Notifikasi otomatis (opsional): buka Pengaturan › Notifikasi otomatis.
    - **Email:** kirim email tes dulu, lalu nyalakan saklar. Domain pengirim perlu record SPF/DKIM dari layanan email supaya tidak masuk spam.

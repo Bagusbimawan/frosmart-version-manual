@@ -12,7 +12,7 @@ Repo ini membangun **versi manual**, yaitu versi sebelum ada payment gateway dan
 
 Tiga aplikasi di satu monorepo:
 1. **apps/web**: web pembeli (desktop + mobile web, satu kode responsif).
-2. **apps/admin**: panel admin, **aplikasi terpisah** di subdomain `admin.` dengan login dan cookie sendiri. Halaman verifikasi dan update pengiriman wajib nyaman dipakai di HP.
+2. **apps/admin**: panel admin, **aplikasi terpisah** dengan login dan cookie sendiri, dilayani di path **`/admin`** pada domain yang sama dengan web pembeli (keputusan pemilik 2 Des 2026, menggantikan subdomain `admin.`). Halaman verifikasi dan update pengiriman wajib nyaman dipakai di HP.
 3. **apps/api**: backend Go yang dipakai oleh kedua aplikasi.
 
 ## Aturan wajib
@@ -86,7 +86,7 @@ frosmart/
   - Login dengan nomor WhatsApp **atau** email + kata sandi. Identitas & hash sandi (bcrypt) di tabel `auth_accounts`, dikelola API Go (`internal/auth`). Reset sandi & undangan admin lewat tautan email sekali pakai (SMTP). Browser hanya bicara dengan API.
 - **Auth admin**:
   - akun login di `auth_accounts`, ditautkan ke tabel `admins` (`auth_user_id`) yang menyimpan peran, percobaan gagal, dan kunci;
-  - tabel `admins` terpisah, cookie terpisah di domain `admin.`;
+  - tabel `admins` terpisah, cookie terpisah (`fma_*`, berbeda dari cookie pembeli `fm_*`);
   - kunci akun 15 menit setelah 5 kali gagal;
   - keluar otomatis setelah 8 jam tidak aktif;
   - siapkan TOTP di belakang flag (nonaktif).

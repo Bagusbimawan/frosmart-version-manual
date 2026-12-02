@@ -139,7 +139,7 @@ Keputusan pemilik 30 Nov 2026. Tombol WA manual di atas tetap ada.
 1. Rekening bank asli (diisi sendiri lewat panel, **jangan** minta dikirim lewat chat atau repo).
 2. Skema bagi hasil per dapur.
 3. Tarif ongkir dan area asli.
-4. Domain (`frosmart.…` dan `admin.frosmart.…`).
+4. Domain (`frosmart.…`; panel admin di `frosmart.…/admin`).
 5. Bentuk form komplain pembeli.
 6. Apakah form kemitraan landing dipindah ke API.
 7. Apakah "Beli sekarang" langsung ke checkout tanpa melewati keranjang.

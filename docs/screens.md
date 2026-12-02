@@ -27,7 +27,7 @@ Screenshot ada di `reference/screens/`.
 
 Header desktop: logo, Belanja, Kategori, Pesanan saya, kolom cari, notifikasi, keranjang (badge), dan avatar → Akun. Footer: WhatsApp 0838-7935-7540.
 
-## Panel admin (`apps/admin`, subdomain `admin.`)
+## Panel admin (`apps/admin`, path `/admin`)
 
 | Kode | Layar | Rute | Screenshot & state |
 |---|---|---|---|
