@@ -1,11 +1,36 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Figtree, IBM_Plex_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { Providers } from "@/components/Providers";
 import "./globals.css";
 
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], weight: ["800"], variable: "--font-bricolage", display: "swap" });
-const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-figtree", display: "swap" });
-const plex = IBM_Plex_Mono({ subsets: ["latin"], weight: ["500", "600"], variable: "--font-plex-mono", display: "swap" });
+// Font disimpan di repo (packages/ui/assets/fonts, lisensi OFL) supaya build tidak bergantung pada Google Fonts.
+// Argumen next/font harus literal (dianalisis saat build).
+const bricolage = localFont({
+  src: [
+    { path: "../../../packages/ui/assets/fonts/bricolage-grotesque-800.woff2", weight: "800", style: "normal" },
+  ],
+  variable: "--font-bricolage",
+  display: "swap",
+});
+const figtree = localFont({
+  src: [
+    { path: "../../../packages/ui/assets/fonts/figtree-400.woff2", weight: "400", style: "normal" },
+    { path: "../../../packages/ui/assets/fonts/figtree-500.woff2", weight: "500", style: "normal" },
+    { path: "../../../packages/ui/assets/fonts/figtree-600.woff2", weight: "600", style: "normal" },
+    { path: "../../../packages/ui/assets/fonts/figtree-700.woff2", weight: "700", style: "normal" },
+    { path: "../../../packages/ui/assets/fonts/figtree-800.woff2", weight: "800", style: "normal" },
+  ],
+  variable: "--font-figtree",
+  display: "swap",
+});
+const plex = localFont({
+  src: [
+    { path: "../../../packages/ui/assets/fonts/ibm-plex-mono-500.woff2", weight: "500", style: "normal" },
+    { path: "../../../packages/ui/assets/fonts/ibm-plex-mono-600.woff2", weight: "600", style: "normal" },
+  ],
+  variable: "--font-plex-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: { default: "Panel admin · Frosmart", template: "%s · Admin Frosmart" },

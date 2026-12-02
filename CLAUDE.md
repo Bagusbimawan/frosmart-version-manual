@@ -37,7 +37,7 @@ Tiga aplikasi di satu monorepo:
   - `assets/img/brand/logo-full.png` untuk navbar terang;
   - `logo-full-white.png` untuk sidebar admin dan latar gelap;
   - `logo-icon.png` untuk favicon.
-- **Font** (`next/font/google`):
+- **Font** (`next/font/local`, file woff2 di `packages/ui/assets/fonts`, lisensi OFL; build tidak mengambil Google Fonts):
   - judul: **Bricolage Grotesque** 800, `letter-spacing:-.035em`;
   - teks: **Figtree** 400–800;
   - label, angka, ID pesanan, suhu, dan nominal: **IBM Plex Mono** 500–600.

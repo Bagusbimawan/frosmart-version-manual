@@ -22,3 +22,6 @@ Semua foto sementara. Ganti dengan foto asli mitra sebelum rilis. Kalau masih di
 - `head-mitra.jpg` — Kagor · CC BY-SA 3.0 · https://commons.wikimedia.org/wiki/File:Warenyky_008.jpg
 - `form-dapur.jpg` — Morgan Calliope · CC BY 2.0 · https://commons.wikimedia.org/wiki/File:2015-04-28_making_Xiaolongbao_at_a_Din_Tai_Fung_in_Taipei.jpg
 - `head-carakerja.jpg` — tracyhunter from Hong Kong · CC BY 2.0 · https://commons.wikimedia.org/wiki/File:Dim_Sum_Steam_Baskets_by_tracyhunter_in_HK.jpg
+
+## Font (packages/ui/assets/fonts)
+Bricolage Grotesque, Figtree, dan IBM Plex Mono: SIL Open Font License 1.1, diunduh dari Google Fonts (subset latin).
