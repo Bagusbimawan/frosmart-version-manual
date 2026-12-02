@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -17,7 +18,8 @@ type Config struct {
 	RedisURL    string
 
 	WebOrigin         string
-	AdminOrigin       string
+	AdminOrigin       string // scheme://host panel admin (untuk CORS), diturunkan dari AdminURL
+	AdminURL          string // alamat panel admin lengkap, mis. https://frosmart.id/admin (tautan email)
 	CookieDomainWeb   string
 	CookieDomainAdmin string
 	CookieSecure      bool
@@ -69,7 +71,7 @@ func Load() (Config, error) {
 		DatabaseURL:            os.Getenv("DATABASE_URL"),
 		RedisURL:               get("REDIS_URL", "redis://127.0.0.1:6379/0"),
 		WebOrigin:              get("WEB_ORIGIN", "http://localhost:3000"),
-		AdminOrigin:            get("ADMIN_ORIGIN", "http://localhost:3001"),
+		AdminURL:               strings.TrimRight(get("ADMIN_URL", get("ADMIN_ORIGIN", "http://localhost:3001/admin")), "/"),
 		CookieDomainWeb:        os.Getenv("COOKIE_DOMAIN_WEB"),
 		CookieDomainAdmin:      os.Getenv("COOKIE_DOMAIN_ADMIN"),
 		AuthJWTSecret:          os.Getenv("AUTH_JWT_SECRET"),
@@ -99,6 +101,7 @@ func Load() (Config, error) {
 		AdminTOTPEnabled:       getBool("ADMIN_TOTP_ENABLED", false),
 	}
 	c.CookieSecure = getBool("COOKIE_SECURE", c.Env == "production")
+	c.AdminOrigin = originOf(c.AdminURL)
 
 	var missing []string
 	for k, v := range map[string]string{
@@ -116,6 +119,14 @@ func Load() (Config, error) {
 		return c, fmt.Errorf("AUTH_JWT_SECRET minimal 32 karakter (buat dengan: openssl rand -base64 48)")
 	}
 	return c, nil
+}
+
+// originOf: "https://frosmart.id/admin" → "https://frosmart.id".
+func originOf(u string) string {
+	if p, err := url.Parse(u); err == nil && p.Scheme != "" && p.Host != "" {
+		return p.Scheme + "://" + p.Host
+	}
+	return u
 }
 
 func get(k, def string) string {

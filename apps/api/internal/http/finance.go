@@ -543,7 +543,7 @@ func (s *Server) adminInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	hash := sha256.Sum256(tmp)
 	_ = s.q.CreateAdminInvite(ctx, store.CreateAdminInviteParams{Email: email, Role: in.Role, TokenHash: hex.EncodeToString(hash[:]), InvitedBy: &a.ID, ExpiresAt: time.Now().Add(48 * time.Hour)})
-	if err := s.idp.SendRecovery(ctx, email, s.cfg.AdminOrigin+"/reset-sandi", auth.PurposeInvite); err != nil {
+	if err := s.idp.SendRecovery(ctx, email, s.cfg.AdminURL+"/reset-sandi", auth.PurposeInvite); err != nil {
 		slog.ErrorContext(ctx, "email undangan admin gagal", "err", err)
 	}
 	s.logAct(r, "admin.invite", "admin", id.String(), map[string]any{"email": email, "role": in.Role})

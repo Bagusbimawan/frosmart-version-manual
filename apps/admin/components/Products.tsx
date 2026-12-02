@@ -11,6 +11,7 @@ import type { Product, ProductDetail, ProductList } from "@/lib/types";
 import { uploadAdmin } from "@/lib/upload";
 import { useSave } from "@/lib/useSave";
 import { MobileTop } from "./Shell";
+import { withBase } from "@/lib/base-path";
 
 const digits = (s: string) => s.replace(/\D/g, "");
 const dotted = (n: number | string) => digits(String(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -110,7 +111,7 @@ export function Products() {
       refresh();
       void qc.invalidateQueries({ queryKey: ["product", id] });
     } catch (e) {
-      toast({ tone: "error", title: "Belum bisa ditayangkan", description: e instanceof ApiError ? e.message : "Coba lagi.", action: { label: "Buka form", onClick: () => { window.location.href = `/produk/${id}`; } } });
+      toast({ tone: "error", title: "Belum bisa ditayangkan", description: e instanceof ApiError ? e.message : "Coba lagi.", action: { label: "Buka form", onClick: () => { window.location.href = withBase(`/produk/${id}`); } } });
     }
   };
   return (

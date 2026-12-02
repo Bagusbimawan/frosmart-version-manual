@@ -9,6 +9,7 @@ import { useSave } from "@/lib/useSave";
 import { Toggle } from "./Products";
 import { MobileTop } from "./Shell";
 import { logWa } from "./wa";
+import { withBase } from "@/lib/base-path";
 
 const PH = ({ v }: { v: string }) => (v.startsWith("[") ? <PlaceholderChip>{v}</PlaceholderChip> : <>{v}</>);
 const TEMPLATE_LABELS: Record<string, string> = {
@@ -194,7 +195,7 @@ export function ShippingSettings({ tab }: { tab: string }) {
       <div className="px-4 py-4 sm:px-8 sm:py-7">
         <h1 className="font-heading hidden text-[36px] leading-none sm:block">Ongkir, area &amp; jadwal</h1>
         <nav aria-label="Bagian" className="mt-5 flex gap-2 overflow-x-auto">
-          {tabs.map(([k, l]) => <a key={k} href={`/pengiriman?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={cn("flex h-10 shrink-0 items-center rounded-full border px-4 text-[15px] font-bold", tab === k ? "border-ink bg-ink text-white" : "border-line bg-white")}>{l}</a>)}
+          {tabs.map(([k, l]) => <a key={k} href={withBase(`/pengiriman?tab=${k}`)} aria-current={tab === k ? "page" : undefined} className={cn("flex h-10 shrink-0 items-center rounded-full border px-4 text-[15px] font-bold", tab === k ? "border-ink bg-ink text-white" : "border-line bg-white")}>{l}</a>)}
         </nav>
 
         {tab === "ongkir" ? (

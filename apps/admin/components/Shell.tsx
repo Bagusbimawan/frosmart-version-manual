@@ -9,6 +9,7 @@ import { ChevronLeft } from "lucide-react";
 import { SessionExpired, cn, useToast } from "@frosmart/ui";
 import { api, SESSION_EVENT } from "@/lib/api-client";
 import type { AdminMe, Badges, Permission } from "@/lib/types";
+import { withBase } from "@/lib/base-path";
 
 type BadgeKey = keyof Badges;
 interface NavItem { href: string; label: string; perm: Permission; badge?: BadgeKey; urgent?: boolean; match?: (p: string) => boolean }
@@ -88,7 +89,7 @@ function Sidebar({ me }: { me: AdminMe }) {
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[240px] flex-col bg-ink text-white sm:flex">
       <div className="px-[22px] pb-4 pt-5">
         <Link href="/" aria-label="Dashboard admin">
-          <Image src="/brand/logo-full-white.png" alt="Frosmart" width={129} height={32} priority className="h-8 w-auto" />
+          <Image src={withBase("/brand/logo-full-white.png")} alt="Frosmart" width={129} height={32} priority className="h-8 w-auto" />
         </Link>
         <p className="label-mono mt-1.5 text-yellow">Admin</p>
       </div>
@@ -174,7 +175,7 @@ export function MobileTop({ title, back, right }: { title?: React.ReactNode; bac
           <ChevronLeft size={22} aria-hidden />
         </button>
       ) : (
-        <Link href="/" aria-label="Beranda admin" className="px-1"><Image src="/brand/logo-full-white.png" alt="Frosmart" width={105} height={26} className="h-[26px] w-auto" /></Link>
+        <Link href="/" aria-label="Beranda admin" className="px-1"><Image src={withBase("/brand/logo-full-white.png")} alt="Frosmart" width={105} height={26} className="h-[26px] w-auto" /></Link>
       )}
       {title ? <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold">{title}</h1> : <span className="flex-1" />}
       {right ?? (back ? null : <button type="button" onClick={logout} className="px-2 text-[15px] font-semibold">Keluar</button>)}
@@ -190,7 +191,7 @@ function SessionGuard() {
     window.addEventListener(SESSION_EVENT, on);
     return () => window.removeEventListener(SESSION_EVENT, on);
   }, []);
-  return <SessionExpired open={expired} onLogin={() => { window.location.href = `/login?next=${encodeURIComponent(path)}`; }} />;
+  return <SessionExpired open={expired} onLogin={() => { window.location.href = withBase(`/login?next=${encodeURIComponent(path)}`); }} />;
 }
 
 export function Shell({ me, children }: { me: AdminMe; children: React.ReactNode }) {

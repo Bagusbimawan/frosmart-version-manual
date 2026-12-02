@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 import { Button, cn, inputClass } from "@frosmart/ui";
+import { withBase } from "@/lib/base-path";
 
 type Err = { kind: "invalid" | "locked" | "other"; message: string; remaining?: number; until?: string } | null;
 
@@ -59,7 +60,7 @@ export function LoginForm() {
   const locked = err?.kind === "locked";
   return (
     <form onSubmit={submit} noValidate className="w-full max-w-[400px]" aria-describedby={err ? `${id}-err` : undefined}>
-      <Image src="/brand/logo-full.png" alt="Frosmart" width={129} height={32} className="mb-8 h-8 w-auto lg:hidden" />
+      <Image src={withBase("/brand/logo-full.png")} alt="Frosmart" width={129} height={32} className="mb-8 h-8 w-auto lg:hidden" />
       <h1 className="font-heading text-[34px] leading-none">Masuk</h1>
       <p className="mt-2 text-[15px] text-muted">Gunakan akun yang dibuat oleh pemilik.</p>
 

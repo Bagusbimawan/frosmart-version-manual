@@ -122,7 +122,7 @@ func (s *Server) adminForgot(w http.ResponseWriter, r *http.Request) {
 	}
 	if e, okE := domain.NormalizeEmail(in.Email); okE {
 		if a, err := s.q.GetAdminByEmail(r.Context(), e); err == nil && (a.Status == "aktif" || a.Status == "diundang") {
-			if err := s.idp.SendRecovery(r.Context(), e, s.cfg.AdminOrigin+"/reset-sandi", auth.PurposeReset); err != nil {
+			if err := s.idp.SendRecovery(r.Context(), e, s.cfg.AdminURL+"/reset-sandi", auth.PurposeReset); err != nil {
 				slog.ErrorContext(r.Context(), "email reset admin gagal", "err", err)
 			}
 		}

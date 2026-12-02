@@ -3,6 +3,7 @@ import { NoAccess } from "@frosmart/ui";
 import { apiGet, can, requireAdmin } from "@/lib/api-server";
 import type { AdminOrder } from "@/lib/types";
 import { PrintButton } from "./print";
+import { withBase } from "@/lib/base-path";
 
 export const metadata = { title: "Label kiriman" };
 
@@ -23,7 +24,7 @@ export default async function LabelPage({ params }: { params: Promise<{ orderNo:
         {ships.map((s) => (
           <section key={s.seq} className="break-inside-avoid border-2 border-dashed border-ink/40 p-5 [page-break-inside:avoid]" style={{ width: "148mm" }}>
             <div className="flex items-center justify-between border-b-2 border-ink pb-2">
-              <Image src="/brand/logo-full.png" alt="Frosmart" width={120} height={30} className="h-7 w-auto" />
+              <Image src={withBase("/brand/logo-full.png")} alt="Frosmart" width={120} height={30} className="h-7 w-auto" />
               <span className="font-mono text-[18px] font-bold">BEKU −18 °C</span>
             </div>
             <div className="mt-3 flex items-baseline justify-between font-mono">

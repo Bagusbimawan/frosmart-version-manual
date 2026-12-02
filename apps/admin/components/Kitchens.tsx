@@ -12,6 +12,7 @@ import type { WaDraft } from "@/lib/types";
 import { useSave } from "@/lib/useSave";
 import { MobileTop } from "./Shell";
 import { logWa } from "./wa";
+import { withBase } from "@/lib/base-path";
 
 interface App {
   id: string; kitchen_name: string; owner_name: string; phone: string; area: string; city_name: string; address: string; categories: string[];
@@ -55,7 +56,7 @@ function KitchenPanel({ id, onSaved }: { id: string; onSaved: () => void }) {
   };
   return (
     <section aria-label={`Dapur ${data.kitchen.name}`} className="rounded-[18px] border border-line bg-white p-5">
-      <div className="flex items-center gap-3"><Image src="/brand/logo-icon.png" alt="" width={36} height={36} className="rounded-lg" /><h2 className="text-[18px] font-bold">{data.kitchen.name}</h2></div>
+      <div className="flex items-center gap-3"><Image src={withBase("/brand/logo-icon.png")} alt="" width={36} height={36} className="rounded-lg" /><h2 className="text-[18px] font-bold">{data.kitchen.name}</h2></div>
       <div className="mt-4 space-y-3">
         <div><label htmlFor={`${fid}-pic`} className="mb-1 block text-[14px] font-bold">PIC &amp; WhatsApp</label>
           <div className="grid grid-cols-[1fr_1.1fr] gap-2"><input id={`${fid}-pic`} value={v.pic_name} onChange={(e) => setV({ ...v, pic_name: e.target.value })} className={cn(inputClass, "h-11")} aria-label="Nama PIC" />
