@@ -61,6 +61,29 @@
 		}
 	}
 
+	# Unggah/baca file lewat domain sendiri (URL presigned dari API, S3_BROWSER_PROXY_URL=https://<domain>/_storage).
+	# Diteruskan apa adanya ke storage (R2) dengan Host asli, jadi tanda tangan presigned tetap valid dan
+	# bucket tidak perlu aturan CORS. Cookie situs dibuang supaya tidak ikut terkirim ke storage.
+	handle_path /_storage/* {
+		@bad not method GET HEAD PUT
+		respond @bad 405
+		reverse_proxy {$S3_ENDPOINT} {
+			header_up Host {http.reverse_proxy.upstream.host}
+			header_up -Cookie
+			header_up -X-Forwarded-For
+			header_up -X-Forwarded-Host
+			header_up -X-Forwarded-Proto
+			header_up -X-Real-IP
+			header_up -CF-Connecting-IP
+			header_up -True-Client-IP
+			header_down -Set-Cookie
+			transport http {
+				dial_timeout 10s
+				response_header_timeout 60s
+			}
+		}
+	}
+
 	@admin path /admin /admin/*
 	handle @admin {
 		header {

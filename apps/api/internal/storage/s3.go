@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -25,6 +26,10 @@ type S3Config struct {
 	// PresignEndpoint: alamat storage yang dibuka BROWSER untuk presigned PUT/GET, kalau berbeda dari
 	// alamat yang dipakai server (mis. Docker lokal: server → http://minio:9000, browser → http://localhost:9000).
 	PresignEndpoint string
+	// BrowserProxyURL: kalau diisi (mis. https://frosmart.id/_storage), URL presigned tetap ditandatangani
+	// untuk host storage asli, lalu awalannya diganti ke alamat ini. Reverse proxy (Caddy) meneruskan
+	// /_storage/* ke storage dengan Host asli, jadi tanda tangan tetap cocok dan browser tidak butuh CORS.
+	BrowserProxyURL string
 }
 
 type S3 struct {
@@ -67,7 +72,7 @@ func (s *S3) PresignPut(ctx context.Context, bucket, key, contentType string, tt
 	if err != nil {
 		return "", err
 	}
-	return req.URL, nil
+	return s.browserURL(req.URL), nil
 }
 
 func (s *S3) PresignGet(ctx context.Context, bucket, key string, ttl time.Duration) (string, error) {
@@ -78,7 +83,22 @@ func (s *S3) PresignGet(ctx context.Context, bucket, key string, ttl time.Durati
 	if err != nil {
 		return "", err
 	}
-	return req.URL, nil
+	return s.browserURL(req.URL), nil
+}
+
+func (s *S3) browserURL(u string) string {
+	if s.cfg.BrowserProxyURL == "" {
+		return u
+	}
+	base := s.cfg.PresignEndpoint
+	if base == "" {
+		base = s.cfg.Endpoint
+	}
+	base = strings.TrimRight(base, "/")
+	if strings.HasPrefix(u, base+"/") {
+		return strings.TrimRight(s.cfg.BrowserProxyURL, "/") + u[len(base):]
+	}
+	return u
 }
 
 func (s *S3) Head(ctx context.Context, bucket, key string) (ObjectInfo, error) {

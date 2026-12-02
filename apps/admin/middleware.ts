@@ -3,6 +3,16 @@ import { NextResponse, type NextRequest } from "next/server";
 const API = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8080";
 const PUBLIC = ["/login", "/lupa-sandi", "/reset-sandi"];
 
+/**
+ * Alamat publik untuk redirect. Di balik Caddy, req.nextUrl berisi alamat internal (127.0.0.1/localhost:1300x),
+ * jadi host & protokol diambil dari header yang diteruskan Caddy.
+ */
+function publicURL(req: NextRequest, pathAndQuery: string): URL {
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? req.nextUrl.host;
+  const proto = (req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "")).split(",")[0]!.trim();
+  return new URL(pathAndQuery, `${proto}://${host}`);
+}
+
 function tokenExpiringSoon(token: string | undefined): boolean {
   if (!token) return true;
   try {
@@ -24,10 +34,8 @@ export async function middleware(req: NextRequest) {
   const sid = req.cookies.get("fma_sid")?.value;
   const at = req.cookies.get("fma_at")?.value;
   const toLogin = () => {
-    const url = req.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = path === "/" ? "" : `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
-    return NextResponse.redirect(url);
+    const q = path === "/" ? "" : `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
+    return NextResponse.redirect(publicURL(req, `${req.nextUrl.basePath}/login${q}`));
   };
   if (!sid) return toLogin();
   if (!tokenExpiringSoon(at)) return NextResponse.next();

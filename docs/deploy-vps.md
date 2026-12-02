@@ -26,6 +26,7 @@ AUTH_JWT_SECRET=<openssl rand -base64 48>
 S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com  S3_REGION=auto  S3_BUCKET=<bucket>
 S3_ACCESS_KEY, S3_SECRET_KEY   (R2 API token, Object Read & Write untuk bucket itu)
 S3_PUBLIC_BASE_URL=https://frosmart.example/api/v1/media
+S3_BROWSER_PROXY_URL=https://frosmart.example/_storage   # unggah lewat domain sendiri, R2 tak perlu CORS
 NEXT_PUBLIC_STORAGE_URL=https://frosmart.example   (dipakai saat build image web/admin; domain foto produk)
 WEB_ORIGIN=https://frosmart.example  ADMIN_URL=https://frosmart.example/admin
 WEB_DOMAIN=frosmart.example   (belum punya domain: <ip-strip>.sslip.io)
@@ -37,10 +38,7 @@ WA_AUTO_ENABLED=true
 CHECKOUT_GATE_PER_PRODUCT=4  DB_MAX_CONNS=8   (lihat "Saat ramai" di bawah)
 TZ=Asia/Jakarta
 ```
-**R2:** bucket harus **privat** (jangan aktifkan Public access / r2.dev). Atur **CORS** bucket (R2 › bucket › Settings › CORS) supaya browser bisa mengunggah lewat presigned PUT:
-```json
-[{"AllowedOrigins":["https://frosmart.example"],"AllowedMethods":["PUT","GET","HEAD"],"AllowedHeaders":["content-type"],"MaxAgeSeconds":3600}]
-```
+**R2:** bucket harus **privat** (jangan aktifkan Public access / r2.dev). **CORS tidak perlu diatur**: dengan `S3_BROWSER_PROXY_URL`, browser mengunggah ke `https://<domain>/_storage/...` (domain yang sama), lalu Caddy meneruskannya ke R2 dengan Host asli sehingga tanda tangan presigned tetap valid. Cookie situs dibuang sebelum diteruskan. Token R2 cukup berizin *Object Read & Write* untuk bucket itu.
 **Postgres:** pengguna DB perlu hak membuat ekstensi `citext`, `pgcrypto`, dan `pg_trgm` (dijalankan migrasi). Kalau DB tidak di jaringan privat yang sama dengan VPS, aktifkan SSL di server Postgres dan pakai `sslmode=require`.
 
 ## Cara cepat
@@ -57,8 +55,7 @@ Skrip ini mengirim `.env.production`, memasang Docker dan firewall (port 22/80/4
    Seed awal (sekali, membuat data dasar + akun Pemilik): `docker compose -f infra/docker-compose.prod.yml --env-file .env.production exec frosmart frosmart seed`.
    Dengan `APP_ENV=production`, seed hanya membuat data dasar (kota, pengaturan, placeholder rekening, kategori) dan akun Pemilik. Dapur, produk, pembeli, dan pesanan contoh hanya dibuat di luar produksi.
 4. HTTPS: tidak perlu langkah tambahan. Caddy mengambil sertifikat sendiri saat pertama kali start (port 80 dan 443 harus terbuka). Cek dengan `docker compose -f infra/docker-compose.prod.yml logs -f`.
-5. Atur CORS bucket R2 (lihat di atas).
-6. Backup: `pg_dump` harian lewat cron ke tempat terpisah (mis. bucket R2 lain), simpan minimal 7 hari, dan uji pemulihannya sesekali.
+5. Backup: `pg_dump` harian lewat cron ke tempat terpisah (mis. bucket R2 lain), simpan minimal 7 hari, dan uji pemulihannya sesekali.
 7. Cek: `curl -s https://frosmart.example/api/v1/healthz` dan buka `https://frosmart.example/admin/login`.
 8. Setelah deploy, Pemilik login di admin dan mengisi **rekening bank asli**, tarif ongkir, dan jadwal jemput lewat panel.
 9. Notifikasi otomatis (opsional): buka Pengaturan › Notifikasi otomatis.

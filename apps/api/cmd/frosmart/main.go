@@ -83,6 +83,7 @@ func run(mode, assets string) error {
 	store, err := storage.NewS3(storage.S3Config{
 		Endpoint: cfg.S3Endpoint, Region: cfg.S3Region, AccessKey: cfg.S3AccessKey, SecretKey: cfg.S3SecretKey,
 		UsePathStyle: cfg.S3UsePathStyle, PublicBaseURL: cfg.S3PublicBaseURL, PresignEndpoint: cfg.S3PresignEndpoint,
+		BrowserProxyURL: cfg.S3BrowserProxyURL,
 	})
 	if err != nil {
 		return err

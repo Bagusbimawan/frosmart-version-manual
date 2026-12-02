@@ -5,6 +5,16 @@ const API = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8080";
 /** Rute yang wajib login. Tamu diarahkan ke /masuk?next=… */
 const PROTECTED = ["/akun", "/checkout", "/pesanan", "/notifikasi", "/bayar"];
 
+/**
+ * Alamat publik untuk redirect. Di balik Caddy, req.nextUrl berisi alamat internal (127.0.0.1/localhost:1300x),
+ * jadi host & protokol diambil dari header yang diteruskan Caddy.
+ */
+function publicURL(req: NextRequest, pathAndQuery: string): URL {
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? req.nextUrl.host;
+  const proto = (req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "")).split(",")[0]!.trim();
+  return new URL(pathAndQuery, `${proto}://${host}`);
+}
+
 function tokenExpiringSoon(token: string | undefined): boolean {
   if (!token) return true;
   try {
@@ -40,10 +50,7 @@ export async function middleware(req: NextRequest) {
 
   const path = req.nextUrl.pathname;
   if (!loggedIn && PROTECTED.some((p) => path === p || path.startsWith(p + "/"))) {
-    const url = req.nextUrl.clone();
-    url.pathname = "/masuk";
-    url.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
-    const redirect = NextResponse.redirect(url);
+    const redirect = NextResponse.redirect(publicURL(req, `/masuk?next=${encodeURIComponent(path + req.nextUrl.search)}`));
     setCookies.forEach((c) => redirect.headers.append("set-cookie", c));
     return redirect;
   }
