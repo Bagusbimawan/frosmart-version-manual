@@ -28,7 +28,7 @@ S3_ACCESS_KEY, S3_SECRET_KEY   (R2 API token, Object Read & Write untuk bucket i
 S3_PUBLIC_BASE_URL=https://frosmart.example/api/v1/media
 NEXT_PUBLIC_STORAGE_URL=https://frosmart.example   (dipakai saat build image web/admin; domain foto produk)
 WEB_ORIGIN=https://frosmart.example  ADMIN_ORIGIN=https://admin.frosmart.example
-WEB_DOMAIN=frosmart.example  ADMIN_DOMAIN=admin.frosmart.example  ACME_EMAIL=<email untuk Let's Encrypt>
+WEB_DOMAIN=frosmart.example  ADMIN_DOMAIN=admin.frosmart.example   (belum punya domain: <ip-strip>.sslip.io)
 COOKIE_SECURE=true  (COOKIE_DOMAIN_* kosong = cookie host-only, disarankan)
 SEED_ADMIN_OWNER_EMAIL, SEED_ADMIN_OWNER_PASSWORD   (hanya untuk seed awal)
 FROSMART_WA=6283879357540
@@ -43,7 +43,14 @@ TZ=Asia/Jakarta
 ```
 **Postgres:** pengguna DB perlu hak membuat ekstensi `citext`, `pgcrypto`, dan `pg_trgm` (dijalankan migrasi). Kalau DB tidak di jaringan privat yang sama dengan VPS, aktifkan SSL di server Postgres dan pakai `sslmode=require`.
 
-## Langkah
+## Cara cepat
+Dari root repo di laptop (butuh `.env.production` terisi):
+```
+bash infra/deploy.sh root@<IP_VPS>
+```
+Skrip ini mengirim `.env.production`, memasang Docker dan firewall (port 22/80/443), menambah swap kalau RAM kecil, mengambil kode terbaru dari GitHub, membangun dan menjalankan container, lalu menjalankan seed. Untuk update berikutnya, cukup push ke GitHub dan jalankan perintah yang sama.
+
+## Langkah manual
 1. Di VPS: `apt install docker.io docker-compose-plugin`. Arahkan DNS kedua domain (A/AAAA) ke IP VPS.
 2. Clone repo, lalu buat `.env.production` di root repo.
 3. `docker compose -f infra/docker-compose.prod.yml --env-file .env.production up -d --build`
