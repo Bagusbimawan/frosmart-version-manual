@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { ADMIN_URL, adminCookies, loginAsAdmin } from "./admin-session";
+import { ADMIN_ORIGIN, adminCookies, adminPath, loginAsAdmin } from "./admin-session";
 import { loginAsBuyer } from "./session";
 
 /** WCAG 2.1 AA (axe-core) di layar utama pembeli & admin. Pelanggaran serius/kritis = gagal. */
@@ -20,11 +20,11 @@ test("pembeli", async ({ page, context, baseURL }) => {
 });
 
 test("admin", async ({ browser, isMobile }) => {
-  const ctx = await browser.newContext({ baseURL: ADMIN_URL, ...(isMobile ? { viewport: { width: 402, height: 874 }, isMobile: true } : {}) });
+  const ctx = await browser.newContext({ baseURL: ADMIN_ORIGIN, ...(isMobile ? { viewport: { width: 402, height: 874 }, isMobile: true } : {}) });
   await loginAsAdmin(ctx, await adminCookies());
   const page = await ctx.newPage();
   const out: string[] = [];
-  for (const p of ["/", "/verifikasi", "/pesanan", "/komplain", "/laporan"]) await check(page, p, out);
+  for (const p of ["/", "/verifikasi", "/pesanan", "/komplain", "/laporan"]) await check(page, adminPath(p), out);
   expect(out).toEqual([]);
   await ctx.close();
 });

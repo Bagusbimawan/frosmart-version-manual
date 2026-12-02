@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { ADMIN_ORIGIN, adminPath } from "./admin-session";
 import { PNG } from "./session";
 
 /**
@@ -39,14 +40,14 @@ test("login asli → checkout → unggah bukti ke storage → admin login → li
   await page.waitForURL(`**/bayar/${orderNo}/status`);
 
   // Admin: login asli, bukti tampil (presigned GET dari bucket private), terima.
-  const ctx = await browser.newContext({ baseURL: process.env.E2E_ADMIN_URL, viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ baseURL: ADMIN_ORIGIN, viewport: { width: 1440, height: 900 } });
   const ap = await ctx.newPage();
-  await ap.goto("/login");
+  await ap.goto(adminPath("/login"));
   await ap.getByLabel("Email admin").fill(process.env.E2E_ADMIN_EMAIL!);
   await ap.getByLabel("Kata sandi", { exact: true }).fill(pw);
   await ap.getByRole("button", { name: "Masuk ke panel admin" }).click();
-  await ap.waitForURL((u) => !u.pathname.startsWith("/login"));
-  await ap.goto(`/verifikasi/${orderNo}`);
+  await ap.waitForURL((u) => !u.pathname.startsWith(adminPath("/login")));
+  await ap.goto(adminPath(`/verifikasi/${orderNo}`));
   const img = ap.locator('img[src*="frosmart-private"]').first();
   // Bukti tes berukuran 1×1 px, jadi cek bahwa gambar benar-benar termuat (bukan sekadar terlihat).
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0), { timeout: 20_000 }).toBe(true);

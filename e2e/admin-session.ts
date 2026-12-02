@@ -16,7 +16,12 @@ function token(sub: string) {
   return `${head}.${body}.${crypto.createHmac("sha256", secret).update(`${head}.${body}`).digest("base64url")}`;
 }
 
-export const ADMIN_URL = process.env.E2E_ADMIN_URL ?? "http://localhost:3001";
+/** Alamat panel admin lengkap, mis. http://localhost:3000/admin (satu domain dengan web). */
+export const ADMIN_URL = (process.env.E2E_ADMIN_URL ?? "http://localhost:3001/admin").replace(/\/$/, "");
+export const ADMIN_ORIGIN = new URL(ADMIN_URL).origin;
+const ADMIN_BASE = new URL(ADMIN_URL).pathname.replace(/\/$/, "");
+/** Path halaman admin, mis. adminPath("/verifikasi") → "/admin/verifikasi". Pakai dengan baseURL ADMIN_ORIGIN. */
+export const adminPath = (p: string) => `${ADMIN_BASE}${p}`;
 
 export async function adminCookies() {
   const sub = process.env.E2E_ADMIN_AUTH_USER_ID;
@@ -34,13 +39,13 @@ export async function adminCookies() {
 }
 
 export async function loginAsAdmin(ctx: BrowserContext, c: Awaited<ReturnType<typeof adminCookies>>) {
-  await ctx.addCookies(Object.entries(c).map(([name, value]) => ({ name, value, url: ADMIN_URL, httpOnly: true, sameSite: "Lax" as const })));
+  await ctx.addCookies(Object.entries(c).map(([name, value]) => ({ name, value, url: ADMIN_ORIGIN, httpOnly: true, sameSite: "Lax" as const })));
 }
 
 /** Klien API admin (lewat origin admin, sama seperti browser). */
 export async function adminApi(c: Awaited<ReturnType<typeof adminCookies>>): Promise<APIRequestContext> {
   return request.newContext({
-    baseURL: `${ADMIN_URL}/api/v1/admin/`,
+    baseURL: `${ADMIN_ORIGIN}/api/v1/admin/`,
     extraHTTPHeaders: { Cookie: `fma_at=${c.fma_at}; fma_sid=${c.fma_sid}`, "X-Requested-With": "fetch" },
   });
 }

@@ -1,5 +1,6 @@
 # Reverse proxy produksi: HTTPS otomatis (Let's Encrypt), rate limit per IP, timeout anti-slowloris.
-# Domain dari env: WEB_DOMAIN (mis. frosmart.example), ADMIN_DOMAIN (mis. admin.frosmart.example).
+# Satu domain (env WEB_DOMAIN, mis. frosmart.id): /admin → panel admin, selebihnya → web pembeli.
+# /api/* (dipakai web DAN admin) diteruskan web pembeli ke API Go.
 #
 # IP klien: kalau koneksi datang dari IP Cloudflare, IP asli diambil dari CF-Connecting-IP;
 # selain itu dari alamat koneksi. Header IP kiriman klien TIDAK diteruskan: X-Real-IP selalu ditimpa
@@ -21,8 +22,19 @@
 	}
 }
 
-# import proxy <upstream> <nama-zona>
-(proxy) {
+# Dipakai di dalam blok reverse_proxy.
+(upstream) {
+	header_up X-Real-IP {client_ip}
+	header_up X-Forwarded-For {client_ip}
+	header_up -True-Client-IP
+	header_up -CF-Connecting-IP
+	transport http {
+		dial_timeout 5s
+		response_header_timeout 30s
+	}
+}
+
+{$WEB_DOMAIN} {
 	request_body {
 		max_size 6MB
 	}
@@ -30,10 +42,11 @@
 		X-Content-Type-Options nosniff
 		-Server
 	}
-	# Login, daftar, lupa/reset sandi: lebih ketat (API juga membatasi per IP & per akun).
+
+	# Login, daftar, lupa/reset sandi (pembeli & admin): lebih ketat. API juga membatasi per IP & per akun.
 	@auth path_regexp ^/api/v1/(admin/)?auth/(login|register|forgot|reset|refresh)
 	rate_limit @auth {
-		zone {args[1]}_auth {
+		zone auth {
 			key {client_ip}
 			events 20
 			window 1m
@@ -41,37 +54,31 @@
 	}
 	# Batas umum per IP. Longgar untuk pengguna seluler yang berbagi IP (CGNAT).
 	rate_limit {
-		zone {args[1]}_all {
+		zone all {
 			key {client_ip}
 			events 1200
 			window 1m
 		}
 	}
-	reverse_proxy {args[0]} {
-		header_up X-Real-IP {client_ip}
-		header_up X-Forwarded-For {client_ip}
-		header_up -True-Client-IP
-		header_up -CF-Connecting-IP
-		transport http {
-			dial_timeout 5s
-			response_header_timeout 30s
+
+	@admin path /admin /admin/*
+	handle @admin {
+		header {
+			X-Frame-Options DENY
+			Referrer-Policy same-origin
+		}
+		reverse_proxy 127.0.0.1:13001 {
+			import upstream
+		}
+	}
+	handle {
+		header Referrer-Policy strict-origin-when-cross-origin
+		reverse_proxy 127.0.0.1:13000 {
+			import upstream
 		}
 	}
 }
 
-{$WEB_DOMAIN} {
-	import proxy 127.0.0.1:13000 web
-	header Referrer-Policy strict-origin-when-cross-origin
-}
-
 www.{$WEB_DOMAIN} {
 	redir https://{$WEB_DOMAIN}{uri} permanent
-}
-
-{$ADMIN_DOMAIN} {
-	import proxy 127.0.0.1:13001 admin
-	header {
-		X-Frame-Options DENY
-		Referrer-Policy same-origin
-	}
 }

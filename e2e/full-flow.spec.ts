@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { ADMIN_URL, adminApi, adminCookies, loginAsAdmin, upload } from "./admin-session";
+import { ADMIN_ORIGIN, adminApi, adminCookies, adminPath, loginAsAdmin, upload } from "./admin-session";
 import { loginAsBuyer } from "./session";
 
 const DIMSUM = "33333333-0000-4000-8000-000000000001";
@@ -43,10 +43,10 @@ test("beli → bukti → admin terima → admin isi resi → pembeli konfirmasi 
 
   // Admin: verifikasi lewat UI, dengan dialog konfirmasi.
   const cookies = await adminCookies();
-  const adminCtx = await browser.newContext({ baseURL: ADMIN_URL, viewport: { width: 1440, height: 900 } });
+  const adminCtx = await browser.newContext({ baseURL: ADMIN_ORIGIN, viewport: { width: 1440, height: 900 } });
   await loginAsAdmin(adminCtx, cookies);
   const ap = await adminCtx.newPage();
-  await ap.goto(`/verifikasi/${orderNo}`);
+  await ap.goto(adminPath(`/verifikasi/${orderNo}`));
   await ap.getByLabel(/sudah masuk di mutasi rekening/).locator("visible=true").first().check();
   await ap.getByRole("button", { name: "Terima pembayaran" }).locator("visible=true").first().click();
   const dlg = ap.getByRole("dialog");
@@ -61,7 +61,7 @@ test("beli → bukti → admin terima → admin isi resi → pembeli konfirmasi 
   // Admin mengisi resi, kurir, suhu → dikirim (API panel admin), lalu cek di detail pesanan admin.
   const admin = await adminApi(cookies);
   await ship(admin, orderNo, "dikirim");
-  await ap.goto(`/pesanan/${orderNo}`);
+  await ap.goto(adminPath(`/pesanan/${orderNo}`));
   await expect(ap.getByText(`E2E-${orderNo.slice(-4)}-1`).locator("visible=true").first()).toBeVisible();
 
   // Pembeli konfirmasi diterima lewat UI.

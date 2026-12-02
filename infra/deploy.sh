@@ -80,6 +80,7 @@ echo "--> Selesai. Log: cd $DIR/app && docker compose -f infra/docker-compose.pr
 REMOTE
 
 echo "==> Cek dari luar"
-for u in "https://$(grep '^WEB_DOMAIN=' .env.production | cut -d= -f2)/" "https://$(grep '^ADMIN_DOMAIN=' .env.production | cut -d= -f2)/login"; do
+D=$(grep '^WEB_DOMAIN=' .env.production | cut -d= -f2)
+for u in "https://$D/" "https://$D/admin/login"; do
   printf '%s → %s\n' "$u" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$u" || echo gagal)"
 done

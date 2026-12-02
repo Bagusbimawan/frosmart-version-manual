@@ -1,4 +1,4 @@
-# Frosmart dalam SATU container: Caddy (80/443) → web (:13000) & admin (:13001) → API Go (:8080),
+# Frosmart dalam SATU container: Caddy (80/443) → web (:13000) & admin di /admin (:13001) → API Go (:8080),
 # plus worker (job + notifikasi) dan Redis. Proses dijaga supervisord (restart otomatis).
 # Postgres dan object storage (R2) tetap di luar container.
 #
@@ -64,6 +64,6 @@ ENV TZ=Asia/Jakarta NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
     APP_ENV=production COOKIE_SECURE=true REDIS_URL=redis://127.0.0.1:6379/0 \
     XDG_DATA_HOME=/data XDG_CONFIG_HOME=/data/config CADDYFILE=/etc/caddy/Caddyfile
 VOLUME /data
-EXPOSE 80 443 443/udp 3000 3001
+EXPOSE 80 443 443/udp 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD ["/usr/local/bin/healthcheck"]
 CMD ["supervisord", "-c", "/etc/supervisord.conf"]

@@ -1,7 +1,7 @@
 # Lokal: container Frosmart yang SAMA dengan produksi (infra/Dockerfile), plus Postgres & storage S3 tiruan.
 #   docker compose -f infra/docker-compose.local.yml up -d --build
 #   docker compose -f infra/docker-compose.local.yml exec frosmart frosmart seed -assets /app/seed-assets
-#   Web: http://localhost:3000   Admin: http://localhost:3001
+#   Web: http://localhost:3000   Admin: http://localhost:3000/admin
 # Sandi & kunci dibaca dari ../.env (AUTH_JWT_SECRET, SEED_*); sisanya diatur di bawah.
 name: frosmart-local
 services:
@@ -19,7 +19,7 @@ services:
       DATABASE_URL: postgresql://frosmart:frosmart@postgres:5432/frosmart?sslmode=disable
       REDIS_URL: redis://127.0.0.1:6379/0
       WEB_ORIGIN: http://localhost:3000
-      ADMIN_ORIGIN: http://localhost:3001
+      ADMIN_URL: http://localhost:3000/admin
       # Server → storage lewat jaringan Docker; browser → storage lewat localhost.
       S3_ENDPOINT: http://s3:9090
       S3_PRESIGN_ENDPOINT: http://localhost:9000
@@ -30,7 +30,7 @@ services:
       S3_BUCKET_PUBLIC: frosmart-public
       S3_PUBLIC_BASE_URL: http://localhost:3000/api/v1/media
       WA_AUTO_ENABLED: "false"
-    ports: ["3000:3000", "3001:3001"]
+    ports: ["3000:3000"]
     volumes: ["frosmart_data:/data"]
     depends_on: { postgres: { condition: service_healthy }, s3: { condition: service_started } }
     restart: unless-stopped

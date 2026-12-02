@@ -8,7 +8,7 @@ import { defineConfig, devices } from "@playwright/test";
  * Sesi dibuat dengan cookie fm_at bertanda tangan, jadi tes tidak perlu login lewat form.
  *
  * Alur lengkap (e2e/full-flow.spec.ts) juga butuh panel admin:
- *   E2E_ADMIN_URL           (default http://localhost:3001)
+ *   E2E_ADMIN_URL           alamat panel admin lengkap (default http://localhost:3001/admin)
  *   E2E_ADMIN_AUTH_USER_ID  auth_user_id admin operasional seed
  *   E2E_DATABASE_URL        database tes API (untuk membuat baris admin_sessions)
  */
