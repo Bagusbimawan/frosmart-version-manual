@@ -62,7 +62,7 @@ mv "$DIR/.env.production.new" "$DIR/app/.env.production" && chmod 600 "$DIR/app/
 cd "$DIR/app"
 COMPOSE=(docker compose -f infra/docker-compose.prod.yml --env-file .env.production)
 echo "--> Build & jalankan container (build pertama ±5–10 menit)"
-"${COMPOSE[@]}" up -d --build
+"${COMPOSE[@]}" up -d --build </dev/null
 
 echo "--> Menunggu container sehat"
 for i in $(seq 1 90); do
@@ -71,11 +71,12 @@ for i in $(seq 1 90); do
   sleep 5
 done
 echo "    status: ${s:-tidak diketahui}"
-"${COMPOSE[@]}" exec -T frosmart supervisorctl status || true
+# </dev/null: skrip ini dibaca dari stdin (bash -s); tanpa ini docker ikut menelan sisa skrip.
+"${COMPOSE[@]}" exec -T frosmart supervisorctl status </dev/null || true
 
 echo "--> Seed (data dasar + akun Pemilik, aman diulang)"
-"${COMPOSE[@]}" exec -T frosmart frosmart seed 2>&1 | grep -E '"(WARN|ERROR)"|selesai' || true
-docker image prune -f >/dev/null
+"${COMPOSE[@]}" exec -T frosmart frosmart seed </dev/null 2>&1 | grep -E '"(WARN|ERROR)"|selesai|siap' || true
+docker image prune -f </dev/null >/dev/null
 echo "--> Selesai. Log: cd $DIR/app && docker compose -f infra/docker-compose.prod.yml logs -f"
 REMOTE
 
