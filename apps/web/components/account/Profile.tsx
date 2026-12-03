@@ -132,19 +132,21 @@ export function ProfileView({ me }: { me: Me }) {
 
 function PasswordDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
   const id = useId();
-  const [v, setV] = useState({ current: "", new: "" });
+  const [v, setV] = useState({ current: "", new: "", confirm: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const submit = async () => {
     const e: Record<string, string> = {};
     if (!v.current) e.current = "Isi kata sandi lama.";
     if (v.new.length < 8) e.new = "Kata sandi baru minimal 8 karakter.";
+    else if (!v.confirm) e.confirm = "Ulangi kata sandi baru.";
+    else if (v.confirm !== v.new) e.confirm = "Kata sandi tidak sama. Ketik ulang dengan teliti.";
     setErrors(e);
     if (Object.keys(e).length) return;
     setLoading(true);
     try {
-      await api("/me/password", { method: "POST", body: v });
-      setV({ current: "", new: "" });
+      await api("/me/password", { method: "POST", body: { current: v.current, new: v.new } });
+      setV({ current: "", new: "", confirm: "" });
       onDone();
     } catch (err) {
       setErrors(err instanceof ApiError && Object.keys(err.fields).length ? err.fields : { new: err instanceof ApiError ? err.message : "Gagal. Coba lagi." });
@@ -167,6 +169,12 @@ function PasswordDialog({ open, onClose, onDone }: { open: boolean; onClose: () 
           <input id={`${id}-n`} type="password" autoComplete="new-password" placeholder="Minimal 8 karakter" value={v.new} onChange={(e) => setV({ ...v, new: e.target.value })}
             aria-invalid={!!errors.new} aria-describedby={`${id}-nE`} className={inputClass} />
           <Err id={`${id}-nE`} msg={errors.new} />
+        </div>
+        <div>
+          <label htmlFor={`${id}-k`} className="mb-1.5 block text-sm font-bold">Ulangi kata sandi baru</label>
+          <input id={`${id}-k`} type="password" autoComplete="new-password" placeholder="Ketik ulang kata sandi baru" value={v.confirm} onChange={(e) => setV({ ...v, confirm: e.target.value })}
+            aria-invalid={!!errors.confirm} aria-describedby={`${id}-kE`} className={inputClass} />
+          <Err id={`${id}-kE`} msg={errors.confirm} />
         </div>
       </div>
     </Dialog>

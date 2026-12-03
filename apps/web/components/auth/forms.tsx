@@ -45,6 +45,23 @@ function PasswordInput({ id, value, onChange, placeholder, invalid, describedBy,
   );
 }
 
+/** Kolom "Ulangi kata sandi" dengan tanda cocok/tidak cocok saat mengetik. */
+function ConfirmField({ id, value, onChange, password, error, label = "Ulangi kata sandi" }: {
+  id: string; value: string; onChange: (v: string) => void; password: string; error?: string; label?: string;
+}) {
+  const mismatch = value.length > 0 && password.length > 0 && !password.startsWith(value) && value !== password;
+  const match = value.length > 0 && value === password;
+  const msg = match ? undefined : (error ?? (mismatch ? "Kata sandi tidak sama." : undefined));
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-bold">{label}</label>
+      <PasswordInput id={id} value={value} onChange={onChange} placeholder="Ketik ulang kata sandi" autoComplete="new-password"
+        invalid={!!msg} describedBy={`${id}-e`} />
+      {msg ? <FieldError id={`${id}-e`} msg={msg} /> : match ? <p id={`${id}-e`} className="mt-1.5 text-sm text-success">Kata sandi cocok.</p> : null}
+    </div>
+  );
+}
+
 /* ---------- Masuk ---------- */
 const loginSchema = z.object({
   identifier: z.string().trim().min(1, "Isi nomor WhatsApp atau email."),
@@ -115,8 +132,9 @@ const registerSchema = z.object({
   phone: z.string().trim().regex(/^(\+?62|0)?8[0-9\s-]{7,14}$/, "Nomor WhatsApp tidak valid. Contoh: 812 3456 7890."),
   email: z.union([z.literal(""), z.email("Format email tidak valid.")]),
   password: z.string().min(8, "Kata sandi minimal 8 karakter."),
+  confirm: z.string().min(1, "Ulangi kata sandi."),
   agree: z.literal(true, { error: "Centang persetujuan Syarat & Ketentuan dulu." }),
-});
+}).refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Kata sandi tidak sama. Ketik ulang dengan teliti." });
 
 /** 0–4: panjang ≥ 8, huruf besar+kecil, angka, simbol. */
 export function passwordStrength(p: string) {
@@ -131,7 +149,7 @@ export function passwordStrength(p: string) {
 export function RegisterForm({ next }: { next: string | null }) {
   const router = useRouter();
   const id = useId();
-  const [v, setV] = useState({ name: "", phone: "", email: "", password: "", agree: false });
+  const [v, setV] = useState({ name: "", phone: "", email: "", password: "", confirm: "", agree: false });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -149,7 +167,8 @@ export function RegisterForm({ next }: { next: string | null }) {
     setErrors({});
     setLoading(true);
     try {
-      await api("/auth/register", { method: "POST", body: { ...r.data, agree: true } });
+      const { name, phone, email, password } = r.data;
+      await api("/auth/register", { method: "POST", body: { name, phone, email, password, agree: true } });
       // Keranjang tamu digabung ke keranjang akun; kalau gagal, CartSync mencoba lagi.
       await mergeGuestCart().catch(() => undefined);
       router.replace(safeNext(next));
@@ -195,6 +214,7 @@ export function RegisterForm({ next }: { next: string | null }) {
         <p id={`${id}-ps`} className="sr-only" aria-live="polite">{strength ? `Kekuatan sandi: ${labels[strength]}` : ""}</p>
         <FieldError id={`${id}-pe`} msg={errors.password} />
       </div>
+      <ConfirmField id={`${id}-pc`} value={v.confirm} onChange={(confirm) => setV({ ...v, confirm })} password={v.password} error={errors.confirm} />
       <div>
         <label className="flex cursor-pointer items-start gap-2.5 text-[15px]">
           <input type="checkbox" checked={v.agree} onChange={(e) => setV({ ...v, agree: e.target.checked })} aria-invalid={!!errors.agree}
@@ -276,7 +296,9 @@ export function ResetForm() {
   const id = useId();
   const [token, setToken] = useState<string | null>(null);
   const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
   const [error, setError] = useState("");
+  const [error2, setError2] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   useEffect(() => {
@@ -291,7 +313,9 @@ export function ResetForm() {
   return (
     <form noValidate className="space-y-4" onSubmit={async (e) => {
       e.preventDefault();
+      setError(""); setError2("");
       if (pw.length < 8) { setError("Kata sandi minimal 8 karakter."); return; }
+      if (pw !== pw2) { setError2(pw2 ? "Kata sandi tidak sama. Ketik ulang dengan teliti." : "Ulangi kata sandi."); return; }
       setLoading(true);
       try {
         await api("/auth/reset", { method: "POST", body: { access_token: token, password: pw } });
@@ -308,6 +332,7 @@ export function ResetForm() {
         <PasswordInput id={id} value={pw} onChange={setPw} placeholder="Minimal 8 karakter" autoComplete="new-password" invalid={!!error} describedBy={`${id}-e`} />
         <FieldError id={`${id}-e`} msg={error} />
       </div>
+      <ConfirmField id={`${id}-c`} value={pw2} onChange={setPw2} password={pw} error={error2 || undefined} label="Ulangi kata sandi baru" />
       <Button type="submit" block size="lg" className="h-[52px] rounded-xl" loading={loading}>Simpan kata sandi</Button>
     </form>
   );
