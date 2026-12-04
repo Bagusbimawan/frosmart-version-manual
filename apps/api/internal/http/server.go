@@ -185,6 +185,11 @@ func (s *Server) Routes() http.Handler {
 					r.Post("/products", s.adminSaveProduct)
 					r.Put("/products/{id}", s.adminSaveProduct)
 					r.Patch("/products/{id}/visible", s.adminProductVisible)
+					r.Get("/categories", s.adminCategories)
+					r.Post("/categories", s.adminCreateCategory)
+					r.Put("/categories/order", s.adminOrderCategories)
+					r.Put("/categories/{id}", s.adminUpdateCategory)
+					r.Delete("/categories/{id}", s.adminDeleteCategory)
 				})
 				// Dapur mitra & pengajuan
 				r.Group(func(r chi.Router) {
@@ -193,6 +198,7 @@ func (s *Server) Routes() http.Handler {
 					r.Post("/kitchens", s.adminCreateKitchen)
 					r.Get("/kitchens/{id}", s.adminKitchen)
 					r.Put("/kitchens/{id}", s.adminUpdateKitchen)
+					r.Put("/kitchens/{id}/cover", s.adminKitchenCover)
 					r.Get("/kitchen-applications/{id}", s.adminApplication)
 					r.Patch("/kitchen-applications/{id}", s.adminUpdateApplication)
 					r.Post("/kitchen-applications/{id}/reject", s.adminRejectApplication)

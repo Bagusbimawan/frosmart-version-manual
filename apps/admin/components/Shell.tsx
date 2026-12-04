@@ -26,6 +26,7 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
   ] },
   { group: "Katalog & mitra", items: [
     { href: "/produk", label: "Produk", perm: "products" },
+    { href: "/kategori", label: "Kategori", perm: "products" },
     { href: "/dapur", label: "Dapur mitra", perm: "kitchens", badge: "applications" },
     { href: "/pencairan", label: "Pencairan dapur", perm: "payouts" },
   ] },

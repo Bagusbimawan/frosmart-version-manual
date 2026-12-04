@@ -348,7 +348,7 @@ func (s *Server) adminKitchen(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ok(w, map[string]any{"kitchen": k, "schedules": sched, "revenue_share_placeholder": "[SKEMA BAGI HASIL]"})
+	ok(w, map[string]any{"kitchen": k, "cover_url": s.kitchenCoverURL(r, k.CoverUploadID), "schedules": sched, "revenue_share_placeholder": "[SKEMA BAGI HASIL]"})
 }
 
 type kitchenReq struct {

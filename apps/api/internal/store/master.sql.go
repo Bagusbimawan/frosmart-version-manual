@@ -128,6 +128,55 @@ func (q *Queries) AdminGetProduct(ctx context.Context, id uuid.UUID) (Product, e
 	return i, err
 }
 
+const adminListCategoriesFull = `-- name: AdminListCategoriesFull :many
+SELECT c.id, c.name, c.slug, c.sort_order, c.image_upload_id,
+       coalesce(u.bucket || '|' || u.object_key, '')::text AS image,
+       (SELECT count(*) FROM products p WHERE p.category_id = c.id)::int AS product_count,
+       (SELECT count(*) FROM products p WHERE p.category_id = c.id AND p.status = 'tayang')::int AS live_count
+FROM categories c LEFT JOIN uploads u ON u.id = c.image_upload_id
+ORDER BY c.sort_order, c.name
+`
+
+type AdminListCategoriesFullRow struct {
+	ID            int64      `json:"id"`
+	Name          string     `json:"name"`
+	Slug          string     `json:"slug"`
+	SortOrder     int32      `json:"sort_order"`
+	ImageUploadID *uuid.UUID `json:"image_upload_id"`
+	Image         string     `json:"image"`
+	ProductCount  int32      `json:"product_count"`
+	LiveCount     int32      `json:"live_count"`
+}
+
+func (q *Queries) AdminListCategoriesFull(ctx context.Context) ([]AdminListCategoriesFullRow, error) {
+	rows, err := q.db.Query(ctx, adminListCategoriesFull)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminListCategoriesFullRow{}
+	for rows.Next() {
+		var i AdminListCategoriesFullRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Slug,
+			&i.SortOrder,
+			&i.ImageUploadID,
+			&i.Image,
+			&i.ProductCount,
+			&i.LiveCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const adminListKitchens = `-- name: AdminListKitchens :many
 
 SELECT k.id, k.name, k.slug, k.status, k.pic_name, k.pic_phone, ci.name AS city,
@@ -276,6 +325,34 @@ func (q *Queries) AdminProductImages(ctx context.Context, productID uuid.UUID) (
 	return items, nil
 }
 
+const categoryNameTaken = `-- name: CategoryNameTaken :one
+SELECT EXISTS (SELECT 1 FROM categories WHERE (lower(name) = lower($1) OR slug = $2) AND id <> $3)::bool
+`
+
+type CategoryNameTakenParams struct {
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+	ID   int64  `json:"id"`
+}
+
+func (q *Queries) CategoryNameTaken(ctx context.Context, arg CategoryNameTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, categoryNameTaken, arg.Name, arg.Slug, arg.ID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const categoryProductCount = `-- name: CategoryProductCount :one
+SELECT count(*)::int FROM products WHERE category_id = $1
+`
+
+func (q *Queries) CategoryProductCount(ctx context.Context, categoryID int64) (int32, error) {
+	row := q.db.QueryRow(ctx, categoryProductCount, categoryID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createApplication = `-- name: CreateApplication :one
 INSERT INTO kitchen_applications (kitchen_name, owner_name, phone, area, city_name, address, categories, capacity, freezer, pirt_status, halal_status, sells_on, product_count, message, photo_upload_ids)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
@@ -343,6 +420,25 @@ func (q *Queries) CreateBank(ctx context.Context, arg CreateBankParams) (int64, 
 		arg.SortOrder,
 		arg.Active,
 	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const createCategory = `-- name: CreateCategory :one
+INSERT INTO categories (name, slug, sort_order, image_upload_id)
+VALUES ($1, $2, (SELECT coalesce(max(sort_order), 0) + 1 FROM categories), $3)
+RETURNING id
+`
+
+type CreateCategoryParams struct {
+	Name          string     `json:"name"`
+	Slug          string     `json:"slug"`
+	ImageUploadID *uuid.UUID `json:"image_upload_id"`
+}
+
+func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createCategory, arg.Name, arg.Slug, arg.ImageUploadID)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -482,6 +578,18 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (C
 	var i CreateProductRow
 	err := row.Scan(&i.ID, &i.Version)
 	return i, err
+}
+
+const deleteCategory = `-- name: DeleteCategory :execrows
+DELETE FROM categories WHERE id = $1
+`
+
+func (q *Queries) DeleteCategory(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCategory, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteHoliday = `-- name: DeleteHoliday :execrows
@@ -940,6 +1048,37 @@ func (q *Queries) RequestersForKeyword(ctx context.Context, keyword string) ([]R
 	return items, nil
 }
 
+const setCategoryOrder = `-- name: SetCategoryOrder :exec
+UPDATE categories SET sort_order = $1 WHERE id = $2
+`
+
+type SetCategoryOrderParams struct {
+	SortOrder int32 `json:"sort_order"`
+	ID        int64 `json:"id"`
+}
+
+func (q *Queries) SetCategoryOrder(ctx context.Context, arg SetCategoryOrderParams) error {
+	_, err := q.db.Exec(ctx, setCategoryOrder, arg.SortOrder, arg.ID)
+	return err
+}
+
+const setKitchenCover = `-- name: SetKitchenCover :execrows
+UPDATE kitchens SET cover_upload_id = $1, updated_at = now() WHERE id = $2
+`
+
+type SetKitchenCoverParams struct {
+	CoverUploadID *uuid.UUID `json:"cover_upload_id"`
+	ID            uuid.UUID  `json:"id"`
+}
+
+func (q *Queries) SetKitchenCover(ctx context.Context, arg SetKitchenCoverParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setKitchenCover, arg.CoverUploadID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setProductStatus = `-- name: SetProductStatus :one
 UPDATE products SET status = $2, updated_at = now(), version = version + 1 WHERE id = $1 RETURNING version
 `
@@ -1038,6 +1177,30 @@ func (q *Queries) UpdateBank(ctx context.Context, arg UpdateBankParams) (int64, 
 		arg.AccountName,
 		arg.SortOrder,
 		arg.Active,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateCategory = `-- name: UpdateCategory :execrows
+UPDATE categories SET name = $1, slug = $2, image_upload_id = $3 WHERE id = $4
+`
+
+type UpdateCategoryParams struct {
+	Name          string     `json:"name"`
+	Slug          string     `json:"slug"`
+	ImageUploadID *uuid.UUID `json:"image_upload_id"`
+	ID            int64      `json:"id"`
+}
+
+func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateCategory,
+		arg.Name,
+		arg.Slug,
+		arg.ImageUploadID,
+		arg.ID,
 	)
 	if err != nil {
 		return 0, err

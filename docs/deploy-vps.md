@@ -46,7 +46,7 @@ Dari root repo di laptop (butuh `.env.production` terisi):
 ```
 bash infra/deploy.sh root@<IP_VPS>
 ```
-Skrip ini mengirim `.env.production`, memasang Docker dan firewall (port 22/80/443), menambah swap kalau RAM kecil, mengambil kode terbaru dari GitHub, membangun dan menjalankan container, lalu menjalankan seed. Untuk update berikutnya, cukup push ke GitHub dan jalankan perintah yang sama.
+Skrip ini mengirim `.env.production`, memasang Docker dan firewall (port 22/80/443), menambah swap kalau RAM kecil, mengambil kode terbaru dari GitHub, lalu membangun dan menjalankan container. **Database produksi tidak di-seed otomatis.** Hanya untuk server baru yang database-nya masih kosong, jalankan sekali `SEED=1 bash infra/deploy.sh root@<IP_VPS>` untuk membuat data dasar dan akun Pemilik. Untuk update berikutnya, cukup push ke GitHub dan jalankan perintah tanpa `SEED=1`. Kategori, gambar kategori, dan sampul dapur diatur di panel admin (menu Kategori dan Dapur mitra).
 
 ## Langkah manual
 1. Di VPS: `apt install docker.io docker-compose-plugin`. Arahkan DNS kedua domain (A/AAAA) ke IP VPS.

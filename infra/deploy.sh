@@ -5,13 +5,16 @@
 # Yang dilakukan:
 #   1. Kirim .env.production ke VPS (/opt/frosmart/.env.production, izin 600). File ini tidak ada di GitHub.
 #   2. Di VPS: pasang Docker & firewall (sekali), tambah swap kalau RAM kecil, ambil kode terbaru dari GitHub,
-#      build & jalankan container, tunggu sehat, lalu jalankan seed (idempoten).
+#      build & jalankan container, tunggu sehat.
+#   Database produksi TIDAK di-seed otomatis. Hanya untuk server baru yang DB-nya masih kosong:
+#     SEED=1 bash infra/deploy.sh root@IP_VPS   (data dasar + akun Pemilik dari SEED_ADMIN_OWNER_*)
 # SSH akan menanyakan sandi VPS kalau belum memakai SSH key.
 set -euo pipefail
 
 TARGET="${1:?Pakai: bash infra/deploy.sh root@IP_VPS}"
 REPO="${REPO:-https://github.com/Bagusbimawan/frosmart-version-manual.git}"
 BRANCH="${BRANCH:-main}"
+SEED="${SEED:-0}"
 DIR=/opt/frosmart
 
 [ -f .env.production ] || { echo ".env.production tidak ada di folder ini (jalankan dari root repo)."; exit 1; }
@@ -27,7 +30,7 @@ echo "==> Menyiapkan folder & mengirim .env.production"
 scp -o ControlPath="$CTL" -q .env.production "$TARGET:$DIR/.env.production.new"
 
 echo "==> Menjalankan deploy di VPS"
-"${SSH[@]}" "$TARGET" REPO="$REPO" BRANCH="$BRANCH" DIR="$DIR" bash -s <<'REMOTE'
+"${SSH[@]}" "$TARGET" REPO="$REPO" BRANCH="$BRANCH" DIR="$DIR" SEED="$SEED" bash -s <<'REMOTE'
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -74,8 +77,12 @@ echo "    status: ${s:-tidak diketahui}"
 # </dev/null: skrip ini dibaca dari stdin (bash -s); tanpa ini docker ikut menelan sisa skrip.
 "${COMPOSE[@]}" exec -T frosmart supervisorctl status </dev/null || true
 
-echo "--> Seed (data dasar + akun Pemilik, aman diulang)"
-"${COMPOSE[@]}" exec -T frosmart frosmart seed </dev/null 2>&1 | grep -E '"(WARN|ERROR)"|selesai|siap' || true
+if [ "$SEED" = 1 ]; then
+  echo "--> Seed (SEED=1): data dasar + akun Pemilik"
+  "${COMPOSE[@]}" exec -T frosmart frosmart seed </dev/null 2>&1 | grep -E '"(WARN|ERROR)"|selesai|siap' || true
+else
+  echo "--> Seed dilewati (database produksi tidak di-seed)"
+fi
 docker image prune -f </dev/null >/dev/null
 echo "--> Selesai. Log: cd $DIR/app && docker compose -f infra/docker-compose.prod.yml logs -f"
 REMOTE

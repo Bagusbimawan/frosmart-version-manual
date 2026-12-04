@@ -6,11 +6,12 @@ import { useEffect, useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { Button, Chip, Dialog, Empty, PlaceholderChip, SkeletonList, WaButton, cn, inputClass, useToast, type ChipTone } from "@frosmart/ui";
-import { api } from "@/lib/api-client";
+import { api, ApiError } from "@/lib/api-client";
 import { timeWIB } from "@/lib/format";
 import type { WaDraft } from "@/lib/types";
 import { useSave } from "@/lib/useSave";
 import { MobileTop } from "./Shell";
+import { ImagePicker } from "./Categories";
 import { logWa } from "./wa";
 import { withBase } from "@/lib/base-path";
 
@@ -25,6 +26,7 @@ interface KitchenDetail {
   kitchen: { id: string; name: string; pic_name: string; pic_phone: string; pickup_address: string; status: string; payout_bank: string | null; payout_account_no: string | null;
     payout_account_name: string | null; revenue_share_note: string | null; city: string };
   schedules: { weekday: number; pickup_at: string }[];
+  cover_url: string;
 }
 
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -32,6 +34,25 @@ const dmt = (iso: string) => { const d = new Date(new Date(iso).getTime() + 7 * 
 const HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 const statusChip = (s: string): [string, ChipTone] => (s === "aktif" ? ["Aktif", "success"] : s === "uji_kirim" ? ["Uji kirim", "yellow"] : ["Nonaktif", "neutral"]);
 const mask = (p: string) => { const l = "0" + p.replace(/^62/, ""); return `${l.slice(0, 4)}-xxxx-${l.slice(-4)}`; };
+
+/** Foto sampul dapur (tampil di kartu dapur & halaman dapur web pembeli). Tersimpan langsung setelah diunggah. */
+function KitchenCover({ id, url, onSaved }: { id: string; url: string; onSaved: () => void }) {
+  const toast = useToast();
+  const [preview, setPreview] = useState(url);
+  const setCover = async (uploadID: string | null, nextUrl: string) => {
+    const prev = preview;
+    setPreview(nextUrl);
+    try {
+      await api(`/kitchens/${id}/cover`, { method: "PUT", body: { upload_id: uploadID } });
+      toast({ title: uploadID ? "Foto sampul tersimpan" : "Foto sampul dihapus" });
+      onSaved();
+    } catch (e) {
+      setPreview(prev);
+      toast({ tone: "error", title: "Foto sampul belum tersimpan", description: e instanceof ApiError ? e.message : "Coba lagi." });
+    }
+  };
+  return <ImagePicker label="Foto sampul dapur" url={preview} onUploaded={(u) => void setCover(u.upload_id, u.url)} onRemove={() => void setCover(null, "")} />;
+}
 
 function KitchenPanel({ id, onSaved }: { id: string; onSaved: () => void }) {
   const fid = useId();
@@ -58,6 +79,7 @@ function KitchenPanel({ id, onSaved }: { id: string; onSaved: () => void }) {
     <section aria-label={`Dapur ${data.kitchen.name}`} className="rounded-[18px] border border-line bg-white p-5">
       <div className="flex items-center gap-3"><Image src={withBase("/brand/logo-icon.png")} alt="" width={36} height={36} className="rounded-lg" /><h2 className="text-[18px] font-bold">{data.kitchen.name}</h2></div>
       <div className="mt-4 space-y-3">
+        <KitchenCover key={data.cover_url} id={id} url={data.cover_url} onSaved={onSaved} />
         <div><label htmlFor={`${fid}-pic`} className="mb-1 block text-[14px] font-bold">PIC &amp; WhatsApp</label>
           <div className="grid grid-cols-[1fr_1.1fr] gap-2"><input id={`${fid}-pic`} value={v.pic_name} onChange={(e) => setV({ ...v, pic_name: e.target.value })} className={cn(inputClass, "h-11")} aria-label="Nama PIC" />
             <input value={v.pic_phone} inputMode="tel" onChange={(e) => setV({ ...v, pic_phone: e.target.value })} className={cn(inputClass, "h-11")} aria-label="WhatsApp PIC" /></div>

@@ -28,7 +28,7 @@ export function Toggle({ on, label, onChange, disabled }: { on: boolean; label: 
 
 function payload(p: Product, images: string[]) {
   return {
-    version: p.version, kitchen_id: p.kitchen_id, category_id: p.category_id, name: p.name, description: p.description, ingredients: p.ingredients,
+    version: p.version, kitchen_id: p.kitchen_id || null, category_id: p.category_id, name: p.name, description: p.description, ingredients: p.ingredients,
     cooking_guide: p.cooking_guide, storage_guide: p.storage_guide, price: p.price, stock: p.stock, max_per_order: p.max_per_order, net_weight: p.net_weight,
     contents: p.contents, ship_weight_grams: p.ship_weight_grams, storage_temp: p.storage_temp, shelf_life: p.shelf_life, box_size: p.box_size,
     pirt_no: p.pirt_no ?? "", halal_no: p.halal_no ?? "", status: p.status, image_upload_ids: images,
@@ -59,9 +59,11 @@ function QuickEdit({ id, list, onDone }: { id: string; list: ProductList; onDone
         <div className="grid grid-cols-2 gap-2.5">
           <div><label htmlFor={`${fid}-k`} className="mb-1 block text-[14px] font-bold">Dapur mitra</label>
             <select id={`${fid}-k`} value={p.kitchen_id} onChange={(e) => setP({ ...p, kitchen_id: e.target.value })} className={sel("h-11 w-full")}>
+              <option value="" disabled>{list.kitchens.length ? "Pilih dapur mitra" : "Belum ada dapur mitra"}</option>
               {list.kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></div>
           <div><label htmlFor={`${fid}-c`} className="mb-1 block text-[14px] font-bold">Kategori</label>
             <select id={`${fid}-c`} value={p.category_id} onChange={(e) => setP({ ...p, category_id: Number(e.target.value) })} className={sel("h-11 w-full")}>
+              <option value={0} disabled>{list.categories.length ? "Pilih kategori" : "Belum ada kategori"}</option>
               {list.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
           <div><label htmlFor={`${fid}-p`} className="mb-1 block text-[14px] font-bold">Harga jual</label>
             <input id={`${fid}-p`} inputMode="numeric" value={dotted(p.price)} onChange={(e) => setP({ ...p, price: Number(digits(e.target.value)) })} className={cn(inputClass, "h-11")} /><E k="price" /></div>
@@ -123,7 +125,7 @@ export function Products() {
           <label htmlFor={sid} className="sr-only">Cari produk</label>
           <input id={sid} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama produk" className={cn(inputClass, "h-12 sm:w-[260px]")} />
           <label htmlFor={`${sid}-k`} className="sr-only">Dapur</label>
-          <select id={`${sid}-k`} value={kitchen} onChange={(e) => { setKitchen(e.target.value); setPick(""); }} className={sel("w-auto")}>
+          <select id={`${sid}-k`} value={kitchen} onChange={(e) => { setKitchen(e.target.value); setPick(""); }} className={sel("w-full sm:w-[220px]")}>
             <option value="">Semua dapur</option>{data?.kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
           </select>
         </div>
@@ -260,9 +262,19 @@ export function ProductForm({ id }: { id?: string }) {
               <h2 className="text-[17px] font-bold">Info dasar</h2>
               <div><L h={`${fid}-n`}>Nama produk</L><input id={`${fid}-n`} value={p.name} maxLength={60} onChange={(e) => set("name", e.target.value)} className={cn(inputClass, "h-12")} {...inv("name")} />
                 {errors.name ? <E k="name" /> : <p className="mt-1.5 text-[13px] text-muted">Tulis jenis, varian, dan isi. Maks. 60 karakter.</p>}</div>
-              <div className="flex flex-wrap gap-4">
-                <div><L h={`${fid}-k`}>Dapur mitra</L><select id={`${fid}-k`} value={p.kitchen_id} onChange={(e) => set("kitchen_id", e.target.value)} className={sel("w-auto")}>{list?.kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></div>
-                <div><L h={`${fid}-c`}>Kategori</L><select id={`${fid}-c`} value={p.category_id} onChange={(e) => set("category_id", Number(e.target.value))} className={sel("w-auto")}>{list?.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><L h={`${fid}-k`}>Dapur mitra</L>
+                  <select id={`${fid}-k`} value={p.kitchen_id} onChange={(e) => set("kitchen_id", e.target.value)} className={sel("w-full")} {...inv("kitchen_id")}>
+                    <option value="" disabled>{list && !list.kitchens.length ? "Belum ada dapur mitra" : "Pilih dapur mitra"}</option>
+                    {list?.kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
+                  {errors.kitchen_id ? <E k="kitchen_id" /> : list && !list.kitchens.length
+                    ? <p className="mt-1.5 text-[13px] text-warn">Tambahkan dapur dulu di <Link href="/dapur" className="font-bold underline">Dapur mitra</Link>.</p> : null}</div>
+                <div><L h={`${fid}-c`}>Kategori</L>
+                  <select id={`${fid}-c`} value={p.category_id} onChange={(e) => set("category_id", Number(e.target.value))} className={sel("w-full")} {...inv("category_id")}>
+                    <option value={0} disabled>{list && !list.categories.length ? "Belum ada kategori" : "Pilih kategori"}</option>
+                    {list?.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+                  {errors.category_id ? <E k="category_id" /> : list && !list.categories.length
+                    ? <p className="mt-1.5 text-[13px] text-warn">Tambahkan kategori dulu di <Link href="/kategori" className="font-bold underline">Kategori</Link>.</p> : null}</div>
               </div>
               <div><L h={`${fid}-d`}>Deskripsi</L><textarea id={`${fid}-d`} rows={3} value={p.description} onChange={(e) => set("description", e.target.value)} className={cn(inputClass, "h-auto py-2.5")} {...inv("description")} /><E k="description" /></div>
               <div className="grid gap-4 md:grid-cols-2">
@@ -286,9 +298,9 @@ export function ProductForm({ id }: { id?: string }) {
                 <div><L h={`${fid}-o`}>Isi</L><input id={`${fid}-o`} value={p.contents} placeholder="20 pcs" onChange={(e) => set("contents", e.target.value)} className={cn(inputClass, "h-12")} /></div>
                 <div><L h={`${fid}-sw`}>Berat kirim (dengan kemasan)</L><input id={`${fid}-sw`} value={weightS} placeholder="0,6 kg" onChange={(e) => setWeightS(e.target.value)} className={cn(inputClass, "h-12")} {...inv("ship_weight_grams")} />
                   {errors.ship_weight_grams ? <E k="ship_weight_grams" /> : <p className="mt-1.5 text-[13px] text-muted">Dipakai untuk hitung ongkir.</p>}</div>
-                <div><L h={`${fid}-st`}>Suhu simpan</L><select id={`${fid}-st`} value={p.storage_temp} onChange={(e) => set("storage_temp", e.target.value)} className={sel("w-auto")}>{["−18 °C", "−20 °C", "−22 °C"].map((t) => <option key={t}>{t}</option>)}</select></div>
+                <div><L h={`${fid}-st`}>Suhu simpan</L><select id={`${fid}-st`} value={p.storage_temp} onChange={(e) => set("storage_temp", e.target.value)} className={sel("w-full")}>{["−18 °C", "−20 °C", "−22 °C"].map((t) => <option key={t}>{t}</option>)}</select></div>
                 <div><L h={`${fid}-sl`}>Masa simpan di freezer</L><input id={`${fid}-sl`} value={p.shelf_life} onChange={(e) => set("shelf_life", e.target.value)} className={cn(inputClass, "h-12")} /></div>
-                <div><L h={`${fid}-bx`}>Ukuran box</L><select id={`${fid}-bx`} value={p.box_size} onChange={(e) => set("box_size", e.target.value)} className={sel("w-auto")}><option value="kecil">Kecil (≤ 3 kg)</option><option value="sedang">Sedang (≤ 6 kg)</option><option value="besar">Besar (≤ 10 kg)</option></select></div>
+                <div><L h={`${fid}-bx`}>Ukuran box</L><select id={`${fid}-bx`} value={p.box_size} onChange={(e) => set("box_size", e.target.value)} className={sel("w-full")}><option value="kecil">Kecil (≤ 3 kg)</option><option value="sedang">Sedang (≤ 6 kg)</option><option value="besar">Besar (≤ 10 kg)</option></select></div>
               </div>
             </section>
             <section className={card}>

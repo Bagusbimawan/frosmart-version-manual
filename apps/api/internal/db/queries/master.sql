@@ -166,3 +166,34 @@ WHERE lower(trim(regexp_replace(keyword, '^Stok habis: ', ''))) = $1 AND status 
 -- name: RequestersForKeyword :many
 SELECT DISTINCT u.id, u.name, u.phone FROM product_requests r JOIN users u ON u.id = r.user_id
 WHERE lower(trim(regexp_replace(r.keyword, '^Stok habis: ', ''))) = $1 AND u.status = 'aktif';
+
+-- name: AdminListCategoriesFull :many
+SELECT c.id, c.name, c.slug, c.sort_order, c.image_upload_id,
+       coalesce(u.bucket || '|' || u.object_key, '')::text AS image,
+       (SELECT count(*) FROM products p WHERE p.category_id = c.id)::int AS product_count,
+       (SELECT count(*) FROM products p WHERE p.category_id = c.id AND p.status = 'tayang')::int AS live_count
+FROM categories c LEFT JOIN uploads u ON u.id = c.image_upload_id
+ORDER BY c.sort_order, c.name;
+
+-- name: CategoryNameTaken :one
+SELECT EXISTS (SELECT 1 FROM categories WHERE (lower(name) = lower(@name) OR slug = @slug) AND id <> @id)::bool;
+
+-- name: CreateCategory :one
+INSERT INTO categories (name, slug, sort_order, image_upload_id)
+VALUES (@name, @slug, (SELECT coalesce(max(sort_order), 0) + 1 FROM categories), @image_upload_id)
+RETURNING id;
+
+-- name: UpdateCategory :execrows
+UPDATE categories SET name = @name, slug = @slug, image_upload_id = @image_upload_id WHERE id = @id;
+
+-- name: SetCategoryOrder :exec
+UPDATE categories SET sort_order = @sort_order WHERE id = @id;
+
+-- name: CategoryProductCount :one
+SELECT count(*)::int FROM products WHERE category_id = $1;
+
+-- name: DeleteCategory :execrows
+DELETE FROM categories WHERE id = $1;
+
+-- name: SetKitchenCover :execrows
+UPDATE kitchens SET cover_upload_id = @cover_upload_id, updated_at = now() WHERE id = @id;
