@@ -13,7 +13,7 @@ import { withBase } from "@/lib/base-path";
 
 const PH = ({ v }: { v: string }) => (v.startsWith("[") ? <PlaceholderChip>{v}</PlaceholderChip> : <>{v}</>);
 const TEMPLATE_LABELS: Record<string, string> = {
-  pembayaran_diterima: "Pesan WhatsApp saat pembayaran diterima", bukti_ditolak: "Bukti transfer ditolak", pengingat_bayar: "Pengingat bayar",
+  pembayaran_diterima: "Pembayaran diterima", bukti_ditolak: "Bukti transfer ditolak", pengingat_bayar: "Pengingat bayar",
   dikirim: "Info resi / dikirim", refund_selesai: "Refund selesai", pesanan_dibatalkan: "Pesanan dibatalkan", pencairan_dapur: "Pencairan dapur", pengajuan_ditolak: "Penolakan pengajuan dapur",
 };
 
@@ -247,7 +247,7 @@ export function ShippingSettings({ tab }: { tab: string }) {
                 <span className="mt-1 block text-[12px] font-normal text-muted">Tujuan dengan perkiraan lebih lama otomatis nonaktif agar produk tetap beku.</span></label>
               <label className="block text-[14px] font-bold">Ice gel per box
                 <select value={`${rules.ice_gel_many}-${rules.ice_gel_few}-${rules.ice_gel_threshold_minutes}`} onChange={(e) => { const [m, f, t] = e.target.value.split("-").map(Number); setRules({ ...rules, ice_gel_many: m!, ice_gel_few: f!, ice_gel_threshold_minutes: t! }); }} className={cn(inputClass, "mt-1 h-12")}>
-                  <option value="3-2-120">3 pak untuk &gt; 2 jam, 2 pak untuk ≤ 2 jam</option><option value="4-2-120">4 pak untuk &gt; 2 jam, 2 pak untuk ≤ 2 jam</option><option value="3-3-120">Selalu 3 pak</option></select></label>
+                  <option value="3-2-120">3 pak (&gt; 2 jam) · 2 pak (≤ 2 jam)</option><option value="4-2-120">4 pak (&gt; 2 jam) · 2 pak (≤ 2 jam)</option><option value="3-3-120">Selalu 3 pak</option></select></label>
               <Button className="h-11" loading={busy} onClick={async () => { if (await save("/shipping/rules", "PUT", { rules, pickup_buffer_minutes: buffer }, "Aturan ongkir tersimpan")) refresh(); }}>Simpan aturan</Button>
             </section>
           </div>

@@ -56,7 +56,7 @@ function QuickEdit({ id, list, onDone }: { id: string; list: ProductList; onDone
       <div className="mt-3 space-y-3">
         <div><label htmlFor={`${fid}-n`} className="mb-1 block text-[14px] font-bold">Nama produk</label>
           <input id={`${fid}-n`} value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} className={cn(inputClass, "h-11")} /><E k="name" /></div>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid gap-2.5">
           <div><label htmlFor={`${fid}-k`} className="mb-1 block text-[14px] font-bold">Dapur mitra</label>
             <select id={`${fid}-k`} value={p.kitchen_id} onChange={(e) => setP({ ...p, kitchen_id: e.target.value })} className={sel("h-11 w-full")}>
               <option value="" disabled>{list.kitchens.length ? "Pilih dapur mitra" : "Belum ada dapur mitra"}</option>
