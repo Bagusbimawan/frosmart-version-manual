@@ -84,7 +84,7 @@ function Now({ d }: { d: D }) {
       return box("border-[#bfe5cd] bg-[#f3fbf6]", <>
         {h("Pembayaran diterima, pesanan diteruskan ke dapur")}
         <p className="mt-2 text-[15px]">Dana {rupiah(p.total_transfer)} sudah masuk. Tim Frosmart sedang menjadwalkan jemput dengan kurir berpendingin.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {ships.map((s) => (
             <div key={s.seq} className="rounded-xl border border-line bg-white px-4 py-3">
               <p className="text-[13px] text-muted">Kiriman {s.seq} · {s.kitchen_name}</p>
@@ -111,7 +111,7 @@ function Now({ d }: { d: D }) {
       const jemput = s.temps.find((t) => t.stage === "jemput");
       return box("border-[#c7dceb] bg-[#f2f8fb]", <>
         {h(`Kiriman ${s.seq} sedang diantar`)}
-        <dl className="mt-3 grid gap-3 sm:grid-cols-4">
+        <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
           <div><dt className="text-[13px] text-muted">No. resi</dt><dd className="font-mono font-semibold">{s.tracking_no ?? <PlaceholderChip>[BELUM ADA]</PlaceholderChip>}</dd></div>
           <div><dt className="text-[13px] text-muted">Kurir</dt><dd className="font-bold">{s.courier_name ?? "—"}{s.courier_phone ? ` · ${maskPhone(s.courier_phone)}` : ""}</dd></div>
           <div><dt className="text-[13px] text-muted">Perkiraan tiba</dt><dd className="font-bold">{s.eta_text || "—"}</dd></div>
@@ -297,7 +297,7 @@ export function OrderDetailView({ d }: { d: D }) {
     <>
       <MobileBackHeader title="Detail pesanan" backHref="/pesanan"
         right={<a href={waHelp(p.order_no)} target="_blank" rel="noopener noreferrer" className="px-3 text-[15px] font-bold text-purple">Bantuan</a>} />
-      <div className={cn("mx-auto max-w-[1280px] px-4 pt-4 sm:px-6 sm:pb-16 sm:pt-8 lg:px-0", mobileBar ? "pb-28" : "pb-10")}>
+      <div className={cn("mx-auto max-w-[1280px] px-4 pt-4 sm:px-6 sm:pb-16 sm:pt-8 min-[1328px]:px-0", mobileBar ? "pb-28" : "pb-10")}>
         <nav aria-label="Lokasi" className="hidden text-[14px] text-muted sm:block"><Link href="/pesanan" className="font-bold text-purple">Pesanan saya</Link> / {p.order_no}</nav>
         <div className="flex flex-wrap items-center gap-3 sm:mt-2">
           <h1 className="num text-[16px] font-semibold sm:hidden">{p.order_no}</h1>
@@ -314,7 +314,7 @@ export function OrderDetailView({ d }: { d: D }) {
           </p>
         </div>
 
-        <div className="mt-4 grid items-start gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[1fr_320px]">
+        <div className="mt-4 grid grid-cols-1 items-start gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[1fr_320px]">
           <div className="min-w-0 space-y-4 sm:space-y-5">
             <Now d={d} />
             {d.complaints.length ? <Complaints d={d} /> : null}

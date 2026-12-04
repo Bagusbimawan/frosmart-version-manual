@@ -71,7 +71,7 @@ export function AddressBook({ addresses, cities, next }: { addresses: Address[];
     <div className="space-y-4 px-4 py-4 sm:space-y-5 sm:px-0 sm:py-0">
       <h1 className="font-heading hidden text-[34px] sm:block">Buku alamat</h1>
       {addresses.length > 0 ? (
-        <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           {addresses.map((a) => (
             <li key={a.id} className={cn("rounded-2xl border bg-white p-4", a.is_default ? "border-2 border-purple" : "border-line")}>
               <div className="flex items-center gap-2">
@@ -93,7 +93,7 @@ export function AddressBook({ addresses, cities, next }: { addresses: Address[];
 
       <form ref={formRef} onSubmit={save} noValidate className="scroll-mt-20 rounded-2xl border border-line bg-white p-5">
         <h2 className="text-[17px] font-bold">{editing ? "Ubah alamat" : "Tambah alamat"}</h2>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor={`${id}-l`} className="mb-1.5 block text-sm font-bold">Label</label>
             <input id={`${id}-l`} value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })} placeholder="Rumah, kantor, kos…" className={inputClass} {...fe("label")} />

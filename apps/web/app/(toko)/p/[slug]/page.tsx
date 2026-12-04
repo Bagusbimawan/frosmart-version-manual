@@ -58,7 +58,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <>
       <MobileBackHeader title={p.name} showCart />
-      <div className="mx-auto max-w-[1280px] sm:px-6 sm:pt-6 lg:px-0">
+      <div className="mx-auto max-w-[1280px] sm:px-6 sm:pt-6 min-[1328px]:px-0">
         <nav aria-label="Breadcrumb" className="mb-5 hidden text-sm sm:block">
           <Link href="/" className="font-bold text-purple hover:underline">Belanja</Link>
           <span className="text-muted"> / </span>
@@ -113,7 +113,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
         </div>
 
-        <div className="mt-4 grid gap-4 px-4 sm:mt-8 sm:grid-cols-[1.25fr_1fr] sm:gap-6 sm:px-0">
+        <div className="mt-4 grid grid-cols-1 gap-4 px-4 sm:mt-8 sm:grid-cols-[1.25fr_1fr] sm:gap-6 sm:px-0">
           {about}
           <ReviewsCard title="Ulasan pembeli" summary={p.reviews} allHref={`/ulasan?product=${p.slug}`} hideTitleOnMobile />
         </div>

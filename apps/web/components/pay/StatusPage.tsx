@@ -142,7 +142,7 @@ export function StatusPage({ p }: { p: Payment }) {
   return (
     <>
       <MobileTop orderNo={p.order_no} />
-      <div className="mx-auto max-w-[880px] px-4 pb-12 pt-5 sm:px-6 sm:pt-12 lg:px-0">
+      <div className="mx-auto max-w-[880px] px-4 pb-12 pt-5 sm:px-6 sm:pt-12 min-[928px]:px-0">
         <p className="num mb-3 hidden text-[14px] font-semibold text-muted sm:block">{p.order_no}</p>
         <section className={cn("rounded-[20px] border bg-white p-5 sm:p-8", rejected ? "border-[#f1cfb4]" : "border-line")}>
           {rejected ? <Rejected p={p} /> : <Waiting p={p} />}

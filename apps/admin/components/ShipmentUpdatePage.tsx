@@ -18,8 +18,8 @@ export function ShipmentUpdatePage({ orderNo, seq }: { orderNo: string; seq: num
         <Empty className="m-4 rounded-2xl border border-line bg-white" title="Kiriman tidak ditemukan" description={error instanceof ApiError ? error.message : ""} />
       ) : (
         <>
-          <div className="sm:hidden"><ShipmentForm d={data} s={s} mobile /></div>
-          <div className="hidden px-8 py-7 sm:block"><ShipmentForm d={data} s={s} /></div>
+          <div className="lg:hidden"><ShipmentForm d={data} s={s} mobile /></div>
+          <div className="hidden px-8 py-7 lg:block"><ShipmentForm d={data} s={s} /></div>
         </>
       )}
     </>

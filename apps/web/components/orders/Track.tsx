@@ -49,7 +49,7 @@ function Moving({ s, d, total }: { s: ShipmentView; d: OrderDetail; total: numbe
         <h2 className="font-bold sm:text-[16px]"><span className="label-mono mr-2 hidden text-muted sm:inline">Kiriman {s.seq}/{total}</span>{s.kitchen_name}</h2>
         <Chip tone={tone}>{label}</Chip>
       </header>
-      <div className="grid gap-5 px-5 py-4 sm:grid-cols-[1fr_310px]">
+      <div className="grid grid-cols-1 gap-5 px-5 py-4 sm:grid-cols-[1fr_310px]">
         <div className="min-w-0">
           <dl className="grid grid-cols-[110px_1fr] gap-y-1.5 text-[15px]">
             <dt className="text-muted">Pengiriman</dt><dd className="font-bold">{s.method_label}</dd>
@@ -128,7 +128,7 @@ export function TrackView({ d }: { d: OrderDetail }) {
   return (
     <>
       <MobileBackHeader backHref={`/pesanan/${p.order_no}`} title={<span className="block leading-tight">Detail pesanan<span className="num block text-[12px] font-semibold text-muted">{p.order_no}</span></span>} />
-      <div className={cn("mx-auto max-w-[1280px] px-4 pt-4 sm:px-6 sm:pb-16 sm:pt-8 lg:px-0", first ? "pb-28" : "pb-10")}>
+      <div className={cn("mx-auto max-w-[1280px] px-4 pt-4 sm:px-6 sm:pb-16 sm:pt-8 min-[1328px]:px-0", first ? "pb-28" : "pb-10")}>
         <nav aria-label="Lokasi" className="hidden text-[14px] text-muted sm:block">
           <Link href="/pesanan" className="hover:underline">Pesanan saya</Link> / <Link href={`/pesanan/${p.order_no}`} className="font-bold text-ink hover:underline">{p.order_no}</Link>
         </nav>
@@ -140,7 +140,7 @@ export function TrackView({ d }: { d: OrderDetail }) {
           <Truck size={22} aria-hidden />
           <div><h1 className="font-bold">{moving ? "Sedang dikirim" : title}</h1><p className="text-[13px]">{sub}</p></div>
         </div>
-        <div className="mt-4 grid items-start gap-4 sm:mt-6 sm:gap-5 lg:grid-cols-[1fr_340px]">
+        <div className="mt-4 grid grid-cols-1 items-start gap-4 sm:mt-6 sm:gap-5 lg:grid-cols-[1fr_340px]">
           <div className="min-w-0 space-y-4 sm:space-y-5">
             {ships.map((s) => (["dikirim", "diterima", "selesai", "bermasalah"].includes(s.status) ? <Moving key={s.seq} s={s} d={d} total={ships.length} /> : <Waiting key={s.seq} s={s} total={ships.length} />))}
           </div>

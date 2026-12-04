@@ -161,7 +161,7 @@ export function OrderList({ data, tab, q, unread }: { data: MyOrders; tab: strin
   return (
     <>
       <MobileBackHeader title="Pesanan saya" backHref="/akun" right={<BellButton count={unread} />} />
-      <div className="mx-auto max-w-[1280px] px-4 pb-24 pt-4 sm:px-6 sm:pb-16 sm:pt-12 lg:px-0">
+      <div className="mx-auto max-w-[1280px] px-4 pb-24 pt-4 sm:px-6 sm:pb-16 sm:pt-12 min-[1328px]:px-0">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="hidden sm:block">
             <h1 className="font-heading text-[40px] leading-none">Pesanan saya</h1>

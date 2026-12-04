@@ -28,7 +28,7 @@ export default async function CariPage({ searchParams }: { searchParams: Promise
     const suggest = await apiGet<Suggest>("/search/suggest?q=");
     return (
       <MobileSearch initialQuery="">
-        <div className="mx-auto hidden max-w-[1280px] px-6 pt-8 sm:block lg:px-0">
+        <div className="mx-auto hidden max-w-[1280px] px-6 pt-8 sm:block min-[1328px]:px-0">
           <h1 className="font-heading text-[34px]">Cari produk</h1>
           <p className="mt-1 text-muted">Ketik nama produk di kolom cari, atau pilih yang populer minggu ini.</p>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -121,7 +121,7 @@ export default async function CariPage({ searchParams }: { searchParams: Promise
 
   return (
     <MobileSearch initialQuery={q}>
-      <div className="mx-auto max-w-[1280px] sm:px-6 sm:pt-8 lg:px-0">{content}</div>
+      <div className="mx-auto max-w-[1280px] sm:px-6 sm:pt-8 min-[1328px]:px-0">{content}</div>
     </MobileSearch>
   );
 }

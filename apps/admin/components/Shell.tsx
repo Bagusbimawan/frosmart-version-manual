@@ -87,7 +87,7 @@ function Sidebar({ me }: { me: AdminMe }) {
   const badges = useBadges();
   const logout = useLogout();
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[240px] flex-col bg-ink text-white sm:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[240px] flex-col bg-ink text-white lg:flex">
       <div className="px-[22px] pb-4 pt-5">
         <Link href="/" aria-label="Dashboard admin">
           <Image src={withBase("/brand/logo-full-white.png")} alt="Frosmart" width={129} height={32} priority className="h-8 w-auto" />
@@ -148,7 +148,7 @@ function BottomNav({ me }: { me: AdminMe }) {
     { href: "/lainnya", label: "Lainnya", perm: "dashboard", match: (p) => p === "/lainnya" || !["/", ...middle.map((m) => m.href)].some((h) => (h === "/" ? p === "/" : p.startsWith(h))) }];
   if (hidden) return null;
   return (
-    <nav aria-label="Menu admin" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
+    <nav aria-label="Menu admin" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
       {items.map((n) => {
         const active = isActive(n, path);
         const count = n.badge && badges ? badges[n.badge] : 0;
@@ -170,7 +170,7 @@ export function MobileTop({ title, back, right }: { title?: React.ReactNode; bac
   const router = useRouter();
   const logout = useLogout();
   return (
-    <header className="sticky top-0 z-20 flex h-[58px] items-center gap-2 bg-ink px-3 text-white sm:hidden">
+    <header className="sticky top-0 z-20 flex h-[58px] items-center gap-2 bg-ink px-3 text-white lg:hidden">
       {back ? (
         <button type="button" aria-label="Kembali" onClick={() => (window.history.length > 1 ? router.back() : router.push(back))} className="grid size-10 place-items-center rounded-full hover:bg-white/10">
           <ChevronLeft size={22} aria-hidden />
@@ -200,7 +200,7 @@ export function Shell({ me, children }: { me: AdminMe; children: React.ReactNode
     <MeCtx.Provider value={me}>
       <a href="#konten" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-bold">Lewati ke konten</a>
       <Sidebar me={me} />
-      <main id="konten" className="min-h-dvh pb-24 sm:pb-10 sm:pl-[240px]">{children}</main>
+      <main id="konten" className="min-h-dvh pb-24 lg:pb-10 lg:pl-[240px]">{children}</main>
       <BottomNav me={me} />
       <SessionGuard />
     </MeCtx.Provider>

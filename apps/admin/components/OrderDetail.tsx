@@ -60,8 +60,8 @@ function ShipCard({ s, orderNo }: { s: ShipmentView; orderNo: string }) {
         <h2 className="text-[17px] font-bold">{s.kitchen_name}</h2>
         <Chip tone={tone}>{label}</Chip>
         <Link href={`/pesanan?pilih=${orderNo}/${s.seq}&tab=${s.status === "menunggu_jadwal" ? "perlu_kurir" : s.status === "bermasalah" ? "dikirim" : s.status}`}
-          className="ml-auto hidden text-[15px] font-bold text-purple hover:underline sm:block">Ubah pengiriman</Link>
-        <Link href={`/pesanan/${orderNo}/kiriman/${s.seq}`} className="ml-auto text-[15px] font-bold text-purple sm:hidden">Ubah</Link>
+          className="ml-auto hidden text-[15px] font-bold text-purple hover:underline lg:block">Ubah pengiriman</Link>
+        <Link href={`/pesanan/${orderNo}/kiriman/${s.seq}`} className="ml-auto text-[15px] font-bold text-purple lg:hidden">Ubah</Link>
       </header>
       <ul className="mt-3 space-y-2">
         {s.items.map((it, i) => (
@@ -195,9 +195,9 @@ export function OrderDetailAdmin({ orderNo }: { orderNo: string }) {
     <>
       <MobileTop back="/pesanan" title={o.order_no} />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
-        <nav aria-label="Lokasi" className="hidden text-[14px] text-muted sm:block"><Link href="/pesanan" className="font-bold text-purple">Pesanan &amp; pengiriman</Link> / {o.order_no}</nav>
+        <nav aria-label="Lokasi" className="hidden text-[14px] text-muted lg:block"><Link href="/pesanan" className="font-bold text-purple">Pesanan &amp; pengiriman</Link> / {o.order_no}</nav>
         <div className="flex flex-wrap items-center gap-3 sm:mt-2">
-          <h1 className="font-heading hidden text-[34px] leading-none sm:block">{o.order_no}</h1>
+          <h1 className="font-heading hidden text-[34px] leading-none lg:block">{o.order_no}</h1>
           <Chip tone={tone}>{chip}</Chip>
           <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
             <WaButton phone={d.buyer.phone} text={d.wa_update.text} editable recipientName={d.buyer.name}
@@ -206,7 +206,7 @@ export function OrderDetailAdmin({ orderNo }: { orderNo: string }) {
             {canCancel ? <button type="button" onClick={() => setCancel(true)} className="h-11 rounded-[11px] border border-danger/40 bg-white px-4 font-bold text-danger hover:bg-danger-soft">Batalkan pesanan</button> : null}
           </div>
         </div>
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_340px]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_340px]">
           <div className="min-w-0 space-y-4">
             {o.cancelled_reason ? <p className="rounded-xl bg-warn-soft px-4 py-3 text-warn">Dibatalkan: {o.cancelled_reason}.{d.refunds.length ? ` Refund ${rupiah(d.refunds[0]!.amount)} · ${d.refunds[0]!.status === "ditransfer" ? "sudah ditransfer" : "menunggu transfer"}.` : ""}</p> : null}
             {d.shipments.map((s) => <ShipCard key={s.seq} s={s} orderNo={o.order_no} />)}

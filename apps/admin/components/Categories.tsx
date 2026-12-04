@@ -147,7 +147,7 @@ export function Categories() {
       <MobileTop back="/lainnya" title="Kategori" />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading mr-auto hidden text-[36px] leading-none sm:block">Kategori</h1>
+          <h1 className="font-heading mr-auto hidden text-[36px] leading-none lg:block">Kategori</h1>
           <Button onClick={() => setEdit("new")}>+ Tambah kategori</Button>
         </div>
         <p className="mt-3 max-w-[680px] text-[15px] text-muted">

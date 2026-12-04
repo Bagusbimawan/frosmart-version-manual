@@ -65,11 +65,11 @@ export function DesktopHeader({ user, variant }: { user: HeaderUser | null; vari
   const flow = variant === "flow";
   return (
     <header className="sticky top-0 z-30 hidden border-b border-line bg-white sm:block">
-      <div className="mx-auto flex h-[72px] max-w-[1280px] items-center gap-8 px-6 lg:px-0">
+      <div className="mx-auto flex h-[72px] max-w-[1280px] items-center gap-4 px-6 lg:gap-8 min-[1328px]:px-0">
         <Link href="/" aria-label="Frosmart, ke beranda" className="shrink-0">
-          <Image src="/brand/logo-full.png" alt="Frosmart" width={161} height={40} priority className="h-10 w-auto" />
+          <Image src="/brand/logo-full.png" alt="Frosmart" width={161} height={40} priority className="h-8 w-auto lg:h-10" />
         </Link>
-        <nav aria-label="Utama" className="flex items-center gap-6">
+        <nav aria-label="Utama" className="flex shrink-0 items-center gap-4 lg:gap-6">
           {NAV.map((n) => {
             const active = n.match(path);
             return (
@@ -81,17 +81,17 @@ export function DesktopHeader({ user, variant }: { user: HeaderUser | null; vari
           })}
         </nav>
         {flow ? null : (
-          <div className="max-w-[460px] flex-1">
+          <div className="min-w-0 max-w-[460px] flex-1">
             <SearchBox />
           </div>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {flow || !user ? null : <BellButton count={user.unread} />}
           {flow && (path === "/keranjang" || path.startsWith("/bayar")) ? null : <CartButton />}
           {user ? (
-            <Link href="/akun" className="ml-2 flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 hover:bg-bg">
+            <Link href="/akun" aria-label={`Akun ${user.name}`} className="ml-1 flex items-center gap-2.5 rounded-full p-1 hover:bg-bg lg:ml-2 lg:pr-2">
               <span className="grid size-9 place-items-center rounded-full bg-purple-soft text-sm font-bold text-purple">{initials(user.name)}</span>
-              <span className="whitespace-nowrap text-[15px] font-bold">{shortName(user.name)}</span>
+              <span className="hidden whitespace-nowrap text-[15px] font-bold lg:inline">{shortName(user.name)}</span>
             </Link>
           ) : (
             <Link href="/masuk" className="ml-2 rounded-[11px] border border-ink/80 px-4 py-2 text-sm font-bold hover:bg-bg">Masuk</Link>
@@ -183,7 +183,7 @@ export function TabBar() {
 export function Footer() {
   return (
     <footer className="mt-16 hidden bg-ink text-white sm:block">
-      <div className="mx-auto flex max-w-[1280px] items-center gap-6 px-6 py-8 lg:px-0">
+      <div className="mx-auto flex max-w-[1280px] items-center gap-6 px-6 py-8 min-[1328px]:px-0">
         <Image src="/brand/logo-full-white.png" alt="Frosmart" width={113} height={28} className="h-7 w-auto" />
         <p className="text-sm text-white/75">Frozen food dari dapur UMKM · pengiriman berpendingin Jabodetabek</p>
         <a href={`https://wa.me/${FROSMART_WA}`} target="_blank" rel="noopener noreferrer" className="ml-auto text-sm font-bold hover:underline">

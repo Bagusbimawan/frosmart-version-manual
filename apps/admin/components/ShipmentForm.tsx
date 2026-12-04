@@ -277,7 +277,7 @@ export function ShipmentForm({ d, s, mobile, onSaved }: { d: AdminOrder; s: Ship
         {conflictBox}
         {!editable ? <p className="rounded-xl bg-bg px-4 py-3 text-[14px] text-muted">Kiriman ini {s.status === "selesai" ? "sudah selesai" : s.status === "dibatalkan" ? "dibatalkan" : "belum bisa diatur (pembayaran belum diterima)"}. Data hanya bisa dilihat.</p> : null}
         <div><p className="mb-2 text-[15px] font-bold">Status kiriman</p>{statusTabs}</div>
-        <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
           <div><label htmlFor={`${id}-m`} className="mb-1.5 block text-[15px] font-bold">Jenis pengiriman</label>
             <select id={`${id}-m`} value={v.method} disabled={!editable} onChange={(e) => setV({ ...v, method: e.target.value })} className={sel}>
               <option value="mitra_logistik">Mitra logistik berpendingin</option>
@@ -297,7 +297,7 @@ export function ShipmentForm({ d, s, mobile, onSaved }: { d: AdminOrder; s: Ship
         </div>
         <div>
           <p className="mb-2 text-[15px] font-bold">Catatan suhu</p>
-          <div className="grid gap-3 md:grid-cols-3">{tempBox("jemput", "Pickup")}{tempBox("perjalanan", "Perjalanan")}{tempBox("tiba", "Diterima")}</div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">{tempBox("jemput", "Pickup")}{tempBox("perjalanan", "Perjalanan")}{tempBox("tiba", "Diterima")}</div>
           <p className="mt-2 text-[13px] text-muted">Suhu di atas −15 °C ditandai merah dan muncul di dashboard.</p>
         </div>
         <div>

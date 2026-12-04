@@ -93,7 +93,7 @@ export function Dashboard({ initial }: { initial: D }) {
     <>
       <MobileTop />
       {/* Mobile (AM1) */}
-      <div className="space-y-3 px-4 py-4 sm:hidden">
+      <div className="space-y-3 px-4 py-4 lg:hidden">
         <p className="label-mono text-[12px] text-muted">{weekdayDateUpper(now)} · {timeWIB(now)}</p>
         <h1 className="font-heading text-[30px] leading-none">{greet(now)}, {me.name.split(" ")[0]}</h1>
         <div className="grid grid-cols-2 gap-3 pt-1">
@@ -125,10 +125,10 @@ export function Dashboard({ initial }: { initial: D }) {
       </div>
 
       {/* Desktop (A1) */}
-      <div className="hidden px-8 py-7 sm:block">
+      <div className="hidden px-8 py-7 lg:block">
         <p className="text-[15px] text-muted">{dayLong(now)}</p>
         <h1 className="font-heading text-[36px] leading-tight">Yang perlu dikerjakan hari ini</h1>
-        <div className="mt-5 grid gap-4 lg:grid-cols-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-4 sm:grid-cols-2">
           <StatCard dark label="Menunggu verifikasi" value={d.verify_waiting}
             sub={d.verify_waiting ? `Paling lama ${minutesText(d.verify_oldest_minutes, true)}` : "Semua sudah dicek"} href={d.verify_waiting ? "/verifikasi" : undefined} />
           <StatCard label="Perlu dipesankan kurir" value={d.need_courier}
@@ -136,7 +136,7 @@ export function Dashboard({ initial }: { initial: D }) {
           <StatCard label="Dalam pengiriman" value={d.in_transit} sub={`${d.in_transit_no_temp} belum ada suhu transit`} />
           <StatCard label="Transfer terverifikasi hari ini" value={<span className="text-[32px]">{rupiah(d.paid_today_sum)}</span>} sub={`${d.paid_today_count} pesanan`} />
         </div>
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_340px]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_340px]">
           <section className="overflow-hidden rounded-[18px] border border-line bg-white">
             <div className="flex items-center justify-between px-5 py-4">
               <h2 className="text-[17px] font-bold">Antrean tindakan</h2>

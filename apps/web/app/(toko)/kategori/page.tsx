@@ -12,7 +12,7 @@ export default async function KategoriIndex() {
   return (
     <>
       <MobileBackHeader title="Kategori" backHref="/" />
-      <div className="mx-auto max-w-[1280px] px-4 py-5 sm:px-6 sm:py-8 lg:px-0">
+      <div className="mx-auto max-w-[1280px] px-4 py-5 sm:px-6 sm:py-8 min-[1328px]:px-0">
         <h1 className="font-heading hidden text-[40px] sm:block">Kategori</h1>
         <ul className="mt-0 grid grid-cols-2 gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
           {items.map((c) => (

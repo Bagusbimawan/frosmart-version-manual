@@ -38,7 +38,7 @@ function dueText(r: ComplaintRow) {
 }
 
 const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (
-  <div className="grid grid-cols-[140px_1fr] border-t border-line py-2.5 text-[15px]"><dt className="text-muted">{k}</dt><dd>{children}</dd></div>
+  <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 border-t border-line py-2.5 text-[15px] @md:grid-cols-[140px_minmax(0,1fr)]"><dt className="text-muted">{k}</dt><dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd></div>
 );
 
 function PH({ v, ph }: { v?: string | null; ph: string }) {
@@ -93,7 +93,7 @@ function RefundForm({ refundId, amount: initial, toAccount, buyerName, banks, on
   const bank = banks.find((b) => b.id === from);
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
         <div>
           <label htmlFor={`${id}-a`} className="mb-1.5 block text-[15px] font-bold">Nominal refund</label>
           <input id={`${id}-a`} inputMode="numeric" value={amount} onChange={(e) => setAmount(dotted(e.target.value))} className={cn(inputClass, "num h-12")} aria-invalid={!!errors.amount} />
@@ -173,7 +173,7 @@ function Decision({ d, onDone }: { d: ComplaintDetail; onDone: (wa: WaDraft) => 
   return (
     <div className="space-y-4">
       <h3 className="text-[17px] font-bold">Keputusan</h3>
-      <div role="radiogroup" aria-label="Keputusan" className="grid gap-3 md:grid-cols-4">
+      <div role="radiogroup" aria-label="Keputusan" className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
         {DECISIONS.map(([k, l, sub]) => (
           <label key={k} className={cn("flex cursor-pointer gap-2.5 rounded-2xl border p-3.5", decision === k ? "border-2 border-purple bg-[#fbfaff] p-[13px]" : "border-line")}>
             <input type="radio" name={`${id}-d`} checked={decision === k} onChange={() => setDecision(k)} className="mt-1 accent-purple" />
@@ -189,7 +189,7 @@ function Decision({ d, onDone }: { d: ComplaintDetail; onDone: (wa: WaDraft) => 
         </div>
       ) : null}
       {decision !== "tolak" ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
           <div>
             <label htmlFor={`${id}-l`} className="mb-1.5 block text-[15px] font-bold">Biaya ditanggung</label>
             <select id={`${id}-l`} value={liable} onChange={(e) => setLiable(e.target.value)} className={cn(inputClass.replace("w-full ", ""), "h-12 w-auto pr-9")}>
@@ -255,7 +255,7 @@ function Detail({ no, onChanged, onMoved }: { no: string; onChanged: () => void;
   const handled = c.decided_at ? Math.round((new Date(c.closed_at ?? c.decided_at).getTime() - new Date(c.created_at).getTime()) / 60000) : null;
 
   return (
-    <section aria-label={`Komplain ${c.no}`} className="rounded-[18px] border border-line bg-white">
+    <section aria-label={`Komplain ${c.no}`} className="@container min-w-0 rounded-[18px] border border-line bg-white">
       <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line px-5 py-4">
         <h2 className="text-[18px] font-bold">{c.no}</h2>
         <Chip tone={statusChip[c.status]![1]}>{statusChip[c.status]![0]}</Chip>
@@ -281,7 +281,7 @@ function Detail({ no, onChanged, onMoved }: { no: string; onChanged: () => void;
             <Row k="Pesan ke pembeli">{c.reply_message || "—"}</Row>
           </dl>
         ) : (
-          <div className={cn("grid gap-5", c.status === "baru" && "lg:grid-cols-2")}>
+          <div className={cn("grid grid-cols-1 gap-5", c.status === "baru" && "@3xl:grid-cols-2")}>
             <div>
               <p className="label-mono text-muted">Laporan pembeli</p>
               <dl className="mt-2">
@@ -421,8 +421,8 @@ export function Complaints() {
     <>
       <MobileTop back="/" title="Komplain & refund" />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
-        <h1 className="font-heading hidden text-[36px] leading-none sm:block">Komplain &amp; refund</h1>
-        <p className="mt-2 hidden text-[15px] text-muted sm:block">Laporan masalah dari pembeli setelah paket diterima.</p>
+        <h1 className="font-heading hidden text-[36px] leading-none lg:block">Komplain &amp; refund</h1>
+        <p className="mt-2 hidden text-[15px] text-muted lg:block">Laporan masalah dari pembeli setelah paket diterima.</p>
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
           {TABS.map(([k, l]) => {
             const n = k === "baru" ? data?.counts.baru : k === "diproses" ? data?.counts.diproses : undefined;
@@ -440,7 +440,7 @@ export function Complaints() {
             {data?.causes.map((c) => <option key={c}>{c}</option>)}
           </select>
         </div>
-        <div className="mt-5 grid items-start gap-5 lg:grid-cols-[300px_1fr]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[300px_1fr]">
           <div className="space-y-2.5">
             {isLoading ? <SkeletonList rows={3} /> : items.length === 0 ? (
               <Empty className="rounded-2xl border border-line bg-white py-8" title={q ? `Tidak ada komplain “${q}”` : status === "baru" ? "Tidak ada komplain baru" : "Belum ada data"}

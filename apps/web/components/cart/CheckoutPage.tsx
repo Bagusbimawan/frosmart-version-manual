@@ -143,6 +143,17 @@ function SummarySkeleton() {
 }
 
 /** Checkout.jpg / Checkout-M.jpg */
+/** Kunci idempoten checkout. crypto.randomUUID hanya ada di konteks aman (https) & browser baru; cadangan pakai getRandomValues. */
+function newRequestKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 export function CheckoutPage({ addresses }: { addresses: Address[] }) {
   const router = useRouter();
   const toast = useToast();
@@ -152,7 +163,7 @@ export function CheckoutPage({ addresses }: { addresses: Address[] }) {
   const [picker, setPicker] = useState(false);
   const [creating, setCreating] = useState(false);
   // Satu kunci per percobaan checkout: klik ganda / request yang diulang mengembalikan pesanan yang sama.
-  const requestKey = useRef<string>(crypto.randomUUID());
+  const requestKey = useRef<string>(newRequestKey());
   const [queued, setQueued] = useState(false);
   const address = addresses.find((a) => a.id === addressId);
 
@@ -208,7 +219,7 @@ export function CheckoutPage({ addresses }: { addresses: Address[] }) {
     return (
       <>
         <MobileBackHeader title="Checkout" backHref="/keranjang" right={<span className="num px-3 text-sm text-muted">2/4</span>} />
-        <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 sm:py-8 lg:px-0">
+        <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 sm:py-8 min-[1328px]:px-0">
           <FlowStepper current={2} />
           <Empty className="mt-6 rounded-2xl border border-line bg-white" label="ALAMAT" title="Tambahkan alamat pengiriman dulu"
             description="Kami perlu alamat untuk menghitung ongkir berpendingin per dapur."
@@ -221,9 +232,9 @@ export function CheckoutPage({ addresses }: { addresses: Address[] }) {
   return (
     <>
       <MobileBackHeader title="Checkout" backHref="/keranjang" right={<span className="num px-3 text-sm text-muted">2/4</span>} />
-      <div className="mx-auto max-w-[1280px] px-4 pb-36 pt-4 sm:px-6 sm:pb-16 sm:pt-8 lg:px-0">
+      <div className="mx-auto max-w-[1280px] px-4 pb-36 pt-4 sm:px-6 sm:pb-16 sm:pt-8 min-[1328px]:px-0">
         <FlowStepper current={2} />
-        <div className="grid gap-7 sm:mt-7 lg:grid-cols-[1fr_386px]">
+        <div className="grid grid-cols-1 gap-7 sm:mt-7 lg:grid-cols-[1fr_386px]">
           <div className="min-w-0 space-y-4 sm:space-y-5">
             <h1 className="font-heading hidden text-[40px] leading-none sm:block">Checkout</h1>
             <h1 className="sr-only sm:hidden">Checkout</h1>

@@ -84,7 +84,7 @@ function BankCards({ banks, value, onChange }: { banks: Payment["banks"]; value:
       {banks.length === 0 ? (
         <p role="alert" className="mt-3 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">Rekening tujuan belum tersedia. Hubungi WhatsApp Frosmart sebelum transfer.</p>
       ) : (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-labelledby="rek-h">
+        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-labelledby="rek-h">
           {banks.map((b) => (
             <li key={b.id} className={cn("relative rounded-2xl border p-3.5 sm:px-4 sm:py-4", value === b.id ? "border-2 border-purple p-[13px] sm:px-[15px] sm:py-[15px]" : "border-line")}>
               <label className="absolute inset-0 cursor-pointer rounded-2xl">
@@ -186,7 +186,7 @@ function Guide() {
   return (
     <div className="mt-5 hidden rounded-xl bg-bg px-4 py-4 sm:block">
       <p className="label-mono text-purple">Bukti yang mudah dicek</p>
-      <ul className="mt-2 grid gap-x-6 gap-y-2 text-[14px] sm:grid-cols-3">
+      <ul className="mt-2 grid grid-cols-1 gap-x-6 gap-y-2 text-[14px] sm:grid-cols-3">
         {ok.map((t) => <li key={t} className="flex gap-2"><Check size={15} aria-hidden className="mt-0.5 shrink-0 text-success" />{t}</li>)}
         <li className="flex gap-2"><X size={15} aria-hidden className="mt-0.5 shrink-0 text-warn" />Foto buram, terpotong, atau hasil edit</li>
       </ul>
@@ -262,8 +262,8 @@ export function TransferPage({ p, defaultName, replacing }: { p: Payment; defaul
   return (
     <>
       <MobileBackHeader title="Pembayaran" backHref={replacing ? `/bayar/${p.order_no}/status` : "/"} right={<span className="num px-3 text-sm text-muted">3/4</span>} />
-      <div className="mx-auto max-w-[1280px] px-4 pb-32 pt-4 sm:px-6 sm:pb-16 sm:pt-8 lg:px-0">
-        <div className="grid gap-7 lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_340px]">
+      <div className="mx-auto max-w-[1280px] px-4 pb-32 pt-4 sm:px-6 sm:pb-16 sm:pt-8 min-[1328px]:px-0">
+        <div className="grid grid-cols-1 gap-7 lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_340px]">
           <div className="min-w-0 space-y-4 sm:space-y-5">
             <div className="hidden items-center gap-3 sm:flex">
               <span className="num text-[14px] font-semibold text-muted">{p.order_no}</span>
@@ -329,7 +329,7 @@ export function TransferPage({ p, defaultName, replacing }: { p: Payment; defaul
               <Err k="upload_id" />
               {upErr ? <div className="mt-3"><UploadError fileName={upErr.name} reason={upErr.reason} hint="Gunakan JPG/PNG/PDF. Kamera HP: pilih “Paling kompatibel”." onPickAgain={() => fileRef.current?.click()} /></div> : null}
 
-              <div className="mt-5 grid gap-4 sm:grid-cols-3">
+              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <label htmlFor={`${id}-sender_bank`} className="mb-1.5 block text-[15px] font-bold">Bank pengirim</label>
                   <select {...fe("sender_bank")} value={bank} onChange={(e) => setBank(e.target.value)} className={cn(inputClass, "h-12")}>

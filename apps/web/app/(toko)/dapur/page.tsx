@@ -11,11 +11,11 @@ export default async function DapurIndex() {
   return (
     <>
       <MobileBackHeader title="Dapur mitra" />
-      <div className="mx-auto max-w-[1280px] px-4 py-5 sm:px-6 sm:py-8 lg:px-0">
+      <div className="mx-auto max-w-[1280px] px-4 py-5 sm:px-6 sm:py-8 min-[1328px]:px-0">
         <h1 className="font-heading hidden text-[40px] sm:block">Dapur mitra</h1>
-        <ul className="grid gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4">
+        <ul className="grid grid-cols-1 gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
           {items.map((k) => (
-            <li key={k.slug}>
+            <li key={k.slug} className="min-w-0">
               <Link href={`/dapur/${k.slug}`} className="flex items-center gap-3.5 rounded-2xl border border-line bg-white p-4 hover:border-ink/30">
                 <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-line">
                   {k.image ? <Image src={k.image} alt="" fill sizes="56px" className="object-cover" /> : null}

@@ -103,7 +103,7 @@ export function ComplaintForm({ d }: { d: ComplaintFormData }) {
           <div className="mt-5 space-y-5 rounded-2xl border border-line bg-white p-5 sm:p-6">
             <fieldset aria-describedby={errors.shipment_seq ? `${id}-shipment_seq` : undefined}>
               <legend className="mb-2 text-[15px] font-bold">Kiriman yang bermasalah</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {d.shipments.map((s) => (
                   <label key={s.seq} className={cn("flex cursor-pointer gap-3 rounded-xl border p-3.5", seq === s.seq ? "border-2 border-purple bg-[#fbfaff] p-[13px]" : "border-line", !s.eligible && "cursor-not-allowed opacity-60")}>
                     <input type="radio" name={`${id}-ship`} disabled={!s.eligible} checked={seq === s.seq} onChange={() => { setSeq(s.seq); setItems([]); }} className="mt-1 accent-purple" />

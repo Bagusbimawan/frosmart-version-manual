@@ -23,7 +23,7 @@ export async function CatalogView({ filters, category }: { filters: Filters; cat
   return (
     <>
       <MobileHomeHeader />
-      <div className="mx-auto max-w-[1280px] space-y-5 px-4 pt-4 sm:space-y-6 sm:px-6 sm:pt-6 lg:px-0">
+      <div className="mx-auto max-w-[1280px] space-y-5 px-4 pt-4 sm:space-y-6 sm:px-6 sm:pt-6 min-[1328px]:px-0">
         {!category ? <Hero /> : null}
         {!category ? <InfoStrip verificationHours={home.verification_hours} /> : null}
         <CategoryTiles categories={home.categories} total={all.total} active={category} />

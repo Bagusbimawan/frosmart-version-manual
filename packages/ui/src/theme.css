@@ -67,6 +67,12 @@
     outline: 2px solid var(--color-purple);
     outline-offset: 2px;
   }
+  /* Wadah yang bisa digeser jadi acuan posisi isinya: label sr-only (position:absolute) di dalam tabel
+     tidak "lolos" keluar wadah dan membuat halaman HP bisa digeser ke samping. */
+  .overflow-x-auto,
+  .overflow-auto {
+    position: relative;
+  }
   /* Semua dropdown: panah seragam, ruang kanan untuk panah, lebar minimum (tidak menyusut jadi kotak kosong),
      teks panjang dipotong dengan "…". Berlaku di web pembeli & panel admin. */
   select {

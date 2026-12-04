@@ -217,9 +217,9 @@ export function CartPage() {
             {editing ? "Selesai" : "Ubah"}
           </button>
         ) : null} />
-      <div className="mx-auto max-w-[1280px] px-4 pb-40 pt-4 sm:px-6 sm:pb-16 sm:pt-8 lg:px-0">
+      <div className="mx-auto max-w-[1280px] px-4 pb-40 pt-4 sm:px-6 sm:pb-16 sm:pt-8 min-[1328px]:px-0">
         <FlowStepper current={1} />
-        <div className="grid gap-7 sm:mt-7 lg:grid-cols-[1fr_386px]">
+        <div className="grid grid-cols-1 gap-7 sm:mt-7 lg:grid-cols-[1fr_386px]">
           <div className="min-w-0 space-y-4">
             <div className="hidden items-baseline gap-3 sm:flex">
               <h1 className="font-heading text-[40px] leading-none">Keranjang</h1>

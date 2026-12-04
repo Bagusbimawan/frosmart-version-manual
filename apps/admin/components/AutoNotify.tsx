@@ -151,10 +151,10 @@ export function AutoNotifySettings() {
     <>
       <MobileTop back="/lainnya" title="Notifikasi otomatis" />
       <div className="max-w-[1080px] px-4 py-4 sm:px-8 sm:py-7">
-        <h1 className="font-heading hidden text-[36px] leading-none sm:block">Notifikasi otomatis</h1>
+        <h1 className="font-heading hidden text-[36px] leading-none lg:block">Notifikasi otomatis</h1>
         <p className="mt-2 max-w-[720px] text-[15px] text-muted">Kabar status pesanan (pembayaran diterima, bukti perlu diganti, dikemas, sedang diantar, sudah sampai, dibatalkan, refund) dikirim otomatis ke pembeli. Isinya sama dengan notifikasi di akun pembeli. Tombol WA manual di panel tetap bisa dipakai untuk pesan tambahan.</p>
 
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
           <section className="rounded-[18px] border border-line bg-white p-5" aria-labelledby="an-email">
             <div className="flex items-start justify-between gap-4">
               <div><h2 id="an-email" className="text-[17px] font-bold">Email</h2>
@@ -191,7 +191,7 @@ export function AutoNotifySettings() {
           <h2 id="an-log" className="border-b border-line px-5 py-4 text-[17px] font-bold">Kiriman terakhir</h2>
           {data.recent.length === 0 ? <p className="px-5 py-6 text-[14px] text-muted">Belum ada kiriman. Kiriman muncul di sini setelah ada perubahan status pesanan.</p> : (
             <>
-            <ul className="divide-y divide-line sm:hidden">
+            <ul className="divide-y divide-line lg:hidden">
               {data.recent.map((d) => {
                 const [l, t] = STATUS[d.status];
                 return (
@@ -203,7 +203,7 @@ export function AutoNotifySettings() {
                 );
               })}
             </ul>
-            <div className="hidden overflow-x-auto sm:block" tabIndex={0} aria-label="Tabel kiriman terakhir">
+            <div className="hidden overflow-x-auto lg:block" tabIndex={0} aria-label="Tabel kiriman terakhir">
               <table className="w-full min-w-[760px] text-left text-[14px]">
                 <thead className="label-mono bg-admin-bg text-muted"><tr>
                   <th scope="col" className="px-5 py-2.5">Waktu</th><th scope="col" className="px-3 py-2.5">Pesanan</th><th scope="col" className="px-3 py-2.5">Kabar</th>

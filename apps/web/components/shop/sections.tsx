@@ -69,8 +69,8 @@ export function CategoryTiles({ categories, total, active }: { categories: Categ
         ))}
       </ul>
       {/* Desktop */}
-      <ul className="hidden grid-cols-6 gap-3 sm:grid">
-        <li>
+      <ul className="-mx-1.5 hidden gap-3 overflow-x-auto p-1.5 [scrollbar-width:thin] sm:flex">
+        <li className="w-[150px] shrink-0">
           <Link href="/" aria-current={!active ? "page" : undefined} className="flex h-[146px] flex-col justify-end rounded-2xl bg-ink p-3.5 text-white">
             <span className="label-mono text-[10px] text-yellow">Semua</span>
             <span className="font-bold">Semua produk</span>
@@ -78,7 +78,7 @@ export function CategoryTiles({ categories, total, active }: { categories: Categ
           </Link>
         </li>
         {categories.map((c) => (
-          <li key={c.slug}>
+          <li key={c.slug} className="w-[150px] shrink-0">
             <Link href={`/kategori/${c.slug}`} aria-current={active === c.slug ? "page" : undefined}
               className={cn("relative flex h-[146px] items-end overflow-hidden rounded-2xl bg-line p-3.5", active === c.slug && "ring-2 ring-purple ring-offset-2")}>
               {c.image ? <Image src={c.image} alt="" fill sizes="200px" className="object-cover" /> : null}
@@ -119,9 +119,9 @@ export function KitchenStrip({ kitchens }: { kitchens: KitchenCard[] }) {
         <h2 id="dapur-h" className="text-xl font-bold">Dapur mitra</h2>
         <Link href="/dapur" className="text-sm font-bold text-purple hover:underline">Semua dapur</Link>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {kitchens.slice(0, 3).map((k) => (
-          <li key={k.slug}>
+          <li key={k.slug} className="min-w-0">
             <Link href={`/dapur/${k.slug}`} className="flex items-center gap-3.5 rounded-2xl border border-line bg-white p-4 hover:border-ink/30">
               <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-line">
                 {k.image ? <Image src={k.image} alt="" fill sizes="56px" className="object-cover" /> : null}

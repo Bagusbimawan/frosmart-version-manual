@@ -69,7 +69,7 @@ export function ProfileView({ me }: { me: Me }) {
       <h1 className="font-heading hidden text-[34px] sm:block">Profil</h1>
       <form onSubmit={save} noValidate className="rounded-2xl border border-line bg-white p-5">
         <h2 className="text-[17px] font-bold">Data diri</h2>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor={`${id}-n`} className="mb-1.5 block text-sm font-bold">Nama lengkap</label>
             <input id={`${id}-n`} {...f("name")} autoComplete="name" aria-invalid={!!errors.name} aria-describedby={`${id}-ne`} className={inputClass} />

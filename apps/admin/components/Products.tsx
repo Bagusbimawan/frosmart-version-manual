@@ -121,7 +121,7 @@ export function Products() {
       <MobileTop back="/lainnya" title="Produk" />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading mr-auto hidden text-[36px] leading-none sm:block">Produk</h1>
+          <h1 className="font-heading mr-auto hidden text-[36px] leading-none lg:block">Produk</h1>
           <label htmlFor={sid} className="sr-only">Cari produk</label>
           <input id={sid} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama produk" className={cn(inputClass, "h-12 sm:w-[260px]")} />
           <label htmlFor={`${sid}-k`} className="sr-only">Dapur</label>
@@ -129,7 +129,7 @@ export function Products() {
             <option value="">Semua dapur</option>{data?.kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
           </select>
         </div>
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_380px]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_380px]">
           <div>
             <div className="overflow-hidden rounded-[18px] border border-line bg-white">
               {isLoading ? <div className="p-5"><SkeletonList rows={5} /></div> : items.length === 0 ? (
@@ -137,21 +137,22 @@ export function Products() {
                   action={<Link href="/produk/baru" className="inline-flex h-11 items-center rounded-[11px] bg-purple px-4 font-bold text-white">+ Tambah produk</Link>} />
               ) : (
                 <table className="w-full text-left text-[15px]">
-                  <thead className="border-b border-line text-[13px] text-muted"><tr><th className="px-5 py-3 font-semibold">Produk</th><th className="hidden py-3 font-semibold md:table-cell">Dapur</th><th className="py-3 font-semibold">Harga</th><th className="py-3 font-semibold">Stok</th><th className="px-5 py-3 font-semibold">Tampil</th></tr></thead>
+                  <thead className="border-b border-line text-[13px] text-muted"><tr><th className="px-5 py-3 font-semibold">Produk</th><th className="hidden py-3 pr-4 font-semibold xl:table-cell">Dapur</th><th className="hidden py-3 pr-4 font-semibold sm:table-cell">Harga</th><th className="hidden py-3 pr-4 font-semibold sm:table-cell">Stok</th><th className="px-5 py-3 text-right font-semibold sm:text-left">Tampil</th></tr></thead>
                   <tbody className="divide-y divide-line">
                     {items.map((p) => (
                       <tr key={p.id} className={cn("cursor-pointer hover:bg-bg", current === p.id && "bg-[#faf8ff]")} onClick={() => setPick(p.id)}>
                         <td className="px-5 py-3">
-                          <button type="button" className="flex items-center gap-3 text-left" onClick={() => setPick(p.id)}>
+                          <button type="button" className="flex min-w-0 items-center gap-3 text-left" onClick={() => setPick(p.id)}>
                             {/* eslint-disable-next-line @next/next/no-img-element -- foto publik */}
-                            {p.image ? <img src={p.image} alt="" className="size-11 rounded-lg object-cover" /> : <span className="size-11 rounded-lg bg-line" />}
-                            <span><b className="block">{p.name}</b><span className="text-[13px] text-muted">{p.category_name}{p.net_weight ? ` · ${p.net_weight}` : ""}{p.status === "draf" ? " · draf" : ""}</span></span>
+                            {p.image ? <img src={p.image} alt="" className="size-11 shrink-0 rounded-lg object-cover" /> : <span className="size-11 shrink-0 rounded-lg bg-line" />}
+                            <span><b className="block">{p.name}</b><span className="text-[13px] text-muted">{p.category_name}{p.net_weight ? ` · ${p.net_weight}` : ""}{p.status === "draf" ? " · draf" : ""}</span>
+                              <span className="mt-0.5 block text-[14px] sm:hidden"><b>{rupiah(p.price)}</b> · <span className={cn(p.stock === 0 && "font-bold text-warn")}>{p.stock === 0 ? "stok habis" : `stok ${p.stock}`}</span></span></span>
                           </button>
                         </td>
-                        <td className="hidden py-3 md:table-cell">{p.kitchen_name}</td>
-                        <td className="py-3">{rupiah(p.price)}</td>
-                        <td className={cn("py-3", p.stock === 0 && "font-bold text-warn")}>{p.stock === 0 ? "0 · habis" : p.stock}</td>
-                        <td className="px-5 py-3" onClick={(e) => e.stopPropagation()}><Toggle on={p.status === "tayang"} label={`Tampilkan ${p.name}`} onChange={(v) => toggle(p.id, v)} /></td>
+                        <td className="hidden py-3 pr-4 text-[14px] text-muted xl:table-cell">{p.kitchen_name}</td>
+                        <td className="hidden whitespace-nowrap py-3 pr-4 sm:table-cell">{rupiah(p.price)}</td>
+                        <td className={cn("hidden whitespace-nowrap py-3 pr-4 sm:table-cell", p.stock === 0 && "font-bold text-warn")}>{p.stock === 0 ? "0 · habis" : p.stock}</td>
+                        <td className="px-5 py-3 text-right sm:text-left" onClick={(e) => e.stopPropagation()}><Toggle on={p.status === "tayang"} label={`Tampilkan ${p.name}`} onChange={(v) => toggle(p.id, v)} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -224,13 +225,13 @@ export function ProductForm({ id }: { id?: string }) {
     <>
       <MobileTop back="/produk" title={id ? "Edit produk" : "Tambah produk"} />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
-        <nav aria-label="Lokasi" className="hidden text-[14px] text-muted sm:block"><Link href="/produk" className="font-bold text-purple">Produk</Link> / {id ? p.name || "Edit" : "Tambah produk"}</nav>
+        <nav aria-label="Lokasi" className="hidden text-[14px] text-muted lg:block"><Link href="/produk" className="font-bold text-purple">Produk</Link> / {id ? p.name || "Edit" : "Tambah produk"}</nav>
         <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="font-heading mr-auto hidden text-[34px] leading-none sm:block">{id ? "Edit produk" : "Tambah produk"}</h1>
+          <h1 className="font-heading mr-auto hidden text-[34px] leading-none lg:block">{id ? "Edit produk" : "Tambah produk"}</h1>
           <Link href="/produk" className="inline-flex h-11 items-center rounded-[11px] border border-line bg-white px-4 font-bold hover:bg-bg">Batal</Link>
           <Button className="h-11" loading={busy} onClick={() => submit("tayang")}>Simpan &amp; tayangkan</Button>
         </div>
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_300px]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_300px]">
           <div className="min-w-0 space-y-4">
             {errCount ? <p role="alert" className="rounded-xl border border-[#f2b8b2] bg-danger-soft px-4 py-3 text-[15px] text-danger"><b>{errCount} kolom perlu diperbaiki</b> sebelum produk bisa disimpan: {Object.keys(errors).map((k) => lbl[k] ?? k).join(", ")}.</p> : null}
             <section className={card} aria-labelledby={`${fid}-foto`}>
@@ -262,7 +263,7 @@ export function ProductForm({ id }: { id?: string }) {
               <h2 className="text-[17px] font-bold">Info dasar</h2>
               <div><L h={`${fid}-n`}>Nama produk</L><input id={`${fid}-n`} value={p.name} maxLength={60} onChange={(e) => set("name", e.target.value)} className={cn(inputClass, "h-12")} {...inv("name")} />
                 {errors.name ? <E k="name" /> : <p className="mt-1.5 text-[13px] text-muted">Tulis jenis, varian, dan isi. Maks. 60 karakter.</p>}</div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div><L h={`${fid}-k`}>Dapur mitra</L>
                   <select id={`${fid}-k`} value={p.kitchen_id} onChange={(e) => set("kitchen_id", e.target.value)} className={sel("w-full")} {...inv("kitchen_id")}>
                     <option value="" disabled>{list && !list.kitchens.length ? "Belum ada dapur mitra" : "Pilih dapur mitra"}</option>
@@ -277,14 +278,14 @@ export function ProductForm({ id }: { id?: string }) {
                     ? <p className="mt-1.5 text-[13px] text-warn">Tambahkan kategori dulu di <Link href="/kategori" className="font-bold underline">Kategori</Link>.</p> : null}</div>
               </div>
               <div><L h={`${fid}-d`}>Deskripsi</L><textarea id={`${fid}-d`} rows={3} value={p.description} onChange={(e) => set("description", e.target.value)} className={cn(inputClass, "h-auto py-2.5")} {...inv("description")} /><E k="description" /></div>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div><L h={`${fid}-i`}>Komposisi</L><textarea id={`${fid}-i`} rows={2} value={p.ingredients} onChange={(e) => set("ingredients", e.target.value)} className={cn(inputClass, "h-auto py-2.5")} /></div>
                 <div><L h={`${fid}-g`}>Cara masak</L><textarea id={`${fid}-g`} rows={2} value={p.cooking_guide} onChange={(e) => set("cooking_guide", e.target.value)} className={cn(inputClass, "h-auto py-2.5")} /></div>
               </div>
             </section>
             <section className={card}>
               <h2 className="text-[17px] font-bold">Harga &amp; stok</h2>
-              <div className="mt-3 grid gap-4 md:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div><L h={`${fid}-p`}>Harga jual</L><input id={`${fid}-p`} inputMode="numeric" placeholder="Rp" value={p.price ? dotted(p.price) : ""} onChange={(e) => set("price", Number(digits(e.target.value)))} className={cn(inputClass, "h-12")} {...inv("price")} /><E k="price" /></div>
                 <div><L h={`${fid}-s`}>Stok tersedia</L><input id={`${fid}-s`} inputMode="numeric" value={p.stock} onChange={(e) => set("stock", Number(digits(e.target.value)))} className={cn(inputClass, "h-12")} {...inv("stock")} />
                   <p className="mt-1.5 text-[13px] text-muted">Diperbarui dapur lewat WA, diinput admin.</p></div>
@@ -293,7 +294,7 @@ export function ProductForm({ id }: { id?: string }) {
             </section>
             <section className={card}>
               <h2 className="text-[17px] font-bold">Berat, simpan &amp; pengiriman</h2>
-              <div className="mt-3 grid gap-4 md:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div><L h={`${fid}-w`}>Berat bersih</L><input id={`${fid}-w`} value={p.net_weight} placeholder="500 gr" onChange={(e) => set("net_weight", e.target.value)} className={cn(inputClass, "h-12")} /></div>
                 <div><L h={`${fid}-o`}>Isi</L><input id={`${fid}-o`} value={p.contents} placeholder="20 pcs" onChange={(e) => set("contents", e.target.value)} className={cn(inputClass, "h-12")} /></div>
                 <div><L h={`${fid}-sw`}>Berat kirim (dengan kemasan)</L><input id={`${fid}-sw`} value={weightS} placeholder="0,6 kg" onChange={(e) => setWeightS(e.target.value)} className={cn(inputClass, "h-12")} {...inv("ship_weight_grams")} />
@@ -305,7 +306,7 @@ export function ProductForm({ id }: { id?: string }) {
             </section>
             <section className={card}>
               <h2 className="text-[17px] font-bold">Sertifikat</h2>
-              <div className="mt-3 grid gap-4 md:grid-cols-2">
+              <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div><L h={`${fid}-pi`}>Nomor PIRT</L><input id={`${fid}-pi`} value={p.pirt_no ?? ""} placeholder="Contoh: 2.06.3276.01.0123-29" onChange={(e) => set("pirt_no", e.target.value)} className={cn(inputClass, "h-12")} {...inv("pirt_no")} /><E k="pirt_no" /></div>
                 <div><L h={`${fid}-h`}>Nomor sertifikat halal</L><input id={`${fid}-h`} value={p.halal_no ?? ""} placeholder="Kosongkan jika belum ada" onChange={(e) => set("halal_no", e.target.value)} className={cn(inputClass, "h-12")} />
                   <p className="mt-1.5 text-[13px] text-muted">Label Halal hanya tampil kalau nomor diisi.</p></div>

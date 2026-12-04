@@ -150,19 +150,19 @@ export function Kitchens() {
     <>
       <MobileTop back="/lainnya" title="Dapur mitra" />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
-        <div className="flex items-center justify-between"><h1 className="font-heading hidden text-[36px] leading-none sm:block">Dapur mitra</h1>
+        <div className="flex items-center justify-between"><h1 className="font-heading hidden text-[36px] leading-none lg:block">Dapur mitra</h1>
           <button type="button" onClick={() => setAdding(true)} className="h-12 rounded-[11px] border border-ink/80 bg-white px-5 font-bold hover:bg-bg">+ Tambah dapur</button></div>
         {data?.applications.length ? (
           <section className="mt-5 rounded-[18px] border border-line bg-white px-5 py-3">
-            <div className="flex items-center justify-between border-b border-line pb-2.5"><h2 className="text-[17px] font-bold">Pengajuan baru dari form kemitraan</h2><span className="text-[13px] text-muted">masuk dari landing page</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line pb-2.5"><h2 className="text-[17px] font-bold">Pengajuan baru dari form kemitraan</h2><span className="text-[13px] text-muted">masuk dari landing page</span></div>
             <ul className="divide-y divide-line">
               {data.applications.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center gap-3 py-3.5">
-                  <div className="min-w-0 flex-1">
+                <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2.5 py-3.5">
+                  <div className="min-w-0 basis-full md:basis-0 md:flex-1">
                     <p><b className="text-[17px]">{a.kitchen_name}</b> <span className="text-[14px] text-muted">· {a.area}, {a.city_name} · {a.categories.join(", ")}</span></p>
                     <p className="text-[13px] text-muted">{a.capacity || "kapasitas —"} · PIRT {a.pirt_status || "—"} · halal {a.halal_status || "—"}</p>
                   </div>
-                  <span className="num text-[13px] text-muted">{dmt(a.submitted_at)}</span>
+                  <span className="num mr-auto text-[13px] text-muted md:mr-0">{dmt(a.submitted_at)}</span>
                   <WaButton phone={a.phone} text={`Halo ${a.owner_name}, terima kasih sudah mendaftar sebagai dapur mitra Frosmart. `} editable recipientName={a.owner_name}
                     className="[&>svg]:hidden" onOpened={(t) => { logWa({ template_key: "pengajuan_hubungi", phone: a.phone, text: t, entity: "kitchen_application", entity_id: a.id }); toast({ title: "WA dibuka" }); }}>Hubungi via WA</WaButton>
                   <Link href={`/dapur/pengajuan/${a.id}`} className="font-bold text-purple hover:underline">Lihat detail</Link>
@@ -171,7 +171,7 @@ export function Kitchens() {
             </ul>
           </section>
         ) : null}
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_380px]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_380px]">
           <div className="overflow-hidden rounded-[18px] border border-line bg-white">
             {isLoading ? <div className="p-5"><SkeletonList rows={3} /></div> : !data?.items.length ? <Empty title="Belum ada dapur mitra" /> : (
               <table className="w-full text-left text-[15px]">
@@ -238,7 +238,7 @@ export function ApplicationDetail({ id }: { id: string }) {
     <>
       <MobileTop back="/dapur" title={a.kitchen_name} />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
-        <nav aria-label="Lokasi" className="hidden text-[14px] text-muted sm:block"><Link href="/dapur" className="font-bold text-purple">Dapur mitra</Link> / Pengajuan · {a.kitchen_name}</nav>
+        <nav aria-label="Lokasi" className="hidden text-[14px] text-muted lg:block"><Link href="/dapur" className="font-bold text-purple">Dapur mitra</Link> / Pengajuan · {a.kitchen_name}</nav>
         <div className="mt-1 flex flex-wrap items-start gap-3">
           <div className="mr-auto"><h1 className="font-heading text-[30px] leading-none sm:text-[36px]">{a.kitchen_name}</h1>
             <p className="mt-2 text-[15px] text-muted">Pengajuan kemitraan dari landing page · {dmt(a.submitted_at)}</p></div>
@@ -254,12 +254,12 @@ export function ApplicationDetail({ id }: { id: string }) {
                 {i > 0 ? <span aria-hidden className={cn("absolute right-1/2 top-[14px] h-0.5 w-full", isDone || active ? "bg-purple" : "bg-line")} /> : null}
                 <span className={cn("relative z-10 grid size-7 place-items-center rounded-full text-xs font-bold", isDone ? "bg-purple text-white" : active ? "bg-yellow ring-4 ring-yellow/30" : "border border-line bg-[#f3f2f6] text-muted")}>{isDone ? <Check size={13} strokeWidth={3} aria-hidden /> : i + 1}</span>
                 <span className={cn("mt-2 text-[13px] font-bold sm:text-[15px]", !isDone && !active && "text-ink/70")}>{l}</span>
-                <span className="hidden text-[13px] text-muted sm:block">{k === "pengajuan" ? dmt(a.submitted_at) : log ? `${dmt(log.at)} · ${log.by}` : ""}</span>
+                <span className="hidden text-[13px] text-muted lg:block">{k === "pengajuan" ? dmt(a.submitted_at) : log ? `${dmt(log.at)} · ${log.by}` : ""}</span>
               </li>
             );
           })}
         </ol>
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_380px]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_380px]">
           <section className="rounded-[18px] border border-line bg-white p-5">
             <p className="label-mono text-muted">Dari form kemitraan</p>
             <dl className="mt-2">{rows.map(([k, v]) => <div key={k} className="grid grid-cols-[150px_1fr] border-t border-line py-2 text-[15px]"><dt className="text-muted">{k}</dt><dd>{v}</dd></div>)}</dl>

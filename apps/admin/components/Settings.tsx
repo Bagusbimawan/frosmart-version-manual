@@ -63,26 +63,30 @@ export function PaymentSettings() {
     <>
       <MobileTop back="/lainnya" title="Rekening & aturan" />
       <div className="max-w-[1080px] px-4 py-4 sm:px-8 sm:py-7">
-        <h1 className="font-heading hidden text-[36px] leading-none sm:block">Rekening &amp; aturan pembayaran</h1>
+        <h1 className="font-heading hidden text-[36px] leading-none lg:block">Rekening &amp; aturan pembayaran</h1>
         <p className="mt-2 text-[15px] text-muted">Rekening yang aktif tampil di halaman transfer pembeli. Gunakan hanya rekening atas nama usaha Frosmart.</p>
         <section className="mt-5 overflow-hidden rounded-[18px] border border-line bg-white">
-          <div className="flex items-center justify-between border-b border-line px-5 py-4"><h2 className="text-[17px] font-bold">Rekening tujuan transfer</h2>
-            <button type="button" onClick={() => setEdit("new")} className="h-11 rounded-[11px] border border-ink/80 px-4 font-bold hover:bg-bg">+ Tambah rekening</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4"><h2 className="text-[17px] font-bold">Rekening tujuan transfer</h2>
+            <button type="button" onClick={() => setEdit("new")} className="h-11 whitespace-nowrap rounded-[11px] border border-ink/80 px-4 font-bold hover:bg-bg">+ Tambah rekening</button></div>
           <ul className="divide-y divide-line">
             {data.banks.map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center gap-4 px-5 py-3.5">
-                <span className="w-[130px]"><PH v={b.bank} /></span>
-                <div className="min-w-0 flex-1"><p className="font-mono text-[17px] font-semibold"><PH v={b.account_no} /></p><p className="text-[13px] text-muted">a.n. {b.account_name} · urutan {b.sort_order}</p></div>
-                <span className="flex items-center gap-2 text-[14px] text-muted">{b.active ? "Aktif" : "Nonaktif"}
+              <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-5 py-4 sm:flex sm:items-center">
+                <div className="min-w-0 space-y-1.5 sm:flex sm:flex-1 sm:items-center sm:gap-4 sm:space-y-0">
+                  <span className="block sm:w-[150px] sm:shrink-0"><PH v={b.bank} /></span>
+                  <div className="min-w-0"><p className="break-words font-mono text-[16px] font-semibold sm:text-[17px]"><PH v={b.account_no} /></p><p className="break-words text-[13px] text-muted">a.n. {b.account_name} · urutan {b.sort_order}</p></div>
+                </div>
+                <div className="flex items-center gap-3">
+                <span className="flex items-center gap-2 text-[14px] text-muted"><span className="hidden lg:inline">{b.active ? "Aktif" : "Nonaktif"}</span>
                   <Toggle on={b.active} label={`Aktifkan ${b.bank}`} onChange={async (a) => { if (await save(`/bank-accounts/${b.id}`, "PUT", { ...b, active: a }, a ? "Rekening diaktifkan" : "Rekening dinonaktifkan")) refresh(); }} /></span>
                 <button type="button" onClick={() => setEdit(b)} className="font-bold text-purple hover:underline">Edit</button>
+                </div>
               </li>
             ))}
           </ul>
         </section>
         <section className="mt-5 rounded-[18px] border border-line bg-white p-5">
           <h2 className="text-[17px] font-bold">Aturan pembayaran</h2>
-          <div className="mt-3 grid gap-4 md:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
             <div><label htmlFor={`${fid}-d`} className="mb-1 block text-[14px] font-bold">Batas waktu transfer</label>
               <select id={`${fid}-d`} value={v.payment_deadline_hours} onChange={(e) => setV({ ...v, payment_deadline_hours: Number(e.target.value) })} className={cn(inputClass, "h-12")}>
                 {[24, 12, 6].map((h) => <option key={h} value={h}>{h} jam setelah checkout</option>)}</select></div>
@@ -193,13 +197,13 @@ export function ShippingSettings({ tab }: { tab: string }) {
     <>
       <MobileTop back="/lainnya" title="Ongkir, area & jadwal" />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
-        <h1 className="font-heading hidden text-[36px] leading-none sm:block">Ongkir, area &amp; jadwal</h1>
+        <h1 className="font-heading hidden text-[36px] leading-none lg:block">Ongkir, area &amp; jadwal</h1>
         <nav aria-label="Bagian" className="mt-5 flex gap-2 overflow-x-auto">
           {tabs.map(([k, l]) => <a key={k} href={withBase(`/pengiriman?tab=${k}`)} aria-current={tab === k ? "page" : undefined} className={cn("flex h-10 shrink-0 items-center rounded-full border px-4 text-[15px] font-bold", tab === k ? "border-ink bg-ink text-white" : "border-line bg-white")}>{l}</a>)}
         </nav>
 
         {tab === "ongkir" ? (
-          <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_360px]">
+          <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_360px]">
             <div className="min-w-0 space-y-4">
               <section tabIndex={0} className={cn(card, "overflow-x-auto")}>
                 <div className="flex items-center justify-between px-5 py-4"><h2 className="text-[17px] font-bold">Area layanan &amp; tarif per kiriman</h2>
@@ -254,7 +258,7 @@ export function ShippingSettings({ tab }: { tab: string }) {
         ) : null}
 
         {tab === "jadwal" ? (
-          <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_360px]">
+          <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_360px]">
             <div className="min-w-0 space-y-4">
               <section tabIndex={0} className={cn(card, "overflow-x-auto")}>
                 <div className="flex items-center justify-between px-5 py-4"><h2 className="text-[17px] font-bold">Jadwal jemput mingguan</h2><span className="text-[13px] text-muted">klik jam untuk mengubah</span></div>

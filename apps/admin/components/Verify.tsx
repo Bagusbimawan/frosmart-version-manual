@@ -61,8 +61,8 @@ function StatusTabs({ value, waiting, onChange, pills }: { value: Status; waitin
     <div role="tablist" aria-label="Status bukti" className={cn("flex gap-1", pills ? "gap-2" : "rounded-[14px] border border-line bg-white p-1")}>
       {tabs.map(([k, l]) => (
         <button key={k} role="tab" type="button" aria-selected={value === k} onClick={() => onChange(k)}
-          className={cn("h-9 rounded-[10px] px-3.5 text-[15px] font-semibold", pills && "h-[34px] rounded-full border border-line bg-white px-3.5 text-[14px]",
-            value === k ? "border-ink bg-ink text-white" : "text-ink/80 hover:bg-bg")}>
+          className={cn("h-9 rounded-[10px] px-3.5 text-[15px] font-semibold", pills && "h-[34px] rounded-full border px-3.5 text-[14px]",
+            value === k ? "border-ink bg-ink text-white" : cn("text-ink/80 hover:bg-bg", pills && "border-line bg-white"))}>
           {l}
         </button>
       ))}
@@ -83,8 +83,8 @@ function ProofCard({ p, active, href, status }: { p: ProofItem; active: boolean;
       </div>
       <p className="font-bold">{p.buyer_name}</p>
       <div className="flex items-center justify-between gap-2 text-[14px]">
-        <span className="text-muted"><span className="hidden sm:inline">Tagihan </span>{rupiah(p.total)}<span className="sm:hidden"> · {d.ok ? "nominal cocok" : d.text.toLowerCase()}</span></span>
-        <span className={cn("hidden font-bold sm:inline", d.ok ? "text-success" : "text-warn")}>{d.text}</span>
+        <span className="text-muted"><span className="hidden lg:inline">Tagihan </span>{rupiah(p.total)}<span className="lg:hidden"> · {d.ok ? "nominal cocok" : d.text.toLowerCase()}</span></span>
+        <span className={cn("hidden font-bold lg:inline", d.ok ? "text-success" : "text-warn")}>{d.text}</span>
       </div>
     </Link>
   );
@@ -309,13 +309,13 @@ function Detail({ no, mobile }: { no: string; mobile?: boolean }) {
   }
 
   return (
-    <section aria-label={`Bukti ${o.order_no}`} className="rounded-[18px] border border-line bg-white">
+    <section aria-label={`Bukti ${o.order_no}`} className="@container min-w-0 rounded-[18px] border border-line bg-white">
       <header className="flex flex-wrap items-baseline gap-x-2 border-b border-line px-5 py-4">
         <h2 className="num text-[18px] font-semibold">{o.order_no}</h2>
-        <p className="flex-1 text-[15px] text-muted">· {o.buyer_name} · {o.ship_count} kiriman · bukti diunggah {timeWIB(pr.created_at)}</p>
-        <Link href={`/pesanan/${o.order_no}`} className="text-[15px] font-bold text-purple hover:underline">Detail pesanan</Link>
+        <p className="order-last basis-full text-[15px] text-muted @2xl:order-none @2xl:basis-0 @2xl:flex-1"><span className="hidden @2xl:inline">· </span>{o.buyer_name} · {o.ship_count} kiriman · bukti diunggah {timeWIB(pr.created_at)}</p>
+        <Link href={`/pesanan/${o.order_no}`} className="ml-auto text-[15px] font-bold text-purple hover:underline">Detail pesanan</Link>
       </header>
-      <div className="grid gap-5 p-5 lg:grid-cols-[250px_1fr]">
+      <div className="grid grid-cols-1 gap-5 p-5 @2xl:grid-cols-[250px_1fr]">
         <div>
           <ProofImage d={d} />
           {pr.url ? <a href={pr.url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-[15px] font-bold text-purple hover:underline">Buka gambar asli</a> : null}
@@ -323,7 +323,8 @@ function Detail({ no, mobile }: { no: string; mobile?: boolean }) {
         </div>
         <div className="min-w-0 space-y-4">
           {conflict}
-          <table className="w-full text-left text-[15px]">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[420px] text-left text-[15px]">
             <thead className="text-[13px] text-muted"><tr className="border-b border-line"><th className="pb-2 font-semibold">Data</th><th className="pb-2 font-semibold">Tagihan</th><th className="pb-2 font-semibold">Dari pembeli</th><th className="pb-2"><span className="sr-only">Hasil</span></th></tr></thead>
             <tbody className="divide-y divide-line">
               {rows.map(([k, a, b, m]) => (
@@ -331,6 +332,7 @@ function Detail({ no, mobile }: { no: string; mobile?: boolean }) {
               ))}
             </tbody>
           </table>
+          </div>
           {pending ? (
             <>
               <label className="flex cursor-pointer gap-3 rounded-xl bg-yellow-soft px-4 py-3 text-[15px]">
@@ -397,17 +399,17 @@ export function VerifyView({ selectedNo }: { selectedNo?: string }) {
   const searchBox = (
     <div className="relative min-w-0 flex-1 sm:max-w-[340px]">
       <label htmlFor={searchId} className="sr-only">Cari pesanan</label>
-      <Search size={18} aria-hidden className="absolute left-3.5 top-1/2 hidden -translate-y-1/2 text-muted sm:block" />
+      <Search size={18} aria-hidden className="absolute left-3.5 top-1/2 hidden -translate-y-1/2 text-muted lg:block" />
       <input id={searchId} type="search" value={q} onChange={(e) => setQ(e.target.value)}
-        placeholder="Cari no. pesanan, nama, atau nominal" className={cn(inputClass, "h-12 sm:pl-10 max-sm:placeholder:text-transparent")} />
-      <span aria-hidden className={cn("pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px] text-muted sm:hidden", q && "hidden")}>Cari nominal, nama, no. pesanan</span>
+        placeholder="Cari no. pesanan, nama, atau nominal" className={cn(inputClass, "h-12 lg:pl-10 max-lg:placeholder:text-transparent")} />
+      <span aria-hidden className={cn("pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px] text-muted lg:hidden", q && "hidden")}>Cari nominal, nama, no. pesanan</span>
     </div>
   );
 
   return (
     <>
       {/* Mobile */}
-      <div className="sm:hidden">
+      <div className="lg:hidden">
         {selectedNo ? (
           <Detail no={selectedNo} mobile />
         ) : (
@@ -423,7 +425,7 @@ export function VerifyView({ selectedNo }: { selectedNo?: string }) {
       </div>
 
       {/* Desktop */}
-      <div className="hidden px-8 py-7 sm:block">
+      <div className="hidden px-8 py-7 lg:block">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="font-heading text-[36px] leading-none">Verifikasi pembayaran</h1>
           <StatusTabs value={f.status} waiting={data?.waiting ?? 0} onChange={(s) => set({ status: s })} />
@@ -442,7 +444,7 @@ export function VerifyView({ selectedNo }: { selectedNo?: string }) {
           </select>
           <p className="ml-auto text-[14px] text-muted">Tips: cari nominal persis (mis. 255137) untuk mencocokkan mutasi.</p>
         </div>
-        <div className="mt-5 grid items-start gap-5 lg:grid-cols-[280px_1fr]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[280px_1fr]">
           <div>{list}</div>
           {current ? <Detail no={current} /> : <div className="hidden lg:block" />}
         </div>

@@ -54,7 +54,7 @@ export default async function DapurPage({ params, searchParams }: { params: Prom
   return (
     <>
       <MobileBackHeader title="Dapur mitra" />
-      <div className="mx-auto max-w-[1280px] sm:px-6 sm:pt-6 lg:px-0">
+      <div className="mx-auto max-w-[1280px] sm:px-6 sm:pt-6 min-[1328px]:px-0">
         <nav aria-label="Breadcrumb" className="mb-5 hidden text-sm sm:block">
           <Link href="/" className="font-bold text-purple hover:underline">Belanja</Link><span className="text-muted"> / Dapur mitra</span>
         </nav>
@@ -105,7 +105,7 @@ export default async function DapurPage({ params, searchParams }: { params: Prom
             <ProductResults key={q} initial={list} query={q} />
           </section>
 
-          <div className="grid gap-4 sm:grid-cols-[1fr_1.1fr] sm:items-start sm:gap-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1.1fr] sm:items-start sm:gap-6">
             <section className="hidden rounded-2xl border border-line bg-white p-6 sm:block" aria-labelledby="tentang-h">
               <h2 id="tentang-h" className="text-[17px] font-bold">Tentang dapur</h2>
               <p className="mt-2 text-[15px] leading-relaxed text-ink/85">{k.story}</p>

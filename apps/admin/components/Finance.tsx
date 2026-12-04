@@ -132,20 +132,20 @@ export function Payouts() {
       <MobileTop back="/lainnya" title="Pencairan dapur" />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
         <div className="flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1 basis-[420px]"><h1 className="font-heading hidden text-[36px] leading-none sm:block">Pencairan ke dapur</h1>
+          <div className="min-w-0 flex-1 basis-[420px]"><h1 className="font-heading hidden text-[36px] leading-none lg:block">Pencairan ke dapur</h1>
             <p className="mt-2 text-[15px] text-muted">Hak dapur dihitung dari pesanan berstatus Selesai. Pesanan dengan komplain terbuka ditahan sampai selesai.</p></div>
           <label className="sr-only" htmlFor="periode">Periode</label>
           <select id="periode" value={data.period} onChange={(e) => { setPeriod(e.target.value); setPick(""); }} className={sel}>{data.periods.map((p) => <option key={p.value} value={p.value}>{p.label} (mingguan)</option>)}</select>
           <a href={`/api/v1/admin/payouts/export.csv?period=${data.period}`} className="inline-flex h-12 items-center rounded-[11px] border border-ink/80 bg-white px-4 font-bold hover:bg-bg">Unduh rekap</a>
         </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[["Nilai produk periode ini", rupiahShort(total), `${items.reduce((a, i) => a + i.orders, 0)} pesanan selesai`],
             ["Siap dicairkan", `${count("siap")} dapur`, `jadwal: Senin ${dm(data.pay_day)}`],
             ["Ditahan", `${held.length} dapur`, held[0]?.hold_reason ?? "tidak ada"], ["Sudah dibayar", `${count("dibayar")} dapur`, "bukti terkirim ke PIC"]].map(([l, v, s]) => (
             <div key={l} className="rounded-[18px] border border-line bg-white p-5"><p className="text-[15px] text-muted">{l}</p><p className="font-heading mt-1 text-[30px] leading-none">{v}</p><p className="mt-2 truncate text-[14px] text-muted">{s}</p></div>
           ))}
         </div>
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_400px]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_400px]">
           <div className="min-w-0 space-y-4">
             <div tabIndex={0} className="overflow-x-auto rounded-[18px] border border-line bg-white">
               {items.length === 0 ? <Empty title="Belum ada dapur" /> : (
@@ -216,7 +216,7 @@ export function Reports({ canExport }: { canExport: boolean }) {
       <MobileTop back="/" title="Laporan & rekap" />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
         <div className="flex flex-wrap items-start gap-3">
-          <div className="mr-auto"><h1 className="font-heading hidden text-[36px] leading-none sm:block">Laporan &amp; rekap</h1><p className="mt-1 text-[15px] text-muted">{label}</p></div>
+          <div className="mr-auto"><h1 className="font-heading hidden text-[36px] leading-none lg:block">Laporan &amp; rekap</h1><p className="mt-1 text-[15px] text-muted">{label}</p></div>
           <div role="tablist" aria-label="Rentang" className="flex rounded-[14px] border border-line bg-white p-1">
             {[["hari", "Hari ini"], ["7hari", "7 hari"], ["bulan", "Bulan ini"], ["pilih", "Pilih tanggal"]].map(([k, l]) => (
               <button key={k} role="tab" type="button" aria-selected={range === k} onClick={() => setRange(k!)} className={cn("h-10 rounded-[10px] px-3.5 text-[15px] font-semibold", range === k ? "bg-ink text-white" : "text-ink/80")}>{l}</button>))}
@@ -231,14 +231,14 @@ export function Reports({ canExport }: { canExport: boolean }) {
         ) : null}
         {data ? (
           <>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[["Transfer masuk", rupiahShort(data.summary.paid_sum), `${data.summary.paid_count} pembayaran terverifikasi`],
                 ["Pesanan dibuat", String(data.summary.created), `${data.summary.created - data.summary.cancelled - data.summary.waiting} dibayar · ${data.summary.cancelled} batal · ${data.summary.waiting} menunggu`],
                 ["Rata-rata verifikasi", `${data.avg_verify_minutes} mnt`, "dari bukti masuk ke diterima"],
                 ["Bukti ditolak", String(data.summary.rejected), data.reject_reasons.map((r) => `${r.n} ${r.reason.toLowerCase()}`).join(" · ") || "—"]].map(([l, v, s]) => (
                 <div key={l} className="rounded-[18px] border border-line bg-white p-5"><p className="text-[15px] text-muted">{l}</p><p className="font-heading mt-1 text-[32px] leading-none">{v}</p><p className="mt-2 truncate text-[14px] text-muted">{s}</p></div>))}
             </div>
-            <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_340px]">
+            <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_340px]">
               <section className="rounded-[18px] border border-line bg-white p-5">
                 <div className="flex justify-between"><h2 className="text-[17px] font-bold">Transfer masuk per hari</h2><span className="text-[13px] text-muted">juta rupiah · terverifikasi</span></div>
                 <figure className="mt-4" aria-label="Grafik transfer masuk per hari">
@@ -336,9 +336,9 @@ export function AdminAccounts({ meId }: { meId: string }) {
     <>
       <MobileTop back="/lainnya" title="Akun admin" />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
-        <h1 className="font-heading hidden text-[36px] leading-none sm:block">Akun admin</h1>
+        <h1 className="font-heading hidden text-[36px] leading-none lg:block">Akun admin</h1>
         <p className="mt-2 text-[15px] text-muted">Hanya Pemilik yang bisa menambah admin, mengubah peran, dan mengubah rekening.</p>
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_340px]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_340px]">
           <div className="min-w-0 space-y-5">
             <section tabIndex={0} className="overflow-x-auto rounded-[18px] border border-line bg-white">
               <table className="w-full min-w-[640px] text-[15px]">
@@ -364,11 +364,11 @@ export function AdminAccounts({ meId }: { meId: string }) {
               </table>
             </section>
             <section className="rounded-[18px] border border-line bg-white">
-              <div className="flex items-center justify-between px-5 py-4"><h2 className="text-[17px] font-bold">Log aktivitas admin</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4"><h2 className="text-[17px] font-bold">Log aktivitas admin</h2>
                 <label className="sr-only" htmlFor={`${fid}-f`}>Filter admin</label>
                 <select id={`${fid}-f`} value={filter} onChange={(e) => setFilter(e.target.value)} className={cn(sel, "h-10")}><option value="">Semua admin</option>{data.items.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
               <ul className="divide-y divide-line border-t border-line">{data.activity.length ? data.activity.map((a) => (
-                <li key={a.id} className="flex gap-4 px-5 py-2.5 text-[15px]"><span className="num w-[100px] shrink-0 text-[13px] text-muted">{dm(a.at)} {timeWIB(a.at)}</span><b className="w-[90px] shrink-0 truncate">{a.admin_name}</b><span className="min-w-0">{activityText(a)}</span></li>
+                <li key={a.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 px-5 py-2.5 text-[15px] sm:flex sm:gap-4"><span className="num shrink-0 text-[13px] leading-6 text-muted sm:w-[100px]">{dm(a.at)} {timeWIB(a.at)}</span><b className="min-w-0 truncate sm:w-[90px] sm:shrink-0">{a.admin_name}</b><span className="col-span-2 min-w-0 [overflow-wrap:anywhere] sm:col-span-1">{activityText(a)}</span></li>
               )) : <li className="px-5 py-3 text-muted">Belum ada aktivitas.</li>}</ul>
             </section>
           </div>

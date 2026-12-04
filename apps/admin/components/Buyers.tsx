@@ -139,7 +139,7 @@ export function Buyers() {
     <>
       <MobileTop back="/lainnya" title="Pembeli & ulasan" />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="font-heading hidden text-[36px] leading-none sm:block">Pembeli &amp; ulasan</h1><Switcher active="pembeli" /></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="font-heading hidden text-[36px] leading-none lg:block">Pembeli &amp; ulasan</h1><Switcher active="pembeli" /></div>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <div className="relative min-w-[240px] flex-1 sm:max-w-[300px]">
             <label htmlFor={sid} className="sr-only">Cari pembeli</label>
@@ -156,7 +156,7 @@ export function Buyers() {
           </select>
           <p className="ml-auto text-[14px] text-muted">{items.length} pembeli</p>
         </div>
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_400px]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_400px]">
           <div className="overflow-hidden rounded-[18px] border border-line bg-white">
             {isLoading ? <div className="p-5"><SkeletonList rows={4} /></div> : items.length === 0 ? (
               <Empty title={f.q ? `Tidak ada pembeli “${f.q}”` : "Belum ada pembeli"} description={f.q ? "Cek lagi nama, nomor WA, atau email." : undefined}
@@ -270,7 +270,7 @@ export function Reviews() {
     <>
       <MobileTop back="/lainnya" title="Pembeli & ulasan" />
       <div className="px-4 py-4 sm:px-8 sm:py-7">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="font-heading hidden text-[36px] leading-none sm:block">Pembeli &amp; ulasan</h1><Switcher active="ulasan" /></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="font-heading hidden text-[36px] leading-none lg:block">Pembeli &amp; ulasan</h1><Switcher active="ulasan" /></div>
         <div className="mt-5 flex flex-wrap items-center gap-2.5">
           {tabs.map(([k, l, n]) => (
             <button key={k} type="button" onClick={() => set({ status: k })} aria-current={f.status === k ? "page" : undefined}

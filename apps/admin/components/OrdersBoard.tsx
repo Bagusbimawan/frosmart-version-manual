@@ -117,7 +117,7 @@ export function OrdersBoard() {
 
   return (
     <>
-      <div className="sm:hidden">
+      <div className="lg:hidden">
         <MobileTop back="/" title="Pesanan & pengiriman" />
         <div className="space-y-3 px-4 py-4">
           {tabsEl(true)}
@@ -145,7 +145,7 @@ export function OrdersBoard() {
         </div>
       </div>
 
-      <div className="hidden px-8 py-7 sm:block">
+      <div className="hidden px-8 py-7 lg:block">
         <h1 className="font-heading text-[36px] leading-none">Pesanan &amp; pengiriman</h1>
         <div className="mt-5">{tabsEl(false)}</div>
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -172,7 +172,7 @@ export function OrdersBoard() {
           </select>
           {pick ? <Link href={`/pesanan/${pick.split("/")[0]}`} className="ml-auto inline-flex items-center gap-1 text-[15px] font-bold text-purple hover:underline">Buka detail lengkap {pick.split("/")[0]}<ArrowRight size={16} aria-hidden /></Link> : null}
         </div>
-        <div className="mt-5 grid items-start gap-5 lg:grid-cols-[300px_1fr]">
+        <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[300px_1fr]">
           <div>
             {isLoading ? <SkeletonList rows={3} slowHint="Memuat kiriman… lebih dari 10 detik? Cek koneksi." /> : items.length === 0 ? emptyEl : (
               <ul className="space-y-2.5">
