@@ -39,9 +39,9 @@ export function InfoStrip({ verificationHours }: { verificationHours: string }) 
     { t: "Area layanan", d: "Jabodetabek" },
   ];
   return (
-    <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-4">
+    <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] min-[400px]:mx-0 min-[400px]:grid min-[400px]:grid-cols-3 min-[400px]:overflow-visible min-[400px]:px-0 sm:grid-cols-4 sm:gap-4">
       {items.map((i) => (
-        <li key={i.t} className={cn("rounded-xl bg-ice px-3 py-2.5 text-ice-ink sm:px-3.5 sm:py-3", i.desktopOnly && "hidden sm:block")}>
+        <li key={i.t} className={cn("w-[150px] shrink-0 rounded-xl bg-ice px-3 py-2.5 text-ice-ink min-[400px]:w-auto sm:px-3.5 sm:py-3", i.desktopOnly && "hidden sm:block")}>
           <p className="text-[13px] font-bold sm:text-sm">{i.t}</p>
           <p className="text-xs leading-snug sm:text-[13px]">{i.d}</p>
         </li>

@@ -32,12 +32,12 @@ export async function CatalogView({ filters, category }: { filters: Filters; cat
         <div className="sm:grid sm:grid-cols-[288px_1fr] sm:gap-6">
           <FilterSidebar filters={filters} facets={list.facets} forcedCategory={category} />
           <section aria-labelledby="hasil-h" className="min-w-0">
-            <div className="mb-3 flex items-center justify-between gap-3 sm:mb-4">
-              <h2 id="hasil-h" className="text-[17px] font-bold sm:text-xl">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-4">
+              <h2 id="hasil-h" className="min-w-0 text-[17px] font-bold sm:text-xl">
                 {title}
                 <span className="font-normal text-muted"> · <span className="sm:hidden">{list.total}</span><span className="hidden text-[15px] sm:inline">{list.total} produk{notes ? ` · ${notes}` : ""}</span></span>
               </h2>
-              <div className="flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-2">
                 <div className="sm:hidden"><SortSelect filters={filters} forcedCategory={category} compact /></div>
                 <div className="hidden sm:block"><SortSelect filters={filters} forcedCategory={category} /></div>
                 <MobileFilter filters={filters} facets={list.facets} forcedCategory={category} />
