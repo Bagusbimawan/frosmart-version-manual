@@ -127,7 +127,7 @@ export function MobileAccountMenu({ me }: { me: Me }) {
           </li>
         </ul>
         <button type="button" onClick={logout} disabled={busy} className="h-12 w-full rounded-2xl border border-danger/40 bg-white font-bold text-danger">Keluar</button>
-        <p className="label-mono py-2 text-center text-muted">Frosmart · versi manual</p>
+        <p className="label-mono py-2 text-center text-muted">Frosmart · v{process.env.NEXT_PUBLIC_APP_VERSION}</p>
       </div>
     </div>
   );

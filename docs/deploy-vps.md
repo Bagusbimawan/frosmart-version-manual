@@ -89,3 +89,11 @@ Pertahanan berlapis. Lapisan aplikasi sudah ada di repo, sedangkan serangan volu
    - gerbang war di Redis.
    - IP klien hanya diambil dari `X-Real-IP` yang ditimpa Caddy. Header IP kiriman klien (`True-Client-IP`, `X-Forwarded-For`) diabaikan, jadi tidak bisa dipakai untuk mengakali rate limit.
 4. **Postgres:** jumlah koneksi dijaga lewat `DB_MAX_CONNS` (lihat bagian "Saat ramai"). Port Postgres sebaiknya hanya terbuka untuk IP VPS (firewall di server DB).
+
+## Versi aplikasi
+Versi memakai **semantic versioning** (`MAJOR.MINOR.PATCH`) dan hanya ditulis di satu tempat: field `version` di `package.json` root. Nilainya ditanam saat build dan tampil sebagai `v1.0.0` di panel admin (halaman login) serta web pembeli (menu Akun).
+- **PATCH** (1.0.0 → 1.0.1): perbaikan bug/tampilan tanpa fitur baru.
+- **MINOR** (1.0.0 → 1.1.0): fitur baru yang tidak mengubah cara pakai lama.
+- **MAJOR** (1.0.0 → 2.0.0): perubahan besar yang tidak kompatibel (mis. alur pembayaran berubah).
+
+Naikkan versi, commit, lalu deploy seperti biasa. Opsional: tandai rilis dengan `git tag v1.0.1 && git push origin v1.0.1`.

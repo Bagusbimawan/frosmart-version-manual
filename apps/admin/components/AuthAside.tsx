@@ -16,7 +16,7 @@ export function AuthAside() {
         <p>08.00 – 20.00 WIB</p>
       </div>
       <div className="mt-auto">
-        <p className="label-mono text-yellow">Panel admin · versi manual</p>
+        <p className="label-mono text-yellow">Panel admin · v{process.env.NEXT_PUBLIC_APP_VERSION}</p>
         <p className="font-heading mt-4 text-[48px] leading-[1.02]">Cek transfer,<br />atur kurir,<br />jaga rantai dingin.</p>
         <p className="mt-4 max-w-[420px] text-[16px] leading-relaxed text-white/80">Halaman ini khusus tim Frosmart. Semua tindakan tercatat di log aktivitas.</p>
       </div>
