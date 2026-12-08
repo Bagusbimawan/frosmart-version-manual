@@ -132,7 +132,7 @@ Keputusan pemilik 30 Nov 2026. Tombol WA manual di atas tetap ada.
 - Status: Siap dicairkan, Ditahan (ada komplain terbuka), Dibayar (dengan bukti + WA ke PIC).
 
 ## 8. Pengajuan dapur
-- Sumber data: form kemitraan di landing page. Sediakan `POST /public/kitchen-applications` (rate limited). Landing saat ini menyimpan ke Google Sheets, jadi tanyakan ke pemilik apakah form dipindah ke endpoint ini.
+- Sumber data: form di web pembeli `/mitra` (Jadi Mitra Penjual) → `POST /public/kitchen-applications` (rate limited), masuk ke Admin › Dapur mitra › Pengajuan. Landing lama menyimpan ke Google Sheets; tanyakan ke pemilik apakah form landing lama ditutup atau diarahkan ke `/mitra`.
 - Tahapan: Pengajuan → Dihubungi → Cek dapur → Uji kirim → Aktif (atau Ditolak), dengan checklist onboarding 7 item seperti di `Admin-DapurDetail--tidak.jpg`.
 
 ## 9. Yang harus ditanyakan ke pemilik sebelum rilis

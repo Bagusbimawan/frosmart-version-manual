@@ -4,7 +4,7 @@ import { toQuery, type Filters } from "@/lib/filters";
 import type { Home, ProductList } from "@/lib/types";
 import { ActiveChips, FilterSidebar, MobileFilter, SortSelect } from "./filters";
 import { ProductResults } from "./ProductResults";
-import { CategoryChips, CategoryTiles, Hero, InfoStrip, KitchenStrip } from "./sections";
+import { CategoryChips, CategoryTiles, Hero, KitchenStrip, SellerBand, WhyFrosmart } from "./sections";
 
 const PER_PAGE = 8;
 
@@ -25,13 +25,12 @@ export async function CatalogView({ filters, category }: { filters: Filters; cat
       <MobileHomeHeader />
       <div className="mx-auto max-w-[1280px] space-y-5 px-4 pt-4 sm:space-y-6 sm:px-6 sm:pt-6 min-[1328px]:px-0">
         {!category ? <Hero /> : null}
-        {!category ? <InfoStrip verificationHours={home.verification_hours} /> : null}
         <CategoryTiles categories={home.categories} total={all.total} active={category} />
         <CategoryChips categories={home.categories} active={category} />
 
         <div className="sm:grid sm:grid-cols-[288px_1fr] sm:gap-6">
           <FilterSidebar filters={filters} facets={list.facets} forcedCategory={category} />
-          <section aria-labelledby="hasil-h" className="min-w-0">
+          <section id="produk" aria-labelledby="hasil-h" className="min-w-0 scroll-mt-[136px] sm:scroll-mt-24">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-4">
               <h2 id="hasil-h" className="min-w-0 text-[17px] font-bold sm:text-xl">
                 {title}
@@ -48,7 +47,13 @@ export async function CatalogView({ filters, category }: { filters: Filters; cat
           </section>
         </div>
 
-        <div className="hidden sm:block"><KitchenStrip kitchens={home.kitchens} /></div>
+        {!category ? (
+          <>
+            <WhyFrosmart verificationHours={home.verification_hours} />
+            <KitchenStrip kitchens={home.kitchens} />
+            <SellerBand />
+          </>
+        ) : <div className="hidden sm:block"><KitchenStrip kitchens={home.kitchens} /></div>}
       </div>
     </>
   );

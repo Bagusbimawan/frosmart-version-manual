@@ -180,15 +180,31 @@ export function TabBar() {
   );
 }
 
+const FOOTER_LINKS = [
+  { h: "Belanja", items: [{ href: "/#produk", l: "Semua produk" }, { href: "/kategori", l: "Kategori" }, { href: "/dapur", l: "Dapur mitra" }, { href: "/pesanan", l: "Pesanan saya" }] },
+  { h: "Untuk UMKM", items: [{ href: "/mitra", l: "Jadi Mitra Penjual" }] },
+  { h: "Info", items: [{ href: "/syarat", l: "Syarat & Ketentuan" }, { href: "/privasi", l: "Kebijakan Privasi" }] },
+];
+
 export function Footer() {
   return (
     <footer className="mt-16 hidden bg-ink text-white sm:block">
-      <div className="mx-auto flex max-w-[1280px] items-center gap-6 px-6 py-8 min-[1328px]:px-0">
-        <Image src="/brand/logo-full-white.png" alt="Frosmart" width={113} height={28} className="h-7 w-auto" />
-        <p className="text-sm text-white/75">Frozen food dari dapur UMKM · pengiriman berpendingin Jabodetabek</p>
-        <a href={`https://wa.me/${FROSMART_WA}`} target="_blank" rel="noopener noreferrer" className="ml-auto text-sm font-bold hover:underline">
-          WhatsApp {phoneDisplay(FROSMART_WA)}
-        </a>
+      <div className="mx-auto grid max-w-[1280px] grid-cols-2 gap-8 px-6 py-10 lg:grid-cols-[1.6fr_1fr_1fr_1fr] min-[1328px]:px-0">
+        <div className="col-span-2 lg:col-span-1">
+          <Image src="/brand/logo-full-white.png" alt="Frosmart" width={113} height={28} className="h-7 w-auto" />
+          <p className="mt-3 max-w-[340px] text-sm leading-relaxed text-white/75">Marketplace frozen food dari UMKM lokal, dengan pengiriman berpendingin ke Jabodetabek. Pembayaran lewat transfer bank.</p>
+          <a href={`https://wa.me/${FROSMART_WA}`} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm font-bold hover:underline">
+            WhatsApp {phoneDisplay(FROSMART_WA)}
+          </a>
+        </div>
+        {FOOTER_LINKS.map((g) => (
+          <nav key={g.h} aria-label={g.h}>
+            <p className="label-mono text-[11px] text-yellow">{g.h}</p>
+            <ul className="mt-3 space-y-2 text-sm">
+              {g.items.map((i) => <li key={i.href}><Link href={i.href} className="text-white/80 hover:text-white hover:underline">{i.l}</Link></li>)}
+            </ul>
+          </nav>
+        ))}
       </div>
     </footer>
   );

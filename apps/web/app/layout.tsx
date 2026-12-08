@@ -33,8 +33,8 @@ const plex = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Frosmart — Frozen food dari dapur UMKM", template: "%s · Frosmart" },
-  description: "Frozen food dari dapur rumahan UMKM, dikirim beku dengan box berpendingin ke Jabodetabek.",
+  title: { default: "Frosmart — Marketplace Frozen Food dari UMKM Lokal", template: "%s · Frosmart" },
+  description: "Belanja dimsum, bakso, ayam, seafood, dan makanan beku lain dari UMKM lokal. Dikirim dengan box berpendingin ke Jabodetabek.",
 };
 
 export const viewport: Viewport = { themeColor: "#2A1458", width: "device-width", initialScale: 1 };
