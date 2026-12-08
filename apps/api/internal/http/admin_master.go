@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -194,6 +195,19 @@ func (s *Server) adminSaveProduct(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	id, version, slug, err := s.saveProduct(ctx, id, in, false)
+	if err != nil {
+		writeErr(w, r, mapServiceErr(err))
+		return
+	}
+	s.logAct(r, map[bool]string{true: "product.create", false: "product.update"}[isNew], "product", id.String(), map[string]any{"name": in.Name, "status": in.Status, "price": in.Price, "stock": in.Stock})
+	ok(w, map[string]any{"id": id, "version": version, "slug": slug})
+}
+
+// saveProduct membuat (id == uuid.Nil) atau memperbarui produk beserta fotonya dalam satu transaksi.
+// Dipakai form admin dan persetujuan pengajuan dari dapur. keepStock: stok tidak ditimpa (stok dikelola langsung oleh dapur & pesanan).
+func (s *Server) saveProduct(ctx context.Context, id uuid.UUID, in productReq, keepStock bool) (uuid.UUID, int32, string, error) {
+	isNew := id == uuid.Nil
 	slug := slugify(in.Name)
 	if taken, _ := s.q.SlugTaken(ctx, store.SlugTakenParams{Slug: slug, ID: id}); taken {
 		slug = fmt.Sprintf("%s-%s", slug, uuid.NewString()[:4])
@@ -214,6 +228,13 @@ func (s *Server) adminSaveProduct(w http.ResponseWriter, r *http.Request) {
 			}
 			id, version = row.ID, row.Version
 		} else {
+			if keepStock {
+				cur, err := q.AdminGetProduct(ctx, id)
+				if err != nil {
+					return err
+				}
+				in.Stock = cur.Stock
+			}
 			v, err := q.UpdateProduct(ctx, store.UpdateProductParams{ID: id, Version: in.Version, KitchenID: in.KitchenID, CategoryID: in.CategoryID, Name: in.Name, Slug: slug,
 				Description: in.Description, Ingredients: in.Ingredients, CookingGuide: in.CookingGuide, StorageGuide: in.StorageGuide, Price: in.Price,
 				Stock: in.Stock, MaxPerOrder: in.MaxPerOrder, NetWeight: in.NetWeight, Contents: in.Contents, ShipWeightGrams: in.ShipWeightGrams,
@@ -239,12 +260,7 @@ func (s *Server) adminSaveProduct(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	})
-	if err != nil {
-		writeErr(w, r, mapServiceErr(err))
-		return
-	}
-	s.logAct(r, map[bool]string{true: "product.create", false: "product.update"}[isNew], "product", id.String(), map[string]any{"name": in.Name, "status": in.Status, "price": in.Price, "stock": in.Stock})
-	ok(w, map[string]any{"id": id, "version": version, "slug": slug})
+	return id, version, slug, err
 }
 
 type visibleReq struct {

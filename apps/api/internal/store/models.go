@@ -242,6 +242,23 @@ type KitchenApplication struct {
 	StageLog       json.RawMessage `json:"stage_log"`
 }
 
+type KitchenMember struct {
+	ID                 uuid.UUID  `json:"id"`
+	KitchenID          uuid.UUID  `json:"kitchen_id"`
+	AuthUserID         uuid.UUID  `json:"auth_user_id"`
+	Name               string     `json:"name"`
+	Phone              string     `json:"phone"`
+	Email              *string    `json:"email"`
+	Status             string     `json:"status"`
+	MustChangePassword bool       `json:"must_change_password"`
+	FailedAttempts     int32      `json:"failed_attempts"`
+	LockedUntil        *time.Time `json:"locked_until"`
+	LastLoginAt        *time.Time `json:"last_login_at"`
+	CreatedBy          *uuid.UUID `json:"created_by"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+}
+
 type Notification struct {
 	ID           int64      `json:"id"`
 	UserID       uuid.UUID  `json:"user_id"`
@@ -429,6 +446,21 @@ type ProductRequest struct {
 	ProductID         *uuid.UUID `json:"product_id"`
 }
 
+type ProductSubmission struct {
+	ID           uuid.UUID       `json:"id"`
+	KitchenID    uuid.UUID       `json:"kitchen_id"`
+	ProductID    *uuid.UUID      `json:"product_id"`
+	BaseVersion  *int32          `json:"base_version"`
+	Payload      json.RawMessage `json:"payload"`
+	Status       string          `json:"status"`
+	RejectReason *string         `json:"reject_reason"`
+	SubmittedBy  uuid.UUID       `json:"submitted_by"`
+	ReviewedBy   *uuid.UUID      `json:"reviewed_by"`
+	ReviewedAt   *time.Time      `json:"reviewed_at"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
+}
+
 type Refund struct {
 	ID                uuid.UUID       `json:"id"`
 	ComplaintID       *uuid.UUID      `json:"complaint_id"`
@@ -508,6 +540,7 @@ type Shipment struct {
 	InternalNote      string     `json:"internal_note"`
 	EtaEnd            *time.Time `json:"eta_end"`
 	PackedAt          *time.Time `json:"packed_at"`
+	KitchenReadyAt    *time.Time `json:"kitchen_ready_at"`
 }
 
 type ShipmentPhoto struct {

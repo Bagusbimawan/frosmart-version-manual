@@ -59,6 +59,7 @@ function ShipCard({ s, orderNo }: { s: ShipmentView; orderNo: string }) {
         <span className="label-mono text-purple">Kiriman {s.seq}</span>
         <h2 className="text-[17px] font-bold">{s.kitchen_name}</h2>
         <Chip tone={tone}>{label}</Chip>
+        {s.kitchen_ready_at && (s.status === "menunggu_jadwal" || s.status === "dikemas") ? <Chip tone="success">Dapur siap dijemput {timeWIB(s.kitchen_ready_at)}</Chip> : null}
         <Link href={`/pesanan?pilih=${orderNo}/${s.seq}&tab=${s.status === "menunggu_jadwal" ? "perlu_kurir" : s.status === "bermasalah" ? "dikirim" : s.status}`}
           className="ml-auto hidden text-[15px] font-bold text-purple hover:underline lg:block">Ubah pengiriman</Link>
         <Link href={`/pesanan/${orderNo}/kiriman/${s.seq}`} className="ml-auto text-[15px] font-bold text-purple lg:hidden">Ubah</Link>

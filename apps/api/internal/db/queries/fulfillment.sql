@@ -1,7 +1,7 @@
 /* ---------- Admin: daftar kiriman ---------- */
 
 -- name: AdminShipmentList :many
-SELECT s.id, s.seq, s.status, s.pickup_at, s.tracking_no, s.shipping_charged, s.updated_at,
+SELECT s.id, s.seq, s.status, s.pickup_at, s.tracking_no, s.shipping_charged, s.updated_at, s.kitchen_ready_at,
        o.order_no, o.payment_status, coalesce(o.paid_at, o.created_at)::timestamptz AS paid_at,
        (SELECT count(*) FROM shipments s2 WHERE s2.order_id = o.id)::int AS ship_count,
        k.id AS kitchen_id, k.name AS kitchen_name, kc.name AS kitchen_city,

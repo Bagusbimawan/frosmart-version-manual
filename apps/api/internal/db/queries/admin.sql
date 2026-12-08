@@ -169,4 +169,5 @@ SELECT
      WHERE o.payment_status = 'dibayar' AND s.status IN ('menunggu_jadwal','dikemas'))::int AS orders,
   (SELECT count(*) FROM complaints WHERE status IN ('baru','diproses'))::int AS complaints,
   (SELECT count(*) FROM kitchen_applications WHERE stage = 'pengajuan')::int AS applications,
-  (SELECT count(*) FROM reviews WHERE status = 'tinjau')::int AS reviews;
+  (SELECT count(*) FROM reviews WHERE status = 'tinjau')::int AS reviews,
+  (SELECT count(*) FROM product_submissions WHERE status = 'menunggu')::int AS submissions;

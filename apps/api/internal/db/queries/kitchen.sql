@@ -1,0 +1,181 @@
+/* ---------- Portal penjual: akun ---------- */
+
+-- name: GetKitchenMemberByAuthID :one
+SELECT * FROM kitchen_members WHERE auth_user_id = $1;
+
+-- name: GetKitchenMember :one
+SELECT * FROM kitchen_members WHERE id = $1;
+
+-- name: CreateKitchenMember :one
+INSERT INTO kitchen_members (kitchen_id, auth_user_id, name, phone, email, must_change_password, created_by)
+VALUES (@kitchen_id, @auth_user_id, @name, @phone, @email, @must_change_password, @created_by)
+RETURNING *;
+
+-- name: ListKitchenMembers :many
+SELECT * FROM kitchen_members WHERE kitchen_id = $1 ORDER BY created_at;
+
+-- name: SetKitchenMemberLogin :exec
+-- Hasil percobaan login: gagal (attempts/locked_until) atau berhasil (reset + last_login_at).
+UPDATE kitchen_members SET failed_attempts = @failed_attempts, locked_until = sqlc.narg(locked_until),
+  last_login_at = CASE WHEN @success::bool THEN now() ELSE last_login_at END, updated_at = now()
+WHERE id = @id;
+
+-- name: SetKitchenMemberMustChange :exec
+UPDATE kitchen_members SET must_change_password = $2, failed_attempts = 0, locked_until = NULL, updated_at = now() WHERE id = $1;
+
+-- name: SetKitchenMemberStatus :execrows
+UPDATE kitchen_members SET status = $3, updated_at = now() WHERE id = $1 AND kitchen_id = $2;
+
+-- name: KitchenPortalInfo :one
+SELECT k.id, k.name, k.slug, k.status, k.pic_name, k.pic_phone, k.pickup_address, ci.name AS city,
+       k.payout_bank, k.payout_account_no, k.payout_account_name,
+       coalesce(u.bucket || '|' || u.object_key, '')::text AS image
+FROM kitchens k JOIN cities ci ON ci.id = k.city_id LEFT JOIN uploads u ON u.id = k.cover_upload_id
+WHERE k.id = $1;
+
+-- name: KitchenPickupSchedule :many
+SELECT weekday, pickup_at::text AS pickup_at FROM pickup_schedules WHERE kitchen_id = $1 ORDER BY weekday;
+
+-- name: KitchenSummary :one
+SELECT
+  (SELECT count(*) FROM shipments s JOIN orders o ON o.id = s.order_id
+     WHERE s.kitchen_id = @kitchen_id AND o.payment_status = 'dibayar' AND s.status IN ('menunggu_jadwal','dikemas') AND s.kitchen_ready_at IS NULL)::int AS to_prepare,
+  (SELECT count(*) FROM shipments s JOIN orders o ON o.id = s.order_id
+     WHERE s.kitchen_id = @kitchen_id AND o.payment_status = 'dibayar' AND s.status IN ('menunggu_jadwal','dikemas') AND s.kitchen_ready_at IS NOT NULL)::int AS ready,
+  (SELECT count(*) FROM shipments s WHERE s.kitchen_id = @kitchen_id AND s.status IN ('dikirim','diterima'))::int AS on_the_way,
+  (SELECT count(*) FROM products p WHERE p.kitchen_id = @kitchen_id AND p.status = 'tayang')::int AS live_products,
+  (SELECT count(*) FROM products p WHERE p.kitchen_id = @kitchen_id AND p.status = 'tayang' AND p.stock <= 5)::int AS low_stock,
+  (SELECT count(*) FROM product_submissions ps WHERE ps.kitchen_id = @kitchen_id AND ps.status = 'menunggu')::int AS pending_submissions,
+  (SELECT count(*) FROM product_submissions ps WHERE ps.kitchen_id = @kitchen_id AND ps.status = 'ditolak'
+     AND ps.reviewed_at > now() - interval '14 days')::int AS rejected_recent,
+  (SELECT count(*) FROM complaints c JOIN shipments s ON s.id = c.shipment_id WHERE s.kitchen_id = @kitchen_id AND c.status IN ('baru','diproses'))::int AS open_complaints;
+
+/* ---------- Portal penjual: pesanan ---------- */
+
+-- name: KitchenShipments :many
+-- tab: siapkan (dibayar, belum dijemput) | dikirim (dalam perjalanan) | selesai (selesai/bermasalah/dibatalkan, 60 hari).
+SELECT s.id, s.seq, s.status, s.pickup_at, s.kitchen_ready_at, s.shipped_at, s.delivered_at, s.completed_at, s.ice_gel_packs,
+       o.order_no, o.created_at AS ordered_at, o.paid_at,
+       split_part(u.name, ' ', 1)::text AS buyer_first_name,
+       coalesce(o.address_snapshot->>'city', '')::text AS buyer_city,
+       (SELECT coalesce(sum(oi.qty * oi.unit_price), 0) FROM order_items oi WHERE oi.shipment_id = s.id)::bigint AS product_value
+FROM shipments s JOIN orders o ON o.id = s.order_id JOIN users u ON u.id = o.user_id
+WHERE s.kitchen_id = @kitchen_id AND o.payment_status = 'dibayar'
+  AND CASE @tab::text
+        WHEN 'siapkan' THEN s.status IN ('menunggu_jadwal','dikemas')
+        WHEN 'dikirim' THEN s.status IN ('dikirim','diterima')
+        ELSE s.status IN ('selesai','bermasalah','dibatalkan') AND coalesce(s.completed_at, s.updated_at) > now() - interval '60 days'
+      END
+ORDER BY CASE WHEN @tab::text = 'siapkan' THEN coalesce(s.pickup_at, o.paid_at) END ASC NULLS LAST,
+         coalesce(s.completed_at, s.shipped_at, o.paid_at) DESC
+LIMIT 200;
+
+-- name: KitchenShipmentItems :many
+SELECT oi.shipment_id, oi.product_name, oi.variant_label, oi.qty, oi.unit_price
+FROM order_items oi WHERE oi.shipment_id = ANY(@ids::uuid[]) ORDER BY oi.product_name;
+
+-- name: SetShipmentKitchenReady :one
+-- Hanya kiriman milik dapur ini yang sudah dibayar dan belum dijemput.
+UPDATE shipments s SET kitchen_ready_at = CASE WHEN @ready::bool THEN now() END, updated_at = now()
+FROM orders o
+WHERE s.id = @id AND s.kitchen_id = @kitchen_id AND o.id = s.order_id AND o.payment_status = 'dibayar'
+  AND s.status IN ('menunggu_jadwal','dikemas')
+RETURNING s.kitchen_ready_at, o.id AS order_id, o.order_no, s.seq;
+
+-- name: AddOrderEventKitchen :exec
+INSERT INTO order_events (order_id, shipment_id, actor_type, actor_id, type, message) VALUES ($1, $2, 'sistem', NULL, $3, $4);
+
+/* ---------- Portal penjual: produk ---------- */
+
+-- name: KitchenProducts :many
+SELECT p.id, p.name, p.slug, p.status, p.price, p.stock, p.net_weight, p.contents, p.version, p.sold_count, p.updated_at,
+       c.name AS category_name,
+       coalesce((SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
+                 WHERE pi.product_id = p.id ORDER BY pi.sort_order LIMIT 1), '')::text AS image,
+       coalesce((SELECT ps.id::text FROM product_submissions ps WHERE ps.product_id = p.id AND ps.status = 'menunggu' LIMIT 1), '')::text AS pending_id,
+       coalesce((SELECT ps.reject_reason FROM product_submissions ps WHERE ps.product_id = p.id AND ps.status <> 'menunggu'
+                 ORDER BY ps.created_at DESC LIMIT 1), '')::text AS last_reject_reason,
+       coalesce((SELECT ps.status FROM product_submissions ps WHERE ps.product_id = p.id
+                 ORDER BY ps.created_at DESC LIMIT 1), '')::text AS last_submission_status
+FROM products p JOIN categories c ON c.id = p.category_id
+WHERE p.kitchen_id = $1 AND p.status <> 'arsip'
+ORDER BY p.name;
+
+-- name: KitchenNewSubmissions :many
+-- Pengajuan produk baru (belum punya product_id) yang menunggu / ditolak 30 hari terakhir.
+SELECT id, payload, status, reject_reason, created_at, reviewed_at FROM product_submissions
+WHERE kitchen_id = $1 AND product_id IS NULL
+  AND (status = 'menunggu' OR (status = 'ditolak' AND coalesce(reviewed_at, created_at) > now() - interval '30 days'))
+ORDER BY created_at DESC;
+
+-- name: KitchenGetProduct :one
+SELECT * FROM products WHERE id = $1 AND kitchen_id = $2;
+
+-- name: SetKitchenProductStock :one
+UPDATE products SET stock = @stock, updated_at = now(), version = version + 1
+WHERE id = @id AND kitchen_id = @kitchen_id AND status <> 'arsip' RETURNING version, stock;
+
+-- name: SetKitchenProductStatus :one
+UPDATE products SET status = @status, updated_at = now(), version = version + 1
+WHERE id = @id AND kitchen_id = @kitchen_id AND status <> 'arsip' RETURNING version;
+
+-- name: CreateProductSubmission :one
+INSERT INTO product_submissions (kitchen_id, product_id, base_version, payload, submitted_by)
+VALUES (@kitchen_id, sqlc.narg(product_id), sqlc.narg(base_version), @payload, @submitted_by) RETURNING id;
+
+-- name: UpdatePendingSubmission :execrows
+UPDATE product_submissions SET payload = @payload, base_version = sqlc.narg(base_version), submitted_by = @submitted_by, created_at = now(), updated_at = now()
+WHERE id = @id AND kitchen_id = @kitchen_id AND status = 'menunggu';
+
+-- name: GetKitchenSubmission :one
+SELECT * FROM product_submissions WHERE id = $1 AND kitchen_id = $2;
+
+-- name: PendingSubmissionFor :one
+SELECT * FROM product_submissions WHERE product_id = $1 AND status = 'menunggu';
+
+-- name: CancelKitchenSubmission :execrows
+UPDATE product_submissions SET status = 'dibatalkan', updated_at = now() WHERE id = $1 AND kitchen_id = $2 AND status = 'menunggu';
+
+-- name: UploadOwnedByKitchen :one
+-- Foto boleh dipakai pengajuan kalau diunggah akun penjual dapur ini, atau sudah menjadi foto produk dapur ini.
+SELECT EXISTS (
+  SELECT 1 FROM uploads u WHERE u.id = @upload_id AND u.purpose = 'product_image' AND u.status = 'confirmed' AND (
+    (u.owner_type = 'kitchen' AND u.owner_id IN (SELECT m.id FROM kitchen_members m WHERE m.kitchen_id = @kitchen_id))
+    OR EXISTS (SELECT 1 FROM product_images pi JOIN products p ON p.id = pi.product_id WHERE pi.upload_id = u.id AND p.kitchen_id = @kitchen_id)
+  )
+)::bool;
+
+-- name: UploadImageKeys :many
+SELECT id, (bucket || '|' || object_key)::text AS image FROM uploads WHERE id = ANY(@ids::uuid[]);
+
+/* ---------- Admin: pengajuan produk dari dapur ---------- */
+
+-- name: AdminListSubmissions :many
+SELECT ps.id, ps.kitchen_id, ps.product_id, ps.status, ps.reject_reason, ps.created_at, ps.reviewed_at, ps.payload,
+       k.name AS kitchen_name, m.name AS submitted_by_name, coalesce(p.name, '')::text AS current_name
+FROM product_submissions ps JOIN kitchens k ON k.id = ps.kitchen_id JOIN kitchen_members m ON m.id = ps.submitted_by
+LEFT JOIN products p ON p.id = ps.product_id
+WHERE (sqlc.arg(status)::text = '' AND ps.status = 'menunggu')
+   OR (sqlc.arg(status)::text = 'riwayat' AND ps.status IN ('disetujui','ditolak') AND ps.reviewed_at > now() - interval '60 days')
+ORDER BY CASE WHEN ps.status = 'menunggu' THEN ps.created_at END ASC, ps.reviewed_at DESC
+LIMIT 200;
+
+-- name: AdminGetSubmission :one
+SELECT ps.*, k.name AS kitchen_name, k.pic_phone, m.name AS submitted_by_name, m.phone AS submitted_by_phone
+FROM product_submissions ps JOIN kitchens k ON k.id = ps.kitchen_id JOIN kitchen_members m ON m.id = ps.submitted_by
+WHERE ps.id = $1;
+
+-- name: ReviewSubmission :execrows
+UPDATE product_submissions SET status = @status, reject_reason = sqlc.narg(reject_reason), reviewed_by = @reviewed_by, reviewed_at = now(),
+  product_id = coalesce(product_id, sqlc.narg(product_id)), updated_at = now()
+WHERE id = @id AND status = 'menunggu';
+
+-- name: CountPendingSubmissions :one
+SELECT count(*)::int FROM product_submissions WHERE status = 'menunggu';
+
+-- name: KitchenMemberPhones :many
+SELECT name, phone FROM kitchen_members WHERE kitchen_id = $1 AND status = 'aktif';
+
+-- name: SupersedeRejectedSubmission :exec
+-- Pengajuan produk baru yang ditolak lalu diajukan ulang: yang lama tidak ditampilkan lagi.
+UPDATE product_submissions SET status = 'dibatalkan', updated_at = now() WHERE id = $1 AND kitchen_id = $2 AND status = 'ditolak' AND product_id IS NULL;

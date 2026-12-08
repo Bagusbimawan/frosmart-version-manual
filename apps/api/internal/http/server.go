@@ -128,6 +128,33 @@ func (s *Server) Routes() http.Handler {
 			r.Put("/me/notif-prefs", s.updateNotifPrefs)
 		})
 
+		// Portal penjual (dapur mitra)
+		r.Route("/kitchen", func(r chi.Router) {
+			r.With(rateLimit("kitchen-login", 10, 5)).Post("/auth/login", s.kitchenLogin)
+			r.Post("/auth/logout", s.kitchenLogout)
+			r.With(rateLimit("kitchen-refresh", 30, 10)).Post("/auth/refresh", s.kitchenRefresh)
+			r.Group(func(r chi.Router) {
+				r.Use(s.requireKitchen)
+				r.Get("/me", s.kitchenMe)
+				r.With(rateLimit("kitchen-password", 5, 5)).Post("/auth/password", s.kitchenChangePassword)
+				r.Get("/orders", s.kitchenOrders)
+				r.With(rateLimit("kitchen-action", 60, 20)).Post("/shipments/{id}/ready", s.kitchenShipmentReady)
+				r.Get("/products", s.kitchenProducts)
+				r.With(rateLimit("kitchen-submit", 30, 10)).Post("/products", s.kitchenSubmitNew)
+				r.Get("/products/{id}", s.kitchenProduct)
+				r.With(rateLimit("kitchen-submit", 30, 10)).Put("/products/{id}", s.kitchenSubmitChange)
+				r.With(rateLimit("kitchen-action", 60, 20)).Patch("/products/{id}/stock", s.kitchenProductStock)
+				r.With(rateLimit("kitchen-action", 60, 20)).Patch("/products/{id}/visible", s.kitchenProductVisible)
+				r.Get("/submissions/{id}", s.kitchenSubmission)
+				r.With(rateLimit("kitchen-submit", 30, 10)).Put("/submissions/{id}", s.kitchenSubmitNew)
+				r.Delete("/submissions/{id}", s.kitchenCancelSubmission)
+				r.With(rateLimit("kitchen-upload", 60, 20)).Post("/uploads/presign", s.kitchenPresign)
+				r.Post("/uploads/confirm", s.kitchenConfirm)
+				r.Get("/payouts", s.kitchenPayouts)
+				r.Get("/payouts/orders", s.kitchenPayoutOrders)
+			})
+		})
+
 		// Admin
 		r.Route("/admin", func(r chi.Router) {
 			r.With(rateLimit("admin-login", 10, 5)).Post("/auth/login", s.adminLogin)
@@ -190,6 +217,10 @@ func (s *Server) Routes() http.Handler {
 					r.Put("/categories/order", s.adminOrderCategories)
 					r.Put("/categories/{id}", s.adminUpdateCategory)
 					r.Delete("/categories/{id}", s.adminDeleteCategory)
+					r.Get("/product-submissions", s.adminSubmissions)
+					r.Get("/product-submissions/{id}", s.adminSubmission)
+					r.Post("/product-submissions/{id}/approve", s.adminApproveSubmission)
+					r.Post("/product-submissions/{id}/reject", s.adminRejectSubmission)
 				})
 				// Dapur mitra & pengajuan
 				r.Group(func(r chi.Router) {
@@ -199,6 +230,10 @@ func (s *Server) Routes() http.Handler {
 					r.Get("/kitchens/{id}", s.adminKitchen)
 					r.Put("/kitchens/{id}", s.adminUpdateKitchen)
 					r.Put("/kitchens/{id}/cover", s.adminKitchenCover)
+					r.Get("/kitchens/{id}/members", s.adminKitchenMembers)
+					r.With(rateLimit("kitchen-member", 20, 5)).Post("/kitchens/{id}/members", s.adminCreateKitchenMember)
+					r.With(rateLimit("kitchen-member", 20, 5)).Post("/kitchens/{id}/members/{mid}/reset", s.adminResetKitchenMember)
+					r.Patch("/kitchens/{id}/members/{mid}", s.adminPatchKitchenMember)
 					r.Get("/kitchen-applications/{id}", s.adminApplication)
 					r.Patch("/kitchen-applications/{id}", s.adminUpdateApplication)
 					r.Post("/kitchen-applications/{id}/reject", s.adminRejectApplication)

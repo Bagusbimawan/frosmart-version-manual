@@ -17,6 +17,18 @@ const digits = (s: string) => s.replace(/\D/g, "");
 const dotted = (n: number | string) => digits(String(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const sel = (w = "") => cn(inputClass.replace("w-full ", ""), "h-12 pr-9", w);
 
+/** Pengingat pengajuan produk dari portal penjual yang menunggu persetujuan. */
+function SubmissionsNotice() {
+  const { data } = useQuery({ queryKey: ["badges"], queryFn: () => api<{ submissions: number }>("/badges"), staleTime: 10_000 });
+  if (!data?.submissions) return null;
+  return (
+    <Link href="/produk/pengajuan" className="mt-4 flex items-center justify-between gap-3 rounded-[14px] border border-[#f0c94d] bg-yellow-soft px-4 py-3 text-[15px] hover:brightness-[.98]">
+      <span><b>{data.submissions} pengajuan produk</b> dari dapur menunggu persetujuan.</span>
+      <span className="shrink-0 font-bold text-purple">Tinjau</span>
+    </Link>
+  );
+}
+
 export function Toggle({ on, label, onChange, disabled }: { on: boolean; label: string; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
@@ -129,6 +141,7 @@ export function Products() {
             <option value="">Semua dapur</option>{data?.kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
           </select>
         </div>
+        <SubmissionsNotice />
         <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_380px]">
           <div>
             <div className="overflow-hidden rounded-[18px] border border-line bg-white">

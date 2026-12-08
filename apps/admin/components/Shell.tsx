@@ -25,7 +25,8 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
     { href: "/komplain", label: "Komplain & refund", perm: "complaints", badge: "complaints", urgent: true },
   ] },
   { group: "Katalog & mitra", items: [
-    { href: "/produk", label: "Produk", perm: "products" },
+    { href: "/produk", label: "Produk", perm: "products", match: (p) => p.startsWith("/produk") && !p.startsWith("/produk/pengajuan") },
+    { href: "/produk/pengajuan", label: "Persetujuan produk", perm: "products", badge: "submissions" },
     { href: "/kategori", label: "Kategori", perm: "products" },
     { href: "/dapur", label: "Dapur mitra", perm: "kitchens", badge: "applications" },
     { href: "/pencairan", label: "Pencairan dapur", perm: "payouts" },

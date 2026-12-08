@@ -37,7 +37,7 @@ func (q *Queries) AddOrderNote(ctx context.Context, arg AddOrderNoteParams) (Add
 
 const adminShipmentList = `-- name: AdminShipmentList :many
 
-SELECT s.id, s.seq, s.status, s.pickup_at, s.tracking_no, s.shipping_charged, s.updated_at,
+SELECT s.id, s.seq, s.status, s.pickup_at, s.tracking_no, s.shipping_charged, s.updated_at, s.kitchen_ready_at,
        o.order_no, o.payment_status, coalesce(o.paid_at, o.created_at)::timestamptz AS paid_at,
        (SELECT count(*) FROM shipments s2 WHERE s2.order_id = o.id)::int AS ship_count,
        k.id AS kitchen_id, k.name AS kitchen_name, kc.name AS kitchen_city,
@@ -88,6 +88,7 @@ type AdminShipmentListRow struct {
 	TrackingNo      *string    `json:"tracking_no"`
 	ShippingCharged int64      `json:"shipping_charged"`
 	UpdatedAt       time.Time  `json:"updated_at"`
+	KitchenReadyAt  *time.Time `json:"kitchen_ready_at"`
 	OrderNo         string     `json:"order_no"`
 	PaymentStatus   string     `json:"payment_status"`
 	PaidAt          time.Time  `json:"paid_at"`
@@ -127,6 +128,7 @@ func (q *Queries) AdminShipmentList(ctx context.Context, arg AdminShipmentListPa
 			&i.TrackingNo,
 			&i.ShippingCharged,
 			&i.UpdatedAt,
+			&i.KitchenReadyAt,
 			&i.OrderNo,
 			&i.PaymentStatus,
 			&i.PaidAt,
@@ -423,7 +425,7 @@ func (q *Queries) GetOrderAdmin(ctx context.Context, orderNo string) (GetOrderAd
 }
 
 const getShipmentAdmin = `-- name: GetShipmentAdmin :one
-SELECT s.id, s.order_id, s.kitchen_id, s.seq, s.status, s.shipping_charged, s.ship_weight_grams, s.duration_minutes, s.ice_gel_packs, s.courier_cost_actual, s.pickup_at, s.tracking_no, s.courier_name, s.courier_phone, s.eta, s.shipped_at, s.delivered_at, s.delivered_by_type, s.completed_at, s.updated_at, s.version, s.method, s.internal_note, s.eta_end, s.packed_at, o.id AS o_id, o.order_no, o.payment_status, o.address_snapshot, o.user_id,
+SELECT s.id, s.order_id, s.kitchen_id, s.seq, s.status, s.shipping_charged, s.ship_weight_grams, s.duration_minutes, s.ice_gel_packs, s.courier_cost_actual, s.pickup_at, s.tracking_no, s.courier_name, s.courier_phone, s.eta, s.shipped_at, s.delivered_at, s.delivered_by_type, s.completed_at, s.updated_at, s.version, s.method, s.internal_note, s.eta_end, s.packed_at, s.kitchen_ready_at, o.id AS o_id, o.order_no, o.payment_status, o.address_snapshot, o.user_id,
        k.name AS kitchen_name, kc.name AS kitchen_city, k.pic_name, k.pic_phone, k.pickup_address,
        u.name AS buyer_name, u.phone AS buyer_phone,
        (SELECT count(*) FROM shipments s2 WHERE s2.order_id = o.id)::int AS ship_count
@@ -466,6 +468,7 @@ type GetShipmentAdminRow struct {
 	InternalNote      string          `json:"internal_note"`
 	EtaEnd            *time.Time      `json:"eta_end"`
 	PackedAt          *time.Time      `json:"packed_at"`
+	KitchenReadyAt    *time.Time      `json:"kitchen_ready_at"`
 	OID               uuid.UUID       `json:"o_id"`
 	OrderNo           string          `json:"order_no"`
 	PaymentStatus     string          `json:"payment_status"`
@@ -510,6 +513,7 @@ func (q *Queries) GetShipmentAdmin(ctx context.Context, arg GetShipmentAdminPara
 		&i.InternalNote,
 		&i.EtaEnd,
 		&i.PackedAt,
+		&i.KitchenReadyAt,
 		&i.OID,
 		&i.OrderNo,
 		&i.PaymentStatus,
@@ -780,7 +784,7 @@ func (q *Queries) ListOrderNotes(ctx context.Context, orderID uuid.UUID) ([]List
 }
 
 const listOrderShipmentsFull = `-- name: ListOrderShipmentsFull :many
-SELECT s.id, s.order_id, s.kitchen_id, s.seq, s.status, s.shipping_charged, s.ship_weight_grams, s.duration_minutes, s.ice_gel_packs, s.courier_cost_actual, s.pickup_at, s.tracking_no, s.courier_name, s.courier_phone, s.eta, s.shipped_at, s.delivered_at, s.delivered_by_type, s.completed_at, s.updated_at, s.version, s.method, s.internal_note, s.eta_end, s.packed_at, k.name AS kitchen_name, k.slug AS kitchen_slug, kc.name AS kitchen_city
+SELECT s.id, s.order_id, s.kitchen_id, s.seq, s.status, s.shipping_charged, s.ship_weight_grams, s.duration_minutes, s.ice_gel_packs, s.courier_cost_actual, s.pickup_at, s.tracking_no, s.courier_name, s.courier_phone, s.eta, s.shipped_at, s.delivered_at, s.delivered_by_type, s.completed_at, s.updated_at, s.version, s.method, s.internal_note, s.eta_end, s.packed_at, s.kitchen_ready_at, k.name AS kitchen_name, k.slug AS kitchen_slug, kc.name AS kitchen_city
 FROM shipments s JOIN kitchens k ON k.id = s.kitchen_id JOIN cities kc ON kc.id = k.city_id
 WHERE s.order_id = $1 ORDER BY s.seq
 `
@@ -811,6 +815,7 @@ type ListOrderShipmentsFullRow struct {
 	InternalNote      string     `json:"internal_note"`
 	EtaEnd            *time.Time `json:"eta_end"`
 	PackedAt          *time.Time `json:"packed_at"`
+	KitchenReadyAt    *time.Time `json:"kitchen_ready_at"`
 	KitchenName       string     `json:"kitchen_name"`
 	KitchenSlug       string     `json:"kitchen_slug"`
 	KitchenCity       string     `json:"kitchen_city"`
@@ -851,6 +856,7 @@ func (q *Queries) ListOrderShipmentsFull(ctx context.Context, orderID uuid.UUID)
 			&i.InternalNote,
 			&i.EtaEnd,
 			&i.PackedAt,
+			&i.KitchenReadyAt,
 			&i.KitchenName,
 			&i.KitchenSlug,
 			&i.KitchenCity,
@@ -1033,7 +1039,7 @@ func (q *Queries) ListTempLogsForOrder(ctx context.Context, orderID uuid.UUID) (
 }
 
 const lockShipment = `-- name: LockShipment :one
-SELECT id, order_id, kitchen_id, seq, status, shipping_charged, ship_weight_grams, duration_minutes, ice_gel_packs, courier_cost_actual, pickup_at, tracking_no, courier_name, courier_phone, eta, shipped_at, delivered_at, delivered_by_type, completed_at, updated_at, version, method, internal_note, eta_end, packed_at FROM shipments WHERE id = $1 FOR UPDATE
+SELECT id, order_id, kitchen_id, seq, status, shipping_charged, ship_weight_grams, duration_minutes, ice_gel_packs, courier_cost_actual, pickup_at, tracking_no, courier_name, courier_phone, eta, shipped_at, delivered_at, delivered_by_type, completed_at, updated_at, version, method, internal_note, eta_end, packed_at, kitchen_ready_at FROM shipments WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockShipment(ctx context.Context, id uuid.UUID) (Shipment, error) {
@@ -1065,6 +1071,7 @@ func (q *Queries) LockShipment(ctx context.Context, id uuid.UUID) (Shipment, err
 		&i.InternalNote,
 		&i.EtaEnd,
 		&i.PackedAt,
+		&i.KitchenReadyAt,
 	)
 	return i, err
 }

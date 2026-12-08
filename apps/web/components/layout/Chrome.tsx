@@ -182,7 +182,7 @@ export function TabBar() {
 
 const FOOTER_LINKS = [
   { h: "Belanja", items: [{ href: "/#produk", l: "Semua produk" }, { href: "/kategori", l: "Kategori" }, { href: "/dapur", l: "Dapur mitra" }, { href: "/pesanan", l: "Pesanan saya" }] },
-  { h: "Untuk UMKM", items: [{ href: "/mitra", l: "Jadi Mitra Penjual" }] },
+  { h: "Untuk UMKM", items: [{ href: "/mitra", l: "Jadi Mitra Penjual" }, { href: "/penjual/masuk", l: "Masuk portal penjual" }] },
   { h: "Info", items: [{ href: "/syarat", l: "Syarat & Ketentuan" }, { href: "/privasi", l: "Kebijakan Privasi" }] },
 ];
 

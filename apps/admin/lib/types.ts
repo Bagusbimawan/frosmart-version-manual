@@ -13,7 +13,7 @@ export interface AdminMe {
   permissions: Permission[];
 }
 
-export interface Badges { verify: number; verify_stale: number; orders: number; complaints: number; applications: number; reviews: number }
+export interface Badges { verify: number; verify_stale: number; orders: number; complaints: number; applications: number; reviews: number; submissions: number }
 
 export interface WaDraft { template_key: string; phone: string; text: string; entity: string; entity_id: string }
 
@@ -95,7 +95,7 @@ export type ShipTab = "perlu_kurir" | "dikemas" | "dikirim" | "diterima" | "sele
 export interface ShipRow {
   id: string; seq: number; status: string; pickup_at: string | null; tracking_no: string | null; shipping_charged: number;
   order_no: string; payment_status: string; paid_at: string; ship_count: number; kitchen_id: string; kitchen_name: string;
-  kitchen_city: string; buyer_name: string; dest_city: string; item_count: number; slot: string;
+  kitchen_city: string; buyer_name: string; dest_city: string; item_count: number; slot: string; kitchen_ready_at: string | null;
 }
 export interface ShipList {
   items: ShipRow[];
@@ -108,7 +108,7 @@ export interface PhotoView { kind: "dapur_segel" | "di_box" | "serah" | "diterim
 export interface ShipmentView {
   id: string; seq: number; status: string; kitchen_name: string; kitchen_city: string; method: string; method_label: string;
   tracking_no: string | null; courier_name: string | null; courier_phone: string | null; pickup_at: string | null; slot_time?: string;
-  eta: string | null; eta_end: string | null; eta_text: string; packed_at: string | null; shipped_at: string | null; delivered_at: string | null;
+  eta: string | null; eta_end: string | null; eta_text: string; packed_at: string | null; kitchen_ready_at?: string | null; shipped_at: string | null; delivered_at: string | null;
   shipping_charged: number; courier_cost_actual?: number | null; ice_gel_packs: number; duration_minutes: number; internal_note?: string;
   version: number; temps: TempView[]; photos: PhotoView[]; items: { name: string; qty: number; unit_price: number; variant: string; image: string }[];
 }

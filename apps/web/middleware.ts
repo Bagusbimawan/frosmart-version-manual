@@ -30,16 +30,20 @@ function tokenExpiringSoon(token: string | undefined): boolean {
  * POST /auth/refresh, cookie baru dipasang ke browser DAN ke request yang sedang diproses.
  */
 export async function middleware(req: NextRequest) {
-  const at = req.cookies.get("fm_at")?.value;
-  const rt = req.cookies.get("fm_rt")?.value;
+  const path = req.nextUrl.pathname;
+  // Portal penjual (/penjual) memakai cookie sendiri (fmk_*), terpisah dari akun pembeli (fm_*).
+  const seller = path === "/penjual" || path.startsWith("/penjual/");
+  const [atName, rtName, refreshPath] = seller ? ["fmk_at", "fmk_rt", "/kitchen/auth/refresh"] : ["fm_at", "fm_rt", "/auth/refresh"];
+  const at = req.cookies.get(atName)?.value;
+  const rt = req.cookies.get(rtName)?.value;
   let loggedIn = !!at && !tokenExpiringSoon(at);
   const setCookies: string[] = [];
 
   if (!loggedIn && rt) {
     try {
-      const res = await fetch(`${API}/api/v1/auth/refresh`, {
+      const res = await fetch(`${API}/api/v1${refreshPath}`, {
         method: "POST",
-        headers: { cookie: `fm_rt=${rt}`, "X-Requested-With": "middleware" },
+        headers: { cookie: `${rtName}=${rt}`, "X-Requested-With": "middleware" },
       });
       setCookies.push(...res.headers.getSetCookie());
       loggedIn = res.ok;
@@ -48,9 +52,11 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  const path = req.nextUrl.pathname;
-  if (!loggedIn && PROTECTED.some((p) => path === p || path.startsWith(p + "/"))) {
-    const redirect = NextResponse.redirect(publicURL(req, `/masuk?next=${encodeURIComponent(path + req.nextUrl.search)}`));
+  const sellerPublic = path === "/penjual/masuk";
+  const needsLogin = seller ? !sellerPublic : PROTECTED.some((p) => path === p || path.startsWith(p + "/"));
+  if (!loggedIn && needsLogin) {
+    const login = seller ? "/penjual/masuk" : "/masuk";
+    const redirect = NextResponse.redirect(publicURL(req, `${login}?next=${encodeURIComponent(path + req.nextUrl.search)}`));
     setCookies.forEach((c) => redirect.headers.append("set-cookie", c));
     return redirect;
   }

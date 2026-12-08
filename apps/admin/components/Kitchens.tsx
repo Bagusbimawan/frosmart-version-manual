@@ -12,6 +12,7 @@ import type { WaDraft } from "@/lib/types";
 import { useSave } from "@/lib/useSave";
 import { MobileTop } from "./Shell";
 import { ImagePicker } from "./Categories";
+import { KitchenMembers } from "./KitchenMembers";
 import { logWa } from "./wa";
 import { withBase } from "@/lib/base-path";
 
@@ -154,7 +155,7 @@ export function Kitchens() {
           <button type="button" onClick={() => setAdding(true)} className="h-12 rounded-[11px] border border-ink/80 bg-white px-5 font-bold hover:bg-bg">+ Tambah dapur</button></div>
         {data?.applications.length ? (
           <section className="mt-5 rounded-[18px] border border-line bg-white px-5 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line pb-2.5"><h2 className="text-[17px] font-bold">Pengajuan baru dari form kemitraan</h2><span className="text-[13px] text-muted">masuk dari landing page</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line pb-2.5"><h2 className="text-[17px] font-bold">Pengajuan baru dari form kemitraan</h2><span className="text-[13px] text-muted">dari halaman Jadi Mitra Penjual</span></div>
             <ul className="divide-y divide-line">
               {data.applications.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2.5 py-3.5">
@@ -192,7 +193,15 @@ export function Kitchens() {
               </table>
             )}
           </div>
-          {current ? <KitchenPanel key={current} id={current} onSaved={refresh} /> : null}
+          {current ? (
+            <div className="space-y-5">
+              <KitchenPanel key={current} id={current} onSaved={refresh} />
+              {(() => {
+                const k = data?.items.find((x) => x.id === current);
+                return k ? <KitchenMembers key={`m-${current}`} kitchenId={current} kitchenName={k.name} picName={k.pic_name} picPhone={k.pic_phone} /> : null;
+              })()}
+            </div>
+          ) : null}
         </div>
       </div>
       {data ? <NewKitchen open={adding} onClose={() => setAdding(false)} cities={data.cities} onDone={refresh} /> : null}
@@ -241,7 +250,7 @@ export function ApplicationDetail({ id }: { id: string }) {
         <nav aria-label="Lokasi" className="hidden text-[14px] text-muted lg:block"><Link href="/dapur" className="font-bold text-purple">Dapur mitra</Link> / Pengajuan · {a.kitchen_name}</nav>
         <div className="mt-1 flex flex-wrap items-start gap-3">
           <div className="mr-auto"><h1 className="font-heading text-[30px] leading-none sm:text-[36px]">{a.kitchen_name}</h1>
-            <p className="mt-2 text-[15px] text-muted">Pengajuan kemitraan dari landing page · {dmt(a.submitted_at)}</p></div>
+            <p className="mt-2 text-[15px] text-muted">Pengajuan dari halaman Jadi Mitra Penjual · {dmt(a.submitted_at)}</p></div>
           <Chip tone={stageChip[a.stage]?.[1]}>{stageChip[a.stage]?.[0]}</Chip>
         </div>
         <ol aria-label="Tahap pengajuan" className="mt-5 grid grid-cols-5 rounded-[18px] border border-line bg-white px-3 py-5">

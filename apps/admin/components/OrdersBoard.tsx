@@ -7,6 +7,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowRight, Search } from "lucide-react";
 import { Button, Empty, SkeletonList, cn, inputClass, rupiah } from "@frosmart/ui";
 import { api, ApiError } from "@/lib/api-client";
+import { timeWIB } from "@/lib/format";
 import type { AdminOrder, ShipList, ShipRow, ShipTab } from "@/lib/types";
 import { ShipmentForm } from "./ShipmentForm";
 import { MobileTop } from "./Shell";
@@ -54,6 +55,8 @@ function RowCard({ r, active, onPick }: { r: ShipRow; active: boolean; onPick: (
       </div>
       <p className="font-bold">{r.kitchen_name} → {shortName(r.buyer_name)}</p>
       <p className="text-[14px] text-muted">{rowSub(r)}</p>
+      {r.kitchen_ready_at && (r.status === "menunggu_jadwal" || r.status === "dikemas")
+        ? <p className="mt-1 text-[13px] font-bold text-success">Dapur: siap dijemput sejak {timeWIB(r.kitchen_ready_at)}</p> : null}
     </button>
   );
 }

@@ -36,7 +36,10 @@ export default async function MitraPage() {
             <p className="mt-3 max-w-[500px] text-[15px] leading-relaxed text-white/85">
               Bergabung sebagai dapur mitra dan jangkau pembeli di Jabodetabek. Kamu memasak, tim Frosmart membantu penjualan, pembayaran, dan pengiriman berpendingin.
             </p>
-            <a href="#ajukan" className="mt-5 inline-flex h-12 w-fit items-center rounded-xl bg-yellow px-6 text-[15px] font-bold text-ink hover:brightness-95">Ajukan jadi mitra</a>
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <a href="#ajukan" className="inline-flex h-12 w-fit items-center rounded-xl bg-yellow px-6 text-[15px] font-bold text-ink hover:brightness-95">Ajukan jadi mitra</a>
+              <a href="/penjual/masuk" className="text-[14.5px] font-bold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white">Sudah jadi mitra? Masuk portal penjual</a>
+            </div>
           </div>
         </section>
 

@@ -50,6 +50,11 @@ Uang disimpan sebagai `bigint` rupiah. Waktu disimpan sebagai `timestamptz` (UTC
 - `wa_logs`
 - `uploads` (key S3, mime, size, owner_type/id, private bool)
 
+### Portal penjual
+- `kitchen_members`: akun login dapur (identitas di `auth_accounts`), `must_change_password`, kunci 15 menit setelah 5 kali salah.
+- `product_submissions`: pengajuan produk baru/perubahan dari dapur (`payload` = isian form). Produk di toko baru berubah setelah admin menyetujui.
+- `shipments.kitchen_ready_at`: dapur menandai kiriman siap dijemput.
+
 ## Endpoint (ringkas)
 Prefix `/api/v1`. Respons error: `{ "error": { "code", "message" } }` dalam Bahasa Indonesia.
 
@@ -88,6 +93,19 @@ CRUD /admin/shipping-rates  /admin/cities  /admin/pickup-schedules  /admin/holid
 GET  /admin/reports?from=&to=&kitchen=   GET /admin/reports/export.csv
 CRUD /admin/admins (owner)   GET /admin/activity
 POST /admin/wa-logs   (catat "WA dibuka")
+GET/POST /admin/kitchens/{id}/members   POST /admin/kitchens/{id}/members/{mid}/reset   PATCH /admin/kitchens/{id}/members/{mid}
+GET  /admin/product-submissions?status=riwayat   GET /admin/product-submissions/{id}   POST /admin/product-submissions/{id}/approve | /reject
+```
+
+**Portal penjual** (`/kitchen/...`, cookie `fmk_*`, semua data dibatasi ke dapur milik akun)
+```
+POST /kitchen/auth/login | /auth/refresh | /auth/logout   POST /kitchen/auth/password (wajib setelah sandi sementara)
+GET  /kitchen/me   (akun, dapur, jadwal jemput, ringkasan)
+GET  /kitchen/orders?tab=siapkan|dikirim|selesai   POST /kitchen/shipments/{id}/ready {ready}
+GET  /kitchen/products   POST /kitchen/products (ajukan produk baru)   GET/PUT /kitchen/products/{id} (ajukan perubahan)
+PATCH /kitchen/products/{id}/stock | /visible   (langsung berlaku, tanpa persetujuan)
+GET/PUT/DELETE /kitchen/submissions/{id}   POST /kitchen/uploads/presign | /uploads/confirm (foto produk)
+GET  /kitchen/payouts   GET /kitchen/payouts/orders?period=
 ```
 
 ## Seed (data contoh dari screenshot)

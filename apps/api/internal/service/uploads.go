@@ -37,7 +37,7 @@ var UploadPolicies = map[string]UploadPolicy{
 	"shipment_photo":  {Actors: []string{"admin"}, Mimes: imageMimes, AdminPerm: "shipments"},
 	"refund_proof":    {Actors: []string{"admin"}, Mimes: append([]string{"application/pdf"}, imageMimes...), AdminPerm: "cancel_refund"},
 	"payout_proof":    {Actors: []string{"admin"}, Mimes: append([]string{"application/pdf"}, imageMimes...), AdminPerm: "payouts"},
-	"product_image":   {Actors: []string{"admin"}, Mimes: imageMimes, Public: true, AdminPerm: "products"},
+	"product_image":   {Actors: []string{"admin", "kitchen"}, Mimes: imageMimes, Public: true, AdminPerm: "products"},
 	"kitchen_doc":     {Actors: []string{"admin"}, Mimes: append([]string{"application/pdf"}, imageMimes...), AdminPerm: "kitchens"},
 }
 

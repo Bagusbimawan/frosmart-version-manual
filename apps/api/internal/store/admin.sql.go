@@ -37,7 +37,8 @@ SELECT
      WHERE o.payment_status = 'dibayar' AND s.status IN ('menunggu_jadwal','dikemas'))::int AS orders,
   (SELECT count(*) FROM complaints WHERE status IN ('baru','diproses'))::int AS complaints,
   (SELECT count(*) FROM kitchen_applications WHERE stage = 'pengajuan')::int AS applications,
-  (SELECT count(*) FROM reviews WHERE status = 'tinjau')::int AS reviews
+  (SELECT count(*) FROM reviews WHERE status = 'tinjau')::int AS reviews,
+  (SELECT count(*) FROM product_submissions WHERE status = 'menunggu')::int AS submissions
 `
 
 type AdminBadgesRow struct {
@@ -47,6 +48,7 @@ type AdminBadgesRow struct {
 	Complaints   int32 `json:"complaints"`
 	Applications int32 `json:"applications"`
 	Reviews      int32 `json:"reviews"`
+	Submissions  int32 `json:"submissions"`
 }
 
 func (q *Queries) AdminBadges(ctx context.Context, staleMinutes int32) (AdminBadgesRow, error) {
@@ -59,6 +61,7 @@ func (q *Queries) AdminBadges(ctx context.Context, staleMinutes int32) (AdminBad
 		&i.Complaints,
 		&i.Applications,
 		&i.Reviews,
+		&i.Submissions,
 	)
 	return i, err
 }

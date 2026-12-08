@@ -79,6 +79,7 @@ type ShipmentView struct {
 	EtaEnd            *time.Time  `json:"eta_end"`
 	EtaText           string      `json:"eta_text"`
 	PackedAt          *time.Time  `json:"packed_at"`
+	KitchenReadyAt    *time.Time  `json:"kitchen_ready_at,omitempty"` // dapur menandai siap dijemput (portal penjual); hanya untuk admin
 	ShippedAt         *time.Time  `json:"shipped_at"`
 	DeliveredAt       *time.Time  `json:"delivered_at"`
 	CompletedAt       *time.Time  `json:"completed_at"`
@@ -164,6 +165,7 @@ func (f *Fulfillment) ShipmentViews(ctx context.Context, q *store.Queries, order
 			Temps: []TempView{}, Photos: []PhotoView{}, Items: []ItemView{},
 		}
 		if withInternal {
+			v.KitchenReadyAt = s.KitchenReadyAt
 			v.CourierCostActual = s.CourierCostActual
 			v.InternalNote = s.InternalNote
 		}

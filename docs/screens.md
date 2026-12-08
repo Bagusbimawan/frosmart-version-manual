@@ -24,6 +24,7 @@ Screenshot ada di `reference/screens/`.
 | P6 | Detail pesanan per status | `/pesanan/[orderNo]` | `StatusPesanan--{bayar, verifikasi, ditolak, diterima, dikemas, dikirim, sampai, selesai, batal}` |
 | P7 | Notifikasi | `/notifikasi` | `Notifikasi` (grup hari, filter, preferensi kanal) |
 | — | Form komplain | `/pesanan/[orderNo]/lapor` | **belum ada mockup**: lihat `docs/flow.md` §6 |
+| — | Portal penjual | `/penjual/masuk`, `/penjual/ganti-sandi`, `/penjual`, `/penjual/pesanan`, `/penjual/produk` (+`/baru`, `/[id]`, `/pengajuan/[id]`), `/penjual/pencairan`, `/penjual/akun` | **belum ada mockup**: lihat `docs/flow.md` §8a. Admin: `/produk/pengajuan` (Persetujuan produk), kartu "Akun portal penjual" di Dapur mitra. |
 | — | Jadi Mitra Penjual | `/mitra` | **belum ada mockup**: manfaat, tahapan bergabung (`docs/flow.md` §8), form pengajuan → `POST /public/kitchen-applications`. Beranda menautkan ke sini lewat CTA kedua di hero dan kartu "Punya usaha frozen food rumahan?" di bawah katalog. |
 
 Header desktop: logo, Belanja, Kategori, Pesanan saya, kolom cari, notifikasi, keranjang (badge), dan avatar → Akun. Footer: WhatsApp 0838-7935-7540.

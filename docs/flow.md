@@ -135,6 +135,13 @@ Keputusan pemilik 30 Nov 2026. Tombol WA manual di atas tetap ada.
 - Sumber data: form di web pembeli `/mitra` (Jadi Mitra Penjual) → `POST /public/kitchen-applications` (rate limited), masuk ke Admin › Dapur mitra › Pengajuan. Landing lama menyimpan ke Google Sheets; tanyakan ke pemilik apakah form landing lama ditutup atau diarahkan ke `/mitra`.
 - Tahapan: Pengajuan → Dihubungi → Cek dapur → Uji kirim → Aktif (atau Ditolak), dengan checklist onboarding 7 item seperti di `Admin-DapurDetail--tidak.jpg`.
 
+## 8a. Portal penjual (`/penjual`)
+Keputusan pemilik (8 Des 2026): dapur mitra punya portal sendiri di web pembeli, `frosmart.id/penjual`, login & cookie terpisah dari pembeli (`fmk_*`).
+- **Akun**: dibuat admin di Dapur mitra › Akun portal penjual (nama, nomor WA, email opsional). Sistem membuat sandi sementara yang tampil sekali; admin mengirimnya lewat WA. Saat pertama masuk dapur wajib membuat sandi sendiri. Reset sandi & nonaktifkan juga dari admin. Kalau nomor sudah punya akun pembeli, akun itu ditautkan (sandinya tetap).
+- **Pesanan**: dapur melihat kiriman untuk dapurnya yang sudah dibayar (nama depan & kota pembeli saja, tanpa alamat/HP). Tombol **Tandai siap dijemput** mengisi `kitchen_ready_at` dan tampil di admin (Pesanan & pengiriman). Kurir tetap dipesan admin.
+- **Produk**: dapur boleh mengubah **stok** dan **berhenti/jual lagi** langsung. Produk baru dan perubahan isi (nama, harga, foto, deskripsi, PIRT, dll.) masuk ke **Persetujuan produk** di admin dan baru tampil setelah disetujui. Admin bisa menolak dengan alasan yang tampil di portal.
+- **Pencairan**: dapur melihat 8 periode terakhir (nilai produk, refund dapur, potongan `[SKEMA BAGI HASIL]`, hak dapur, status) dan daftar pesanannya. Rekening hanya tampil 4 digit terakhir; diubah oleh admin.
+
 ## 9. Yang harus ditanyakan ke pemilik sebelum rilis
 1. Rekening bank asli (diisi sendiri lewat panel, **jangan** minta dikirim lewat chat atau repo).
 2. Skema bagi hasil per dapur.
