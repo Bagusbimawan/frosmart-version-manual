@@ -119,7 +119,7 @@ export function PaymentSettings() {
 
 /* ---------- Ongkir, area & jadwal ---------- */
 
-interface City { id: number; name: string; active: boolean; in_service_area: boolean; inactive_reason: string | null }
+interface City { id: number; name: string; province?: string; active: boolean; in_service_area: boolean; inactive_reason: string | null }
 interface Rate { origin_city_id: number; dest_city_id: number; price: number; courier_cost_min: number; courier_cost_max: number; duration_minutes: number }
 interface Rules { base_weight_kg: number; extra_per_kg: number; max_duration_minutes: number; ice_gel_threshold_minutes: number; ice_gel_many: number; ice_gel_few: number }
 interface ShippingData {
@@ -333,10 +333,14 @@ export function ShippingSettings({ tab }: { tab: string }) {
 
       {rateFor ? <RateDialog dest={rateFor} data={data} onClose={() => setRateFor(null)} onDone={refresh} /> : null}
       {newCity !== null ? (
-        <Dialog open onClose={() => setNewCity(null)} title="Tambah kota" footer={<><Button variant="outline" onClick={() => setNewCity(null)}>Batal</Button>
+        <Dialog open onClose={() => setNewCity(null)} title="Tambah kota ke area layanan" footer={<><Button variant="outline" onClick={() => setNewCity(null)}>Batal</Button>
           <Button loading={busy} onClick={async () => { if (await save("/cities", "POST", { name: newCity }, "Kota ditambahkan. Isi tarifnya.")) { setNewCity(null); refresh(); } }}>Simpan</Button></>}>
           <label htmlFor={`${fid}-c`} className="mb-1 block text-[14px] font-bold">Nama kota / kabupaten</label>
-          <input id={`${fid}-c`} value={newCity} onChange={(e) => setNewCity(e.target.value)} placeholder="Kota Tangerang Selatan" className={cn(inputClass, "h-12")} />
+          <input id={`${fid}-c`} value={newCity} onChange={(e) => setNewCity(e.target.value)} placeholder="Ketik lalu pilih, mis. Kota Surabaya" list={`${fid}-cl`} autoComplete="off" className={cn(inputClass, "h-12")} />
+          <datalist id={`${fid}-cl`}>
+            {data.cities.filter((c) => !c.in_service_area).map((c) => <option key={c.id} value={c.name}>{c.province ?? ""}</option>)}
+          </datalist>
+          <p className="mt-2 text-[13px] text-muted">Pilih dari daftar kabupaten/kota se-Indonesia. Setelah ditambahkan, isi tarif ongkir dari setiap kota asal dapur. Pembeli baru bisa checkout ke kota ini setelah tarifnya ada.</p>
         </Dialog>
       ) : null}
       {editSlot ? (

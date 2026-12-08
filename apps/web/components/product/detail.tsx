@@ -191,7 +191,7 @@ export function ShippingEstimate({ p }: { p: ProductDetail }) {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-muted">Kota di luar Jabodetabek belum terjangkau.</p>
+        <p className="mt-2 text-xs text-muted">Kota yang tidak ada di daftar ini belum terjangkau pengiriman berpendingin.</p>
       </BottomSheet>
     </>
   );

@@ -121,7 +121,11 @@ UPDATE bank_accounts SET bank = $2, account_no = $3, account_name = $4, sort_ord
 SELECT * FROM cities ORDER BY in_service_area DESC, name;
 
 -- name: CreateCity :one
-INSERT INTO cities (name, slug, active, in_service_area) VALUES ($1, $2, true, true) RETURNING id;
+-- Kota yang sudah ada (daftar kab/kota se-Indonesia) tetapi di luar area layanan dimasukkan ke area layanan.
+INSERT INTO cities (name, slug, active, in_service_area) VALUES ($1, $2, true, true)
+ON CONFLICT (name) DO UPDATE SET in_service_area = true, active = true, inactive_reason = NULL
+WHERE cities.in_service_area = false
+RETURNING id;
 
 -- name: UpdateCity :execrows
 UPDATE cities SET active = $2, inactive_reason = $3 WHERE id = $1;

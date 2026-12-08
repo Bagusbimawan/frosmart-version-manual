@@ -11,6 +11,48 @@ const maskPhone = (p: string) => { const l = "0" + p.replace(/^62/, ""); return 
 interface Form { label: string; recipient: string; phone: string; city_id: number | ""; postal_code: string; district: string; address: string; courier_note: string }
 const empty: Form = { label: "", recipient: "", phone: "", city_id: "", postal_code: "", district: "", address: "", courier_note: "" };
 
+const norm = (s: string) => s.toLowerCase().replace(/^(kab\.|kota) /, "");
+
+/** Pilih kota/kabupaten se-Indonesia: kolom cari + select berkelompok (kota terjangkau di atas, sisanya per provinsi). */
+function CityPicker({ id, cities, value, onChange, invalid }: {
+  id: string; cities: City[]; value: number | ""; onChange: (v: number | "") => void; invalid: Record<string, unknown>;
+}) {
+  const [q, setQ] = useState("");
+  const term = q.trim().toLowerCase();
+  const match = (c: City) => !term || c.id === value || norm(c.name).includes(term) || c.name.toLowerCase().includes(term) || c.province.toLowerCase().includes(term);
+  const shown = cities.filter(match);
+  const served = shown.filter((c) => c.in_service_area && c.active);
+  const groups = new Map<string, City[]>();
+  for (const c of shown) {
+    if (c.in_service_area && c.active) continue;
+    const k = c.province || "Lainnya";
+    groups.set(k, [...(groups.get(k) ?? []), c]);
+  }
+  const provinces = [...groups.keys()].sort((a, b) => (a === "Lainnya" ? 1 : b === "Lainnya" ? -1 : a.localeCompare(b, "id")));
+  const count = shown.length;
+  return (
+    <div className="space-y-2">
+      <label htmlFor={`${id}-q`} className="sr-only">Cari kota atau kabupaten</label>
+      <input id={`${id}-q`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kota/kabupaten, mis. Surabaya"
+        aria-describedby={`${id}-qn`} className={inputClass} />
+      <select id={id} value={value} onChange={(e) => onChange(Number(e.target.value) || "")} className={inputClass} {...invalid}>
+        <option value="">{term ? `Pilih dari ${count} hasil` : "Pilih kota/kabupaten"}</option>
+        {served.length ? (
+          <optgroup label="Sudah terjangkau pengiriman">
+            {served.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </optgroup>
+        ) : null}
+        {provinces.map((p) => (
+          <optgroup key={p} label={p}>
+            {groups.get(p)!.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </optgroup>
+        ))}
+      </select>
+      <p id={`${id}-qn`} className="sr-only" aria-live="polite">{term ? `${count} kota cocok` : ""}</p>
+    </div>
+  );
+}
+
 /** Akun--alamat.jpg / Akun-M--alamat.jpg */
 export function AddressBook({ addresses, cities, next }: { addresses: Address[]; cities: City[]; next?: string }) {
   const router = useRouter();
@@ -111,10 +153,7 @@ export function AddressBook({ addresses, cities, next }: { addresses: Address[];
           </fieldset>
           <div>
             <label htmlFor={`${id}-c`} className="mb-1.5 block text-sm font-bold">Kota / kabupaten</label>
-            <select id={`${id}-c`} value={v.city_id} onChange={(e) => setV({ ...v, city_id: Number(e.target.value) || "" })} className={inputClass} {...fe("city_id")}>
-              <option value="">Pilih kota/kabupaten</option>
-              {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            <CityPicker id={`${id}-c`} cities={cities} value={v.city_id} onChange={(c) => setV({ ...v, city_id: c })} invalid={fe("city_id")} />
             <Err k="city_id" />
           </div>
           <div>
@@ -125,7 +164,7 @@ export function AddressBook({ addresses, cities, next }: { addresses: Address[];
           {outside ? (
             <div role="alert" className="flex gap-2.5 rounded-xl border border-[#f3c9a8] bg-warn-soft px-4 py-3 text-sm text-warn sm:col-span-2">
               <span className="font-bold" aria-hidden>!</span>
-              <p><b>{city.name.replace(/^(Kab\.|Kota) /, "")} belum terjangkau.</b> Saat ini pengiriman berpendingin hanya untuk Jabodetabek supaya produk tetap beku. Alamat tetap bisa disimpan.</p>
+              <p><b>{city.name.replace(/^(Kab\.|Kota) /, "")} belum terjangkau.</b> Pengiriman berpendingin ke kota ini belum tersedia, jadi alamat ini belum bisa dipakai checkout. Alamat tetap bisa disimpan dan otomatis bisa dipakai begitu area kirim Frosmart menjangkaunya.</p>
             </div>
           ) : null}
           <div className="sm:col-span-2">

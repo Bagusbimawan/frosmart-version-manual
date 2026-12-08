@@ -278,13 +278,14 @@ func (q *Queries) ListCategoriesWithCount(ctx context.Context) ([]ListCategories
 }
 
 const listCities = `-- name: ListCities :many
-SELECT id, name, slug, active, in_service_area, inactive_reason FROM cities ORDER BY in_service_area DESC, name
+SELECT id, name, slug, province, active, in_service_area, inactive_reason FROM cities ORDER BY in_service_area DESC, province, name
 `
 
 type ListCitiesRow struct {
 	ID             int64   `json:"id"`
 	Name           string  `json:"name"`
 	Slug           string  `json:"slug"`
+	Province       string  `json:"province"`
 	Active         bool    `json:"active"`
 	InServiceArea  bool    `json:"in_service_area"`
 	InactiveReason *string `json:"inactive_reason"`
@@ -303,6 +304,7 @@ func (q *Queries) ListCities(ctx context.Context) ([]ListCitiesRow, error) {
 			&i.ID,
 			&i.Name,
 			&i.Slug,
+			&i.Province,
 			&i.Active,
 			&i.InServiceArea,
 			&i.InactiveReason,

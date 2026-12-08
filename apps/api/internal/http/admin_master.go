@@ -993,7 +993,7 @@ func (s *Server) adminSaveCity(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := s.q.CreateCity(ctx, store.CreateCityParams{Name: name, Slug: slugify(name)})
 	if err != nil {
-		writeErr(w, r, NewError(http.StatusConflict, "exists", "Kota ini sudah ada."))
+		writeErr(w, r, NewError(http.StatusConflict, "exists", "Kota ini sudah ada di area layanan."))
 		return
 	}
 	s.logAct(r, "city.create", "city", strconv.FormatInt(id, 10), in)

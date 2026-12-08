@@ -43,7 +43,7 @@ Uang disimpan sebagai `bigint` rupiah. Waktu disimpan sebagai `timestamptz` (UTC
 **Pengaturan & pengiriman**
 - `bank_accounts`: bank, no_rek, atas_nama, urutan, aktif
 - `settings` (key/value jsonb): batas transfer, jam verifikasi, auto-complete, kode unik on/off, wa_templates, ongkir rules
-- `cities` (aktif, lama antar)
+- `cities` (aktif, `in_service_area`, `province`). Berisi seluruh 514 kabupaten/kota se-Indonesia (id = kode BPS, migrasi 000022) supaya alamat pembeli bisa di mana saja. Checkout hanya ke kota yang masuk area layanan, aktif, dan punya tarif ongkir dari kota dapur. `POST /admin/cities` dengan nama kota yang sudah ada memasukkannya ke area layanan.
 - `shipping_rates` (origin_city → dest_city, tarif, perkiraan biaya kurir, lama antar)
 - `pickup_schedules` (kitchen_id, hari, jam)
 - `holidays`

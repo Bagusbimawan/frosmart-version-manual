@@ -130,7 +130,7 @@ export interface Suggest {
   popular: string[];
 }
 
-export interface City { id: number; name: string; slug: string; active: boolean; in_service_area: boolean; inactive_reason: string | null }
+export interface City { id: number; name: string; slug: string; province: string; active: boolean; in_service_area: boolean; inactive_reason: string | null }
 
 export interface Me {
   id: string;

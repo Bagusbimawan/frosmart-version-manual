@@ -150,6 +150,7 @@ type City struct {
 	InactiveReason *string   `json:"inactive_reason"`
 	CreatedAt      time.Time `json:"created_at"`
 	InServiceArea  bool      `json:"in_service_area"`
+	Province       string    `json:"province"`
 }
 
 type Complaint struct {

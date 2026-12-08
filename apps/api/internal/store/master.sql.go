@@ -445,7 +445,10 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 }
 
 const createCity = `-- name: CreateCity :one
-INSERT INTO cities (name, slug, active, in_service_area) VALUES ($1, $2, true, true) RETURNING id
+INSERT INTO cities (name, slug, active, in_service_area) VALUES ($1, $2, true, true)
+ON CONFLICT (name) DO UPDATE SET in_service_area = true, active = true, inactive_reason = NULL
+WHERE cities.in_service_area = false
+RETURNING id
 `
 
 type CreateCityParams struct {
@@ -453,6 +456,7 @@ type CreateCityParams struct {
 	Slug string `json:"slug"`
 }
 
+// Kota yang sudah ada (daftar kab/kota se-Indonesia) tetapi di luar area layanan dimasukkan ke area layanan.
 func (q *Queries) CreateCity(ctx context.Context, arg CreateCityParams) (int64, error) {
 	row := q.db.QueryRow(ctx, createCity, arg.Name, arg.Slug)
 	var id int64
@@ -821,7 +825,7 @@ func (q *Queries) ListCategoriesAdmin(ctx context.Context) ([]ListCategoriesAdmi
 
 const listCitiesAdmin = `-- name: ListCitiesAdmin :many
 
-SELECT id, name, slug, active, inactive_reason, created_at, in_service_area FROM cities ORDER BY in_service_area DESC, name
+SELECT id, name, slug, active, inactive_reason, created_at, in_service_area, province FROM cities ORDER BY in_service_area DESC, name
 `
 
 // ---------- Ongkir, area, jadwal ----------
@@ -842,6 +846,7 @@ func (q *Queries) ListCitiesAdmin(ctx context.Context) ([]City, error) {
 			&i.InactiveReason,
 			&i.CreatedAt,
 			&i.InServiceArea,
+			&i.Province,
 		); err != nil {
 			return nil, err
 		}

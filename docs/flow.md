@@ -61,6 +61,10 @@ Setiap perubahan status ditulis ke `order_events` (waktu, aktor: sistem/pembeli/
 - **Ongkir**:
   - per kiriman = tarif `shipping_rates` (kota asal dapur → kota tujuan) untuk berat kirim ≤ 3 kg, + Rp5.000 per kg berikutnya (semua angka di settings);
   - kota dengan lama antar > batas maksimal (3 jam) otomatis nonaktif.
+- **Alamat pembeli se-Indonesia** (keputusan pemilik 8 Des 2026):
+  - pilihan kota di alamat berisi semua 514 kabupaten/kota, dikelompokkan per provinsi dan bisa dicari;
+  - alamat di kota mana pun boleh disimpan;
+  - checkout hanya ke kota yang ditambahkan admin ke area layanan (Ongkir & area › Tambah kota) dan punya tarif dari kota asal dapur. Selain itu, alamat ditandai "Belum terjangkau".
 - **Ice gel**: 3 pak kalau lama antar > 2 jam, selain itu 2 pak (info untuk admin).
 - **Suhu**:
   - ≤ −15 °C dianggap aman;

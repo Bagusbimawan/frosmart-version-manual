@@ -160,7 +160,7 @@ FROM kitchens k JOIN cities ci ON ci.id = k.city_id LEFT JOIN uploads u ON u.id 
 WHERE k.slug = $1 AND k.status <> 'nonaktif';
 
 -- name: ListCities :many
-SELECT id, name, slug, active, in_service_area, inactive_reason FROM cities ORDER BY in_service_area DESC, name;
+SELECT id, name, slug, province, active, in_service_area, inactive_reason FROM cities ORDER BY in_service_area DESC, province, name;
 
 -- name: GetCity :one
 SELECT id, name, slug, active, in_service_area, inactive_reason FROM cities WHERE id = $1;
