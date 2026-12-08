@@ -190,6 +190,15 @@ func (l *Local) SignInPassword(ctx context.Context, email, phone, password strin
 	return l.newSession(ctx, a)
 }
 
+// SignInAccount: sesi baru untuk akun yang identitasnya sudah diverifikasi pihak lain (mis. Google).
+func (l *Local) SignInAccount(ctx context.Context, accountID uuid.UUID) (Session, error) {
+	a, err := l.Q.GetAuthAccount(ctx, accountID)
+	if err != nil {
+		return Session{}, err
+	}
+	return l.newSession(ctx, a)
+}
+
 func randomToken() (string, []byte) {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)

@@ -87,6 +87,12 @@ func (s *Server) Routes() http.Handler {
 			r.With(rateLimit("refresh", 30, 10)).Post("/refresh", s.refresh)
 			r.With(rateLimit("forgot", 3, 3)).Post("/forgot", s.forgot)
 			r.With(rateLimit("reset", 5, 5)).Post("/reset", s.resetPassword)
+			r.Get("/providers", s.authProviders)
+			r.With(rateLimit("google", 30, 10)).Get("/google/start", s.googleStart)
+			r.With(rateLimit("google", 30, 10)).Get("/google/callback", s.googleCallback)
+			r.Get("/google/pending", s.googlePendingInfo)
+			r.With(rateLimit("register", 5, 5)).Post("/google/complete", s.googleComplete)
+			r.With(rateLimit("google-link", 5, 5)).Post("/google/link", s.googleLink)
 		})
 
 		// Pembeli

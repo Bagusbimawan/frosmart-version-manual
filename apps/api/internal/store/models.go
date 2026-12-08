@@ -88,6 +88,16 @@ type AuthAccount struct {
 	UpdatedAt         time.Time       `json:"updated_at"`
 }
 
+type AuthIdentity struct {
+	Provider    string     `json:"provider"`
+	Subject     string     `json:"subject"`
+	AccountID   uuid.UUID  `json:"account_id"`
+	Email       *string    `json:"email"`
+	Name        string     `json:"name"`
+	CreatedAt   time.Time  `json:"created_at"`
+	LastLoginAt *time.Time `json:"last_login_at"`
+}
+
 type AuthRecovery struct {
 	Jti       uuid.UUID  `json:"jti"`
 	AccountID uuid.UUID  `json:"account_id"`

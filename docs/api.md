@@ -51,6 +51,7 @@ Uang disimpan sebagai `bigint` rupiah. Waktu disimpan sebagai `timestamptz` (UTC
 - `uploads` (key S3, mime, size, owner_type/id, private bool)
 
 ### Portal penjual
+- `auth_identities` (provider `google`, `subject` = sub Google, `account_id` → `auth_accounts`): login dengan Google untuk pembeli. Akun baru dari Google wajib mengisi nomor WhatsApp, lalu tersimpan di `auth_accounts` + `users` seperti pendaftaran biasa (email = email Google). Kalau email atau nomor sudah punya akun, Google baru ditautkan setelah pembeli memasukkan kata sandi akun itu sekali, untuk mencegah pengambilalihan akun.
 - `kitchen_members`: akun login dapur (identitas di `auth_accounts`), `must_change_password`, kunci 15 menit setelah 5 kali salah.
 - `product_submissions`: pengajuan produk baru/perubahan dari dapur (`payload` = isian form). Produk di toko baru berubah setelah admin menyetujui.
 - `shipments.kitchen_ready_at`: dapur menandai kiriman siap dijemput.
@@ -64,6 +65,8 @@ GET  /catalog/home | /categories | /products?category=&kitchen=&q=&halal=&in_sto
 GET  /search/suggest?q=                       POST /product-requests
 POST /auth/register | /auth/login | /auth/refresh | /auth/logout | /auth/forgot | /auth/reset
 GET/PUT /me   GET/POST/PUT/DELETE /me/addresses   GET /cities
+GET /auth/providers   GET /auth/google/start?next=   GET /auth/google/callback   GET /auth/google/pending
+POST /auth/google/complete {name, phone, agree}   POST /auth/google/link {password, phone?}
 GET/PUT /cart   POST /cart/items   PATCH/DELETE /cart/items/{id}   POST /cart/merge
 POST /checkout/quote   POST /orders                    (409 stock_changed/price_changed/sold_out; 429 checkout_busy + Retry-After saat ramai)
                        header Idempotency-Key (8–64 karakter): request ulang dengan kunci sama → pesanan yang sama

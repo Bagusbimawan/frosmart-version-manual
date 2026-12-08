@@ -44,6 +44,30 @@ func (q *Queries) CreateAuthAccount(ctx context.Context, arg CreateAuthAccountPa
 	return i, err
 }
 
+const createAuthIdentity = `-- name: CreateAuthIdentity :exec
+INSERT INTO auth_identities (provider, subject, account_id, email, name, last_login_at)
+VALUES ($1, $2, $3, $4, $5, now())
+`
+
+type CreateAuthIdentityParams struct {
+	Provider  string    `json:"provider"`
+	Subject   string    `json:"subject"`
+	AccountID uuid.UUID `json:"account_id"`
+	Email     *string   `json:"email"`
+	Name      string    `json:"name"`
+}
+
+func (q *Queries) CreateAuthIdentity(ctx context.Context, arg CreateAuthIdentityParams) error {
+	_, err := q.db.Exec(ctx, createAuthIdentity,
+		arg.Provider,
+		arg.Subject,
+		arg.AccountID,
+		arg.Email,
+		arg.Name,
+	)
+	return err
+}
+
 const createAuthRecovery = `-- name: CreateAuthRecovery :exec
 INSERT INTO auth_recovery (jti, account_id, expires_at) VALUES ($1, $2, $3)
 `
@@ -154,6 +178,30 @@ func (q *Queries) GetAuthAccountByPhone(ctx context.Context, phone *string) (Aut
 	return i, err
 }
 
+const getAuthIdentity = `-- name: GetAuthIdentity :one
+SELECT provider, subject, account_id, email, name, created_at, last_login_at FROM auth_identities WHERE provider = $1 AND subject = $2
+`
+
+type GetAuthIdentityParams struct {
+	Provider string `json:"provider"`
+	Subject  string `json:"subject"`
+}
+
+func (q *Queries) GetAuthIdentity(ctx context.Context, arg GetAuthIdentityParams) (AuthIdentity, error) {
+	row := q.db.QueryRow(ctx, getAuthIdentity, arg.Provider, arg.Subject)
+	var i AuthIdentity
+	err := row.Scan(
+		&i.Provider,
+		&i.Subject,
+		&i.AccountID,
+		&i.Email,
+		&i.Name,
+		&i.CreatedAt,
+		&i.LastLoginAt,
+	)
+	return i, err
+}
+
 const getAuthSessionByPrevHash = `-- name: GetAuthSessionByPrevHash :one
 SELECT id, rotated_at FROM auth_sessions WHERE prev_hash = $1 AND revoked_at IS NULL
 `
@@ -168,6 +216,36 @@ func (q *Queries) GetAuthSessionByPrevHash(ctx context.Context, prevHash []byte)
 	var i GetAuthSessionByPrevHashRow
 	err := row.Scan(&i.ID, &i.RotatedAt)
 	return i, err
+}
+
+const listAuthIdentities = `-- name: ListAuthIdentities :many
+SELECT provider, email, created_at FROM auth_identities WHERE account_id = $1 ORDER BY created_at
+`
+
+type ListAuthIdentitiesRow struct {
+	Provider  string    `json:"provider"`
+	Email     *string   `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (q *Queries) ListAuthIdentities(ctx context.Context, accountID uuid.UUID) ([]ListAuthIdentitiesRow, error) {
+	rows, err := q.db.Query(ctx, listAuthIdentities, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAuthIdentitiesRow{}
+	for rows.Next() {
+		var i ListAuthIdentitiesRow
+		if err := rows.Scan(&i.Provider, &i.Email, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const revokeAuthSession = `-- name: RevokeAuthSession :exec
@@ -212,6 +290,27 @@ func (q *Queries) RotateAuthSession(ctx context.Context, arg RotateAuthSessionPa
 	var i RotateAuthSessionRow
 	err := row.Scan(&i.ID, &i.AccountID)
 	return i, err
+}
+
+const touchAuthIdentity = `-- name: TouchAuthIdentity :exec
+UPDATE auth_identities SET last_login_at = now(), email = $3, name = $4 WHERE provider = $1 AND subject = $2
+`
+
+type TouchAuthIdentityParams struct {
+	Provider string  `json:"provider"`
+	Subject  string  `json:"subject"`
+	Email    *string `json:"email"`
+	Name     string  `json:"name"`
+}
+
+func (q *Queries) TouchAuthIdentity(ctx context.Context, arg TouchAuthIdentityParams) error {
+	_, err := q.db.Exec(ctx, touchAuthIdentity,
+		arg.Provider,
+		arg.Subject,
+		arg.Email,
+		arg.Name,
+	)
+	return err
 }
 
 const updateAuthIdentity = `-- name: UpdateAuthIdentity :exec

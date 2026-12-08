@@ -27,6 +27,10 @@ type Config struct {
 	// Autentikasi sendiri (internal/auth): kunci tanda tangan JWT HS256, minimal 32 karakter acak.
 	AuthJWTSecret string
 
+	// Login dengan Google (OAuth). Kosong = tombol Google tidak tampil.
+	GoogleClientID     string
+	GoogleClientSecret string
+
 	// Object storage S3-compatible (Cloudflare R2, MinIO, S3). Boleh satu bucket untuk privat & publik.
 	S3Endpoint        string
 	S3Region          string
@@ -76,6 +80,8 @@ func Load() (Config, error) {
 		CookieDomainWeb:        os.Getenv("COOKIE_DOMAIN_WEB"),
 		CookieDomainAdmin:      os.Getenv("COOKIE_DOMAIN_ADMIN"),
 		AuthJWTSecret:          os.Getenv("AUTH_JWT_SECRET"),
+		GoogleClientID:         strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
+		GoogleClientSecret:     strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
 		S3Endpoint:             os.Getenv("S3_ENDPOINT"),
 		S3Region:               get("S3_REGION", "auto"),
 		S3AccessKey:            get("S3_ACCESS_KEY", os.Getenv("S3_ACCESS_KEY_ID")),

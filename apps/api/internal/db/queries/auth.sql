@@ -54,3 +54,16 @@ INSERT INTO auth_recovery (jti, account_id, expires_at) VALUES ($1, $2, $3);
 UPDATE auth_recovery SET used_at = now()
  WHERE jti = $1 AND used_at IS NULL AND expires_at > now()
 RETURNING account_id;
+
+-- name: GetAuthIdentity :one
+SELECT * FROM auth_identities WHERE provider = $1 AND subject = $2;
+
+-- name: CreateAuthIdentity :exec
+INSERT INTO auth_identities (provider, subject, account_id, email, name, last_login_at)
+VALUES ($1, $2, $3, $4, $5, now());
+
+-- name: TouchAuthIdentity :exec
+UPDATE auth_identities SET last_login_at = now(), email = $3, name = $4 WHERE provider = $1 AND subject = $2;
+
+-- name: ListAuthIdentities :many
+SELECT provider, email, created_at FROM auth_identities WHERE account_id = $1 ORDER BY created_at;
