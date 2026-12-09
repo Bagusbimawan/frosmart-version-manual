@@ -23,9 +23,11 @@ SELECT EXISTS (SELECT 1 FROM products WHERE slug = $1 AND id <> $2)::bool;
 
 -- name: CreateProduct :one
 INSERT INTO products (kitchen_id, category_id, name, slug, description, ingredients, cooking_guide, storage_guide, price, distributor_price, stock, max_per_order,
-                      net_weight, contents, ship_weight_grams, storage_temp, shelf_life, box_size, halal_certified, pirt_no, halal_no, status, is_new)
+                      net_weight, contents, ship_weight_grams, storage_temp, shelf_life, box_size, halal_certified, pirt_no, halal_no, status, is_new,
+                      min_order, preorder_enabled, preorder_days, preorder_weekly_quota, preorder_max_per_order)
 VALUES (@kitchen_id, @category_id, @name, @slug, @description, @ingredients, @cooking_guide, @storage_guide, @price, @distributor_price, @stock, @max_per_order,
-        @net_weight, @contents, @ship_weight_grams, @storage_temp, @shelf_life, @box_size, @halal_certified, @pirt_no, @halal_no, @status, true)
+        @net_weight, @contents, @ship_weight_grams, @storage_temp, @shelf_life, @box_size, @halal_certified, @pirt_no, @halal_no, @status, true,
+        @min_order, @preorder_enabled, @preorder_days, sqlc.narg(preorder_weekly_quota), @preorder_max_per_order)
 RETURNING id, version;
 
 -- name: UpdateProduct :one
@@ -34,7 +36,9 @@ UPDATE products SET kitchen_id = @kitchen_id, category_id = @category_id, name =
        distributor_price = @distributor_price, stock = @stock,
        max_per_order = @max_per_order, net_weight = @net_weight, contents = @contents, ship_weight_grams = @ship_weight_grams,
        storage_temp = @storage_temp, shelf_life = @shelf_life, box_size = @box_size, halal_certified = @halal_certified,
-       pirt_no = @pirt_no, halal_no = @halal_no, status = @status, updated_at = now(), version = version + 1
+       pirt_no = @pirt_no, halal_no = @halal_no, status = @status, min_order = @min_order, preorder_enabled = @preorder_enabled,
+       preorder_days = @preorder_days, preorder_weekly_quota = sqlc.narg(preorder_weekly_quota), preorder_max_per_order = @preorder_max_per_order,
+       updated_at = now(), version = version + 1
 WHERE id = @id AND version = @version
 RETURNING version;
 
@@ -74,7 +78,7 @@ SELECT EXISTS (SELECT 1 FROM kitchens WHERE slug = $1)::bool;
 -- name: UpdateKitchen :exec
 UPDATE kitchens SET pic_name = @pic_name, pic_phone = @pic_phone, pickup_address = @pickup_address, status = @status,
        payout_bank = @payout_bank, payout_account_no = @payout_account_no, payout_account_name = @payout_account_name,
-       revenue_share_note = @revenue_share_note, updated_at = now()
+       revenue_share_note = @revenue_share_note, pirt_no = sqlc.narg(pirt_no), halal_no = sqlc.narg(halal_no), updated_at = now()
 WHERE id = @id;
 
 -- name: DeletePickupSchedule :exec

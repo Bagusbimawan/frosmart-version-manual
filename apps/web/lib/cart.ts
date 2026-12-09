@@ -76,7 +76,7 @@ export const useCart = create<CartState>()(
           lines: view.kitchens.flatMap((k) =>
             k.items.map((it) => ({
               productId: it.product_id, slug: it.slug, name: it.name, price: it.price, image: it.image,
-              kitchenSlug: k.slug, kitchenName: k.name, maxPerOrder: it.max_per_order, stock: it.stock,
+              kitchenSlug: k.slug, kitchenName: k.name, maxPerOrder: it.max_qty || it.max_per_order, stock: it.max_qty || it.stock,
               qty: it.qty, selected: it.available ? it.selected : true,
             })),
           ),

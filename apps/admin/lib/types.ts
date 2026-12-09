@@ -13,7 +13,13 @@ export interface AdminMe {
   permissions: Permission[];
 }
 
-export interface Badges { verify: number; verify_stale: number; orders: number; complaints: number; applications: number; reviews: number; submissions: number }
+export interface Badges {
+  verify: number; verify_stale: number; orders: number; complaints: number; applications: number; reviews: number; submissions: number;
+  /** Portal penjual: pengajuan pencairan, perubahan profil dapur, kendala kiriman dari dapur. */
+  payout_requests: number; kitchen_profiles: number; kitchen_issues: number;
+  /** Turunan di klien: pendaftaran dapur + perubahan profil. */
+  kitchens?: number;
+}
 
 export interface WaDraft { template_key: string; phone: string; text: string; entity: string; entity_id: string }
 
@@ -95,7 +101,7 @@ export type ShipTab = "perlu_kurir" | "dikemas" | "dikirim" | "diterima" | "sele
 export interface ShipRow {
   id: string; seq: number; status: string; pickup_at: string | null; tracking_no: string | null; shipping_charged: number;
   order_no: string; payment_status: string; paid_at: string; ship_count: number; kitchen_id: string; kitchen_name: string;
-  kitchen_city: string; buyer_name: string; dest_city: string; item_count: number; slot: string; kitchen_ready_at: string | null;
+  kitchen_city: string; buyer_name: string; dest_city: string; item_count: number; slot: string; kitchen_ready_at: string | null; kitchen_issue: string; production_status: "menunggu" | "diproduksi" | "selesai" | null;
 }
 export interface ShipList {
   items: ShipRow[];
@@ -110,7 +116,10 @@ export interface ShipmentView {
   tracking_no: string | null; courier_name: string | null; courier_phone: string | null; pickup_at: string | null; slot_time?: string;
   eta: string | null; eta_end: string | null; eta_text: string; packed_at: string | null; kitchen_ready_at?: string | null; shipped_at: string | null; delivered_at: string | null;
   shipping_charged: number; courier_cost_actual?: number | null; ice_gel_packs: number; duration_minutes: number; internal_note?: string;
-  version: number; temps: TempView[]; photos: PhotoView[]; items: { name: string; qty: number; unit_price: number; variant: string; image: string }[];
+  version: number; temps: TempView[]; photos: PhotoView[]; items: { name: string; qty: number; unit_price: number; variant: string; image: string; preorder_days?: number }[];
+  production_status: "menunggu" | "diproduksi" | "selesai" | null; produce_by: string | null;
+  /** Dari portal penjual: checklist kemas, suhu, foto segel, kendala, catatan untuk dapur. */
+  kitchen?: { checklist: Record<string, boolean>; pack_temp_c: number | null; sealed_photo_url: string; issue: string | null; issue_at: string | null; issue_resolved_at: string | null; note: string };
 }
 
 export interface AdminOrder {
@@ -154,6 +163,8 @@ export interface ComplaintDetail {
     ice_gel_packs: number; ice_gel_standard: number; temps: { stage: string; text: string; temp_c: number; safe: boolean; at: string }[]; hot_in_transit: boolean };
   items: { id: string; name: string; qty: number; unit_price: number; affected: boolean }[];
   full_amount: number;
+  /** Kronologi yang diminta admin dari dapur lewat portal penjual. */
+  kitchen_chronology: { request: string | null; requested_at: string | null; due_at: string | null; response: string | null; responded_at: string | null; photos: string[] };
   refund: null | { id: string; amount: number; status: string; liable_party: string; transferred_at: string | null };
   banks: Bank[];
   causes: string[];
@@ -188,5 +199,6 @@ export interface Product {
   storage_guide: string; price: number; distributor_price: number | null; stock: number; max_per_order: number; net_weight: string; contents: string; ship_weight_grams: number;
   storage_temp: string; shelf_life: string; box_size: string; halal_certified: boolean; pirt_no: string | null; halal_no: string | null;
   status: "draf" | "tayang" | "arsip"; version: number; updated_at: string;
+  min_order?: number; preorder_enabled?: boolean; preorder_days?: number; preorder_weekly_quota?: number | null; preorder_max_per_order?: number;
 }
 export interface ProductDetail { product: Product; images: { upload_id: string; url: string }[] }

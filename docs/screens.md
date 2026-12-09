@@ -24,7 +24,15 @@ Screenshot ada di `reference/screens/`.
 | P6 | Detail pesanan per status | `/pesanan/[orderNo]` | `StatusPesanan--{bayar, verifikasi, ditolak, diterima, dikemas, dikirim, sampai, selesai, batal}` |
 | P7 | Notifikasi | `/notifikasi` | `Notifikasi` (grup hari, filter, preferensi kanal) |
 | — | Form komplain | `/pesanan/[orderNo]/lapor` | **belum ada mockup**: lihat `docs/flow.md` §6 |
-| — | Portal penjual | `/penjual/masuk`, `/penjual/ganti-sandi`, `/penjual`, `/penjual/pesanan`, `/penjual/produk` (+`/baru`, `/[id]`, `/pengajuan/[id]`), `/penjual/pencairan`, `/penjual/akun` | **belum ada mockup**: lihat `docs/flow.md` §8a. Admin: `/produk/pengajuan` (Persetujuan produk), kartu "Akun portal penjual" di Dapur mitra. |
+| S1 | Aktifkan akun dapur | `/penjual/aktivasi/[token]` | `Penjual-Aktivasi` (state: tautan kedaluwarsa/terpakai, akun pembeli yang ditautkan minta sandi lama) |
+| S2 | Beranda penjual | `/penjual` | `Penjual-Beranda`, `Penjual-Beranda-M` |
+| S3 | Pesanan masuk | `/penjual/pesanan` (+ `/penjual/pesanan/label` untuk cetak) | `Penjual-PesananMasuk`, `Penjual-PesananMasuk-M` (tab: Perlu dikemas, Pre-order, Siap dijemput, Dikirim, Selesai, Ada kendala) |
+| S4 | Produk & stok | `/penjual/produk` (+ `/[id]`, `/pengajuan/[id]`) | `Penjual-ProdukStok`, `Penjual-ProdukStok-M` |
+| S5 | Ajukan produk baru | `/penjual/produk/baru` | `Penjual-AjukanProduk` |
+| S6 | Pencairan & laporan | `/penjual/pencairan` | `Penjual-Pencairan`, `Penjual-Pencairan-M` |
+| S7 | Komplain & ulasan | `/penjual/komplain` | `Penjual-Komplain` |
+| S8 | Profil dapur | `/penjual/profil` (`/penjual/akun` dialihkan ke sini) | `Penjual-Profil` |
+| — | Masuk penjual | `/penjual/masuk`, `/penjual/ganti-sandi` (akun lama bersandi sementara) | tanpa mockup, gaya sama dengan `Penjual-Aktivasi`. Aturan: `docs/flow.md` §8a. Admin: `/produk/pengajuan` (Persetujuan produk), `/keuangan/pencairan` (pengajuan pencairan), kartu "Akun portal penjual" di Dapur mitra. |
 | — | Jadi Mitra Penjual | `/mitra` | **belum ada mockup**: manfaat, tahapan bergabung (`docs/flow.md` §8), form pengajuan → `POST /public/kitchen-applications`. Beranda menautkan ke sini lewat CTA kedua di hero dan kartu "Punya usaha frozen food rumahan?" di bawah katalog. |
 
 Header desktop: logo, Belanja, Kategori, Pesanan saya, kolom cari, notifikasi, keranjang (badge), dan avatar → Akun. Footer: WhatsApp 0838-7935-7540.

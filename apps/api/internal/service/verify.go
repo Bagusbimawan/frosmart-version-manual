@@ -111,6 +111,10 @@ func (v *Verify) Accept(ctx context.Context, adminID, proofID uuid.UUID, mutatio
 		if err := q.MarkOrderPaid(ctx, store.MarkOrderPaidParams{ID: o.ID, VerifiedBy: &adminID, AcceptedEventID: &evID}); err != nil {
 			return err
 		}
+		// Kabar WA ke dapur menunggu jendela undo lewat supaya tidak terkirim kalau admin membatalkan.
+		if err := NotifyKitchensOrderPaid(ctx, q, o.ID, time.Now().Add(UndoWindow)); err != nil {
+			return err
+		}
 		if err := RecordActivity(ctx, q, ActivityEntry{AdminID: adminID, Action: "payment.accept", Entity: "order", EntityID: o.OrderNo,
 			Before: map[string]any{"payment_status": o.PaymentStatus}, After: map[string]any{"payment_status": domain.PayPaid, "proof_id": proofID}, IP: ip}); err != nil {
 			return err
@@ -161,6 +165,9 @@ func (v *Verify) UndoAccept(ctx context.Context, adminID, proofID uuid.UUID, ip 
 			return err
 		}
 		if err := q.UnmarkOrderPaid(ctx, o.ID); err != nil {
+			return err
+		}
+		if err := q.SkipKitchenWAByLink(ctx, store.SkipKitchenWAByLinkParams{Link: ptrStr(OrderPaidLink(o.OrderNo)), Reason: ptrStr("Pembayaran dibatalkan admin")}); err != nil {
 			return err
 		}
 		if _, err := q.AddOrderEvent(ctx, store.AddOrderEventParams{

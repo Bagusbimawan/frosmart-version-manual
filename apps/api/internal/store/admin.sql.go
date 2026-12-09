@@ -38,17 +38,23 @@ SELECT
   (SELECT count(*) FROM complaints WHERE status IN ('baru','diproses'))::int AS complaints,
   (SELECT count(*) FROM kitchen_applications WHERE stage = 'pengajuan')::int AS applications,
   (SELECT count(*) FROM reviews WHERE status = 'tinjau')::int AS reviews,
-  (SELECT count(*) FROM product_submissions WHERE status = 'menunggu')::int AS submissions
+  (SELECT count(*) FROM product_submissions WHERE status = 'menunggu')::int AS submissions,
+  (SELECT count(*) FROM payout_requests WHERE status = 'diajukan')::int AS payout_requests,
+  (SELECT count(*) FROM kitchens WHERE profile_submitted_at IS NOT NULL)::int AS kitchen_profiles,
+  (SELECT count(*) FROM shipments WHERE kitchen_issue IS NOT NULL AND kitchen_issue_resolved_at IS NULL AND status NOT IN ('selesai','dibatalkan'))::int AS kitchen_issues
 `
 
 type AdminBadgesRow struct {
-	Verify       int32 `json:"verify"`
-	VerifyStale  int32 `json:"verify_stale"`
-	Orders       int32 `json:"orders"`
-	Complaints   int32 `json:"complaints"`
-	Applications int32 `json:"applications"`
-	Reviews      int32 `json:"reviews"`
-	Submissions  int32 `json:"submissions"`
+	Verify          int32 `json:"verify"`
+	VerifyStale     int32 `json:"verify_stale"`
+	Orders          int32 `json:"orders"`
+	Complaints      int32 `json:"complaints"`
+	Applications    int32 `json:"applications"`
+	Reviews         int32 `json:"reviews"`
+	Submissions     int32 `json:"submissions"`
+	PayoutRequests  int32 `json:"payout_requests"`
+	KitchenProfiles int32 `json:"kitchen_profiles"`
+	KitchenIssues   int32 `json:"kitchen_issues"`
 }
 
 func (q *Queries) AdminBadges(ctx context.Context, staleMinutes int32) (AdminBadgesRow, error) {
@@ -62,6 +68,9 @@ func (q *Queries) AdminBadges(ctx context.Context, staleMinutes int32) (AdminBad
 		&i.Applications,
 		&i.Reviews,
 		&i.Submissions,
+		&i.PayoutRequests,
+		&i.KitchenProfiles,
+		&i.KitchenIssues,
 	)
 	return i, err
 }

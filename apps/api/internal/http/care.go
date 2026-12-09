@@ -169,7 +169,19 @@ func (s *Server) adminComplaintDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	full := service.AffectedTotal(items, c.ShipmentID, c.AffectedItemIds)
 	firstName := strings.Split(c.BuyerName, " ")[0]
+	// Kronologi dari dapur (portal penjual) — diminta admin, dijawab dapur.
+	kphotos := []string{}
+	if rows, err := s.q.UploadImageKeys(ctx, c.KitchenResponsePhotoIds); err == nil {
+		for _, x := range rows {
+			if u := s.privURL(ctx, x.Image); u != "" {
+				kphotos = append(kphotos, u)
+			}
+		}
+	}
+	kitchenChronology := map[string]any{"request": c.KitchenRequest, "requested_at": c.KitchenRequestedAt, "due_at": c.KitchenDueAt,
+		"response": c.KitchenResponse, "responded_at": c.KitchenRespondedAt, "photos": kphotos}
 	ok(w, map[string]any{
+		"kitchen_chronology": kitchenChronology,
 		"complaint": map[string]any{
 			"no": c.ComplaintNo, "status": c.Status, "category": c.Category, "message": c.Message, "temp_reported": c.TempReportedC,
 			"created_at": c.CreatedAt, "due_at": c.DueAt, "decision": c.Decision, "liable_party": c.LiableParty, "cause": c.Cause,

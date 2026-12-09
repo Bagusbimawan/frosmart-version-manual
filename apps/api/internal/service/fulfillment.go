@@ -59,6 +59,8 @@ type ItemView struct {
 	UnitPrice int64  `json:"unit_price"`
 	Variant   string `json:"variant"`
 	Image     string `json:"image"`
+	// PreorderDays: item pre-order (siap ±n hari setelah bayar).
+	PreorderDays *int16 `json:"preorder_days,omitempty"`
 }
 
 type ShipmentView struct {
@@ -93,6 +95,21 @@ type ShipmentView struct {
 	Photos            []PhotoView `json:"photos"`
 	Items             []ItemView  `json:"items"`
 	AutoCompleteAt    *time.Time  `json:"auto_complete_at,omitempty"`
+	// Pre-order: status produksi dapur & target selesai produksi (tampil juga ke pembeli).
+	ProductionStatus *string    `json:"production_status"`
+	ProduceBy        *time.Time `json:"produce_by"`
+	// Hanya admin: kemas dari portal penjual, kendala dapur, catatan untuk dapur.
+	Kitchen *KitchenPackView `json:"kitchen,omitempty"`
+}
+
+type KitchenPackView struct {
+	Checklist       map[string]bool `json:"checklist"`
+	TempC           *float64        `json:"pack_temp_c"`
+	SealedPhotoURL  string          `json:"sealed_photo_url"`
+	Issue           *string         `json:"issue"`
+	IssueAt         *time.Time      `json:"issue_at"`
+	IssueResolvedAt *time.Time      `json:"issue_resolved_at"`
+	Note            string          `json:"note"`
 }
 
 func methodLabel(m string) string {
@@ -164,10 +181,20 @@ func (f *Fulfillment) ShipmentViews(ctx context.Context, q *store.Queries, order
 			ShippingCharged: s.ShippingCharged, IceGelPacks: s.IceGelPacks, DurationMinutes: s.DurationMinutes, Version: s.Version,
 			Temps: []TempView{}, Photos: []PhotoView{}, Items: []ItemView{},
 		}
+		v.ProductionStatus, v.ProduceBy = s.ProductionStatus, s.ProduceBy
 		if withInternal {
 			v.KitchenReadyAt = s.KitchenReadyAt
 			v.CourierCostActual = s.CourierCostActual
 			v.InternalNote = s.InternalNote
+			kp := &KitchenPackView{Checklist: map[string]bool{}, TempC: s.PackTempC, Issue: s.KitchenIssue, IssueAt: s.KitchenIssueAt,
+				IssueResolvedAt: s.KitchenIssueResolvedAt, Note: s.KitchenNote}
+			_ = json.Unmarshal(s.PackChecklist, &kp.Checklist)
+			if s.SealedPhotoUploadID != nil && f.FileURL != nil {
+				if up, err := q.GetUpload(ctx, *s.SealedPhotoUploadID); err == nil {
+					kp.SealedPhotoURL = f.FileURL(ctx, up.Bucket, up.ObjectKey)
+				}
+			}
+			v.Kitchen = kp
 		}
 		if s.PickupAt == nil {
 			if sched, err := q.ListPickupSchedules(ctx, s.KitchenID); err == nil {
@@ -203,7 +230,7 @@ func (f *Fulfillment) ShipmentViews(ctx context.Context, q *store.Queries, order
 			return nil, err
 		}
 		for _, it := range items {
-			v.Items = append(v.Items, ItemView{Name: it.ProductName, Qty: it.Qty, UnitPrice: it.UnitPrice, Variant: it.VariantLabel, Image: f.Shop.Img(it.Image)})
+			v.Items = append(v.Items, ItemView{Name: it.ProductName, Qty: it.Qty, UnitPrice: it.UnitPrice, Variant: it.VariantLabel, Image: f.Shop.Img(it.Image), PreorderDays: it.PreorderDays})
 		}
 		out = append(out, v)
 	}

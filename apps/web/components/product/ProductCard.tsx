@@ -9,18 +9,20 @@ import { useCart } from "@/lib/cart";
 import type { Badge, ProductCard as Card } from "@/lib/types";
 import { useAdded } from "./added";
 
-const badgeStyle: Record<Exclude<Badge, "">, { label: (stock: number) => string; cls: string }> = {
+const badgeStyle: Record<Exclude<Badge, "">, { label: (stock: number, days?: number) => string; cls: string }> = {
   halal: { label: () => "Halal", cls: "bg-success-soft text-success" },
   baru: { label: () => "Baru", cls: "bg-purple-soft text-purple" },
   sisa: { label: (s) => `Sisa ${s}`, cls: "bg-warn-soft text-warn" },
   habis: { label: () => "Habis", cls: "bg-ink/70 text-white" },
+  preorder: { label: (_s, d) => (d ? `Pre-order ±${d} hari` : "Pre-order"), cls: "bg-purple text-white" },
+  libur: { label: () => "Dapur libur", cls: "bg-ink/70 text-white" },
   uji_kirim: { label: () => "Uji kirim", cls: "bg-yellow-soft text-yellow-ink" },
 };
 
-export function ProductBadge({ badge, stock, className }: { badge?: Badge; stock: number; className?: string }) {
+export function ProductBadge({ badge, stock, days, className }: { badge?: Badge; stock: number; days?: number; className?: string }) {
   if (!badge) return null;
   const b = badgeStyle[badge];
-  return <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", b.cls, className)}>{b.label(stock)}</span>;
+  return <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", b.cls, className)}>{b.label(stock, days)}</span>;
 }
 
 /** Tambah 1 ke keranjang tamu lalu tampilkan popover/sheet. */
@@ -68,7 +70,11 @@ function RemindButton({ name }: { name: string }) {
 
 export function ProductCard({ p, priority }: { p: Card; priority?: boolean }) {
   const addToCart = useAddToCart();
-  const soldOut = p.stock <= 0;
+  const off = p.badge === "libur";
+  const pre = !off && p.stock <= 0 && !!p.preorder;
+  const soldOut = off || (p.stock <= 0 && !pre);
+  // Pre-order: batas keranjang = maks. per pesanan (kuota dicek server).
+  const item = pre ? { ...p, stock: p.max_per_order } : p;
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-line bg-white">
       <Link href={`/p/${p.slug}`} className="relative block aspect-square bg-line" tabIndex={-1} aria-hidden>
@@ -76,7 +82,7 @@ export function ProductCard({ p, priority }: { p: Card; priority?: boolean }) {
           <Image src={p.image} alt="" fill sizes="(max-width: 640px) 50vw, 300px" priority={priority}
             className={cn("object-cover", soldOut && "grayscale")} />
         ) : null}
-        <ProductBadge badge={p.badge} stock={p.stock} className="absolute left-2.5 top-2.5" />
+        <ProductBadge badge={p.badge} stock={p.stock} days={p.preorder_days} className="absolute left-2.5 top-2.5" />
       </Link>
       <div className="flex flex-1 flex-col p-3 sm:p-3.5">
         <p className={cn("truncate text-xs", "text-muted")}>{p.kitchen_name}</p>
@@ -86,12 +92,14 @@ export function ProductCard({ p, priority }: { p: Card; priority?: boolean }) {
         <p className="mt-2 truncate text-[13px] text-muted">{p.spec}</p>
         <p className={cn("mt-0.5 text-lg font-extrabold", soldOut && "text-muted")}>{rupiah(p.price)}</p>
         <div className="mt-2.5">
-          {soldOut ? (
+          {off ? (
+            <span className="grid h-10 w-full place-items-center rounded-[10px] bg-[#efedf3] text-sm font-bold text-muted">Dapur libur</span>
+          ) : soldOut ? (
             <RemindButton name={p.name} />
           ) : (
-            <button type="button" onClick={() => addToCart(p, 1)} aria-label={`Tambah ${p.name} ke keranjang`}
+            <button type="button" onClick={() => addToCart(item, 1)} aria-label={`${pre ? "Pre-order" : "Tambah"} ${p.name} ke keranjang`}
               className="h-10 w-full rounded-[10px] border border-purple text-sm font-bold text-purple hover:bg-purple-soft">
-              + Keranjang
+              {pre ? "+ Pre-order" : "+ Keranjang"}
             </button>
           )}
         </div>

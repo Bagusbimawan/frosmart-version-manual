@@ -49,10 +49,17 @@ type CartItem struct {
 	NetWeight   string    `json:"net_weight"`
 	StorageTemp string    `json:"storage_temp"`
 	Selected    bool      `json:"selected"`
-	// Available=false: stok habis atau produk tidak tayang → tidak ikut checkout.
+	MinOrder    int32     `json:"min_order"`
+	// MaxQty: batas qty untuk stepper (stok/maks. per pesanan, atau batas pre-order & sisa kuota).
+	MaxQty int `json:"max_qty"`
+	// Available=false: stok habis, produk tidak tayang, atau dapur libur → tidak ikut checkout.
 	Available bool   `json:"available"`
-	Reason    string `json:"reason,omitempty"` // habis | nonaktif
+	Reason    string `json:"reason,omitempty"` // habis | nonaktif | libur | kuota
 	LowStock  bool   `json:"low_stock"`
+	// Preorder: stok 0 dan dapur menerima pre-order → dibayar penuh, siap dikirim ±PreorderDays hari setelah bayar.
+	Preorder     bool       `json:"preorder"`
+	PreorderDays int16      `json:"preorder_days,omitempty"`
+	ClosedUntil  *time.Time `json:"closed_until,omitempty"` // dapur libur sampai tanggal ini
 	// Adjusted: qty diturunkan mengikuti stok / batas per pesanan.
 	Adjusted  bool  `json:"adjusted"`
 	LineTotal int64 `json:"line_total"`
@@ -136,18 +143,47 @@ func (s *Shop) Resolve(ctx context.Context, q *store.Queries, lines []CartLineIn
 		}
 		it := CartItem{
 			ProductID: r.ID, Slug: r.Slug, Name: r.Name, Image: s.Img(r.Image), Price: r.Price, Qty: l.Qty,
-			Stock: r.Stock, MaxPerOrder: r.MaxPerOrder, NetWeight: r.NetWeight, StorageTemp: r.StorageTemp,
+			Stock: r.Stock, MaxPerOrder: r.MaxPerOrder, NetWeight: r.NetWeight, StorageTemp: r.StorageTemp, MinOrder: r.MinOrder,
 			Available: true, shipWeight: r.ShipWeightGrams, kitchenID: r.KitchenID, cityID: r.KitchenCityID,
+		}
+		// fit menyesuaikan qty ke rentang [minimal pesan, limit]; false kalau limit di bawah minimal pesan.
+		fit := func(limit int) bool {
+			it.MaxQty = limit
+			minQ := max(int(r.MinOrder), 1)
+			if limit < minQ {
+				return false
+			}
+			if it.Qty > limit {
+				it.Qty, it.Adjusted = limit, true
+			}
+			if it.Qty < minQ {
+				it.Qty, it.Adjusted = minQ, true
+			}
+			return true
 		}
 		switch {
 		case r.Status != "tayang" || r.KitchenStatus == "nonaktif":
 			it.Available, it.Reason = false, "nonaktif"
+		case !r.KitchenAccepting || r.KitchenClosed:
+			it.Available, it.Reason = false, "libur"
+			if r.KitchenClosed {
+				it.ClosedUntil = r.KitchenClosedUntil
+			}
+		case r.Stock <= 0 && r.PreorderEnabled:
+			limit := int(min(r.PreorderMaxPerOrder, r.MaxPerOrder))
+			if r.PreorderWeeklyQuota != nil {
+				limit = min(limit, int(*r.PreorderWeeklyQuota-r.PreorderUsedWeek))
+			}
+			if fit(limit) {
+				it.Preorder, it.PreorderDays = true, r.PreorderDays
+			} else {
+				it.Available, it.Reason = false, "kuota"
+			}
 		case r.Stock <= 0:
 			it.Available, it.Reason = false, "habis"
 		default:
-			limit := int(min(r.Stock, r.MaxPerOrder))
-			if it.Qty > limit {
-				it.Qty, it.Adjusted = limit, true
+			if !fit(int(min(r.Stock, r.MaxPerOrder))) {
+				it.Available, it.Reason = false, "habis"
 			}
 			it.LowStock = r.Stock <= LowStock
 		}

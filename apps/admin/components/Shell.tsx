@@ -28,8 +28,8 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
     { href: "/produk", label: "Produk", perm: "products", match: (p) => p.startsWith("/produk") && !p.startsWith("/produk/pengajuan") },
     { href: "/produk/pengajuan", label: "Persetujuan produk", perm: "products", badge: "submissions" },
     { href: "/kategori", label: "Kategori", perm: "products" },
-    { href: "/dapur", label: "Dapur mitra", perm: "kitchens", badge: "applications" },
-    { href: "/pencairan", label: "Pencairan dapur", perm: "payouts" },
+    { href: "/dapur", label: "Dapur mitra", perm: "kitchens", badge: "kitchens" },
+    { href: "/pencairan", label: "Pencairan dapur", perm: "payouts", badge: "payout_requests", urgent: true },
   ] },
   { group: "Pembeli", items: [
     { href: "/pembeli", label: "Pembeli & ulasan", perm: "buyers_reviews", badge: "reviews", match: (p) => p.startsWith("/pembeli") || p.startsWith("/ulasan") },
@@ -50,7 +50,10 @@ export function useMe() {
 }
 
 export function useBadges() {
-  return useQuery({ queryKey: ["badges"], queryFn: () => api<Badges>("/badges"), refetchInterval: 30_000, staleTime: 10_000 }).data;
+  return useQuery({
+    queryKey: ["badges"], refetchInterval: 30_000, staleTime: 10_000,
+    queryFn: async () => { const b = await api<Badges>("/badges"); return { ...b, kitchens: b.applications + (b.kitchen_profiles ?? 0) }; },
+  }).data;
 }
 
 const isActive = (n: NavItem, p: string) => (n.match ? n.match(p) : p === n.href || p.startsWith(n.href + "/"));
@@ -125,7 +128,7 @@ function Sidebar({ me }: { me: AdminMe }) {
         <span className="grid size-[34px] shrink-0 place-items-center rounded-full bg-purple text-[13px] font-bold">{initials(me.name)}</span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-bold">{me.name}</p>
-          <p className="truncate text-[13px] text-white/60">{me.role_label}</p>
+          <p className="truncate text-[13px] text-white/60">{me.role_label} · v{process.env.NEXT_PUBLIC_APP_VERSION}</p>
         </div>
         <button type="button" onClick={logout} className="rounded-lg px-2 py-1 text-sm font-semibold text-white/80 hover:bg-white/10">Keluar</button>
       </div>

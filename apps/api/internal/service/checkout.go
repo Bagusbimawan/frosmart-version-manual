@@ -281,15 +281,34 @@ func (s *Shop) CreateOrder(ctx context.Context, userID, addressID uuid.UUID, exp
 			if err != nil {
 				return err
 			}
+			hasPreorder := false
 			for _, it := range sh.Kitchen.Items {
+				var preDays *int16
+				if it.Preorder {
+					d := it.PreorderDays
+					preDays, hasPreorder = &d, true
+				}
 				if err := q.CreateOrderItem(ctx, store.CreateOrderItemParams{
 					OrderID: order.ID, ShipmentID: shipID, ProductID: it.ProductID, ProductName: it.Name,
 					VariantLabel: it.NetWeight, UnitPrice: it.Price, Qty: int32(it.Qty), ShipWeightGrams: it.shipWeight * int32(it.Qty), Position: pos,
+					PreorderDays: preDays,
 				}); err != nil {
 					return err
 				}
 				pos++
-				if err := q.DecrementStock(ctx, store.DecrementStockParams{ID: it.ProductID, Qty: int32(it.Qty)}); err != nil {
+				if it.Preorder {
+					continue // pre-order tidak mengurangi stok
+				}
+				st, err := q.DecrementStock(ctx, store.DecrementStockParams{ID: it.ProductID, Qty: int32(it.Qty)})
+				if err != nil {
+					return err
+				}
+				if err := StockChanged(ctx, q, it.ProductID, st.KitchenID, st.Name, st.StockBefore, st.Stock, "sistem", "", "pesanan"); err != nil {
+					return err
+				}
+			}
+			if hasPreorder {
+				if err := q.MarkShipmentPreorder(ctx, shipID); err != nil {
 					return err
 				}
 			}

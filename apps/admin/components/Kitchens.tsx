@@ -25,9 +25,57 @@ interface KitchenRow { id: string; name: string; status: string; city: string; p
 interface KitchenList { items: KitchenRow[]; applications: App[]; cities: { id: number; name: string; in_service_area: boolean }[] }
 interface KitchenDetail {
   kitchen: { id: string; name: string; pic_name: string; pic_phone: string; pickup_address: string; status: string; payout_bank: string | null; payout_account_no: string | null;
-    payout_account_name: string | null; revenue_share_note: string | null; city: string };
+    payout_account_name: string | null; revenue_share_note: string | null; city: string; pirt_no: string | null; halal_no: string | null };
   schedules: { weekday: number; pickup_at: string }[];
   cover_url: string;
+  pending_profile: { story: string | null; cover_url: string; submitted_at: string } | null;
+}
+
+/** Perubahan profil (cerita & sampul) yang diajukan dapur dari portal penjual. */
+function PendingProfile({ id, p, onDone }: { id: string; p: NonNullable<KitchenDetail["pending_profile"]>; onDone: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<"ok" | "no" | null>(null);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState("");
+  const act = async (kind: "approve" | "reject") => {
+    setBusy(kind === "approve" ? "ok" : "no");
+    setErr("");
+    try {
+      await api(`/kitchens/${id}/profile/${kind}`, { method: "POST", body: kind === "reject" ? { reason } : {} });
+      toast({ title: kind === "approve" ? "Profil dapur diperbarui di toko" : "Perubahan profil dikembalikan ke dapur" });
+      setRejecting(false);
+      onDone();
+    } catch (e) {
+      if (e instanceof ApiError && e.fields.reason) setErr(e.fields.reason);
+      else toast({ tone: "error", title: "Belum tersimpan", description: e instanceof ApiError ? e.message : "Coba lagi." });
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="rounded-xl border border-dashed border-yellow bg-yellow-soft/60 p-3">
+      <p className="text-[14px] font-bold">Perubahan profil dari dapur <span className="font-normal text-muted">· diajukan {dmt(p.submitted_at)}</span></p>
+      {p.cover_url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- foto pratinjau
+        <img src={p.cover_url} alt="Foto sampul baru" className="mt-2 aspect-[3/1] w-full rounded-lg object-cover" />
+      ) : null}
+      {p.story ? <p className="mt-2 whitespace-pre-line text-[14px]">{p.story}</p> : null}
+      {rejecting ? (
+        <div className="mt-2">
+          <label className="mb-1 block text-[13px] font-bold" htmlFor={`${id}-rj`}>Alasan (dikirim ke dapur)</label>
+          <input id={`${id}-rj`} value={reason} onChange={(e) => setReason(e.target.value)} className={cn(inputClass, "h-10")} aria-invalid={!!err || undefined} />
+          {err ? <p className="mt-1 text-[13px] text-danger">{err}</p> : null}
+          <div className="mt-2 flex gap-2"><Button size="sm" variant="outline" onClick={() => setRejecting(false)}>Batal</Button><Button size="sm" variant="danger" loading={busy === "no"} onClick={() => void act("reject")}>Kembalikan</Button></div>
+        </div>
+      ) : (
+        <div className="mt-2 flex gap-2">
+          <Button size="sm" loading={busy === "ok"} onClick={() => void act("approve")}>Setujui &amp; tayangkan</Button>
+          <Button size="sm" variant="outline" onClick={() => setRejecting(true)}>Minta revisi</Button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -58,28 +106,30 @@ function KitchenCover({ id, url, onSaved }: { id: string; url: string; onSaved: 
 function KitchenPanel({ id, onSaved }: { id: string; onSaved: () => void }) {
   const fid = useId();
   const toast = useToast();
+  const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ["kitchen", id], queryFn: () => api<KitchenDetail>(`/kitchens/${id}`) });
   const { save, errors, busy } = useSave();
-  const [v, setV] = useState<null | { pic_name: string; pic_phone: string; pickup_address: string; status: string; payout: string; note: string; days: number[]; time: string }>(null);
+  const [v, setV] = useState<null | { pic_name: string; pic_phone: string; pickup_address: string; status: string; payout: string; note: string; days: number[]; time: string; pirt: string; halal: string }>(null);
   useEffect(() => {
     if (!data) return;
     const k = data.kitchen;
     setV({ pic_name: k.pic_name, pic_phone: "0" + k.pic_phone.replace(/^62/, ""), pickup_address: k.pickup_address, status: k.status,
       payout: [k.payout_bank, k.payout_account_no, k.payout_account_name].filter(Boolean).join(" · "), note: k.revenue_share_note ?? "",
-      days: data.schedules.map((s) => s.weekday), time: data.schedules[0]?.pickup_at.slice(0, 5).replace(":", ".") ?? "" });
+      days: data.schedules.map((s) => s.weekday), time: data.schedules[0]?.pickup_at.slice(0, 5).replace(":", ".") ?? "", pirt: k.pirt_no ?? "", halal: k.halal_no ?? "" });
   }, [data]);
   if (!data || !v) return <div className="rounded-[18px] border border-line bg-white p-5"><SkeletonList rows={4} /></div>;
   const E = ({ k }: { k: string }) => (errors[k] ? <p className="mt-1 text-[13px] text-danger">{errors[k]}</p> : null);
   const submit = async () => {
     const [bank, no, name] = v.payout.split("·").map((x) => x.trim());
     const r = await save(`/kitchens/${id}`, "PUT", { pic_name: v.pic_name, pic_phone: v.pic_phone, pickup_address: v.pickup_address, status: v.status,
-      payout_bank: bank ?? "", payout_account_no: no ?? "", payout_account_name: name ?? "", revenue_share_note: v.note, pickup_days: v.days, pickup_time: v.time }, "Data dapur tersimpan");
+      payout_bank: bank ?? "", payout_account_no: no ?? "", payout_account_name: name ?? "", revenue_share_note: v.note, pirt_no: v.pirt, halal_no: v.halal, pickup_days: v.days, pickup_time: v.time }, "Data dapur tersimpan");
     if (r) onSaved();
   };
   return (
     <section aria-label={`Dapur ${data.kitchen.name}`} className="rounded-[18px] border border-line bg-white p-5">
       <div className="flex items-center gap-3"><Image src={withBase("/brand/logo-icon.png")} alt="" width={36} height={36} className="rounded-lg" /><h2 className="text-[18px] font-bold">{data.kitchen.name}</h2></div>
       <div className="mt-4 space-y-3">
+        {data.pending_profile ? <PendingProfile id={id} p={data.pending_profile} onDone={() => { void qc.invalidateQueries({ queryKey: ["kitchen", id] }); onSaved(); }} /> : null}
         <KitchenCover key={data.cover_url} id={id} url={data.cover_url} onSaved={onSaved} />
         <div><label htmlFor={`${fid}-pic`} className="mb-1 block text-[14px] font-bold">PIC &amp; WhatsApp</label>
           <div className="grid grid-cols-[1fr_1.1fr] gap-2"><input id={`${fid}-pic`} value={v.pic_name} onChange={(e) => setV({ ...v, pic_name: e.target.value })} className={cn(inputClass, "h-11")} aria-label="Nama PIC" />
@@ -97,6 +147,12 @@ function KitchenPanel({ id, onSaved }: { id: string; onSaved: () => void }) {
           <div><label htmlFor={`${fid}-t`} className="mb-1 block text-[14px] font-bold">Jam jemput</label><input id={`${fid}-t`} value={v.time} placeholder="11.00" onChange={(e) => setV({ ...v, time: e.target.value })} className={cn(inputClass, "h-11")} /><E k="pickup_time" /></div>
           <div><label htmlFor={`${fid}-s`} className="mb-1 block text-[14px] font-bold">Status</label>
             <select id={`${fid}-s`} value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })} className={cn(inputClass, "h-11")}><option value="uji_kirim">Uji kirim</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div><label htmlFor={`${fid}-pirt`} className="mb-1 block text-[14px] font-bold">No. PIRT dapur</label>
+            <input id={`${fid}-pirt`} value={v.pirt} placeholder="[NO. PIRT]" onChange={(e) => setV({ ...v, pirt: e.target.value })} className={cn(inputClass, "h-11 font-mono")} /><E k="pirt_no" /></div>
+          <div><label htmlFor={`${fid}-halal`} className="mb-1 block text-[14px] font-bold">No. sertifikat halal</label>
+            <input id={`${fid}-halal`} value={v.halal} placeholder="[NO. HALAL]" onChange={(e) => setV({ ...v, halal: e.target.value })} className={cn(inputClass, "h-11 font-mono")} /><E k="halal_no" /></div>
         </div>
         <div><label htmlFor={`${fid}-p`} className="mb-1 block text-[14px] font-bold">Rekening pencairan dapur</label>
           <input id={`${fid}-p`} value={v.payout} placeholder="[BANK · NO. REKENING · A.N.]" onChange={(e) => setV({ ...v, payout: e.target.value })} className={cn(inputClass, "h-11")} />

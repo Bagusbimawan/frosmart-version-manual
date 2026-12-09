@@ -5,7 +5,10 @@ package jobs
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/frosmart/frosmart-manual/apps/api/internal/service"
@@ -19,6 +22,7 @@ const (
 	TaskCleanupUploads = "uploads:cleanup"
 	TaskExpireOrders   = "orders:expire"
 	TaskAutoComplete   = "orders:auto_complete"
+	TaskReviewSummary  = "kitchens:review_summary"
 )
 
 type Worker struct {
@@ -32,6 +36,7 @@ func Schedules() map[string]string {
 		TaskCleanupUploads: "17 * * * *",
 		TaskExpireOrders:   "* * * * *",
 		TaskAutoComplete:   "*/10 * * * *",
+		TaskReviewSummary:  "0 19 * * *", // ringkasan ulasan harian untuk dapur, 19.00 WIB
 	}
 }
 
@@ -40,7 +45,25 @@ func (w *Worker) Mux() *asynq.ServeMux {
 	mux.HandleFunc(TaskCleanupUploads, w.cleanupUploads)
 	mux.HandleFunc(TaskExpireOrders, w.expireOrders)
 	mux.HandleFunc(TaskAutoComplete, w.autoComplete)
+	mux.HandleFunc(TaskReviewSummary, w.reviewSummary)
 	return mux
+}
+
+// reviewSummary: kabar "ulasan baru hari ini" untuk dapur yang punya ulasan tayang dalam 24 jam terakhir.
+// WA hanya terkirim kalau dapur menyalakan preferensi "Ringkasan ulasan" (bawaan mati).
+func (w *Worker) reviewSummary(ctx context.Context, _ *asynq.Task) error {
+	q := store.New(w.Pool)
+	rows, err := q.KitchensWithNewReviews(ctx, time.Now().Add(-24*time.Hour))
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		body := fmt.Sprintf("%d ulasan baru hari ini, rata-rata %s/5.", r.Reviews, strings.Replace(strconv.FormatFloat(r.AvgRating, 'f', 1, 64), ".", ",", 1))
+		if err := service.NotifyKitchen(ctx, q, r.KitchenID, "ulasan", "Ringkasan ulasan", body, "/penjual/komplain?tab=ulasan"); err != nil {
+			slog.ErrorContext(ctx, "ringkasan ulasan", "kitchen", r.KitchenID, "err", err)
+		}
+	}
+	return nil
 }
 
 // cleanupUploads menghapus presign yang tidak pernah dikonfirmasi (> 24 jam).

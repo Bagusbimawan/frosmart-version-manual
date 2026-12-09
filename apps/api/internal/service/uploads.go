@@ -39,6 +39,10 @@ var UploadPolicies = map[string]UploadPolicy{
 	"payout_proof":    {Actors: []string{"admin"}, Mimes: append([]string{"application/pdf"}, imageMimes...), AdminPerm: "payouts"},
 	"product_image":   {Actors: []string{"admin", "kitchen"}, Mimes: imageMimes, Public: true, AdminPerm: "products"},
 	"kitchen_doc":     {Actors: []string{"admin"}, Mimes: append([]string{"application/pdf"}, imageMimes...), AdminPerm: "kitchens"},
+	// Portal penjual: foto paket tersegel, foto tanggapan komplain (privat), foto sampul dapur (publik, tayang setelah dicek admin).
+	"sealed_photo":           {Actors: []string{"kitchen"}, Mimes: imageMimes},
+	"kitchen_response_photo": {Actors: []string{"kitchen"}, Mimes: imageMimes},
+	"kitchen_cover":          {Actors: []string{"kitchen"}, Mimes: imageMimes, Public: true},
 }
 
 var extByMime = map[string]string{

@@ -123,6 +123,36 @@ type productReq struct {
 	HalalNo          string      `json:"halal_no"`
 	Status           string      `json:"status"`
 	ImageUploadIDs   []uuid.UUID `json:"image_upload_ids"`
+	// Minimal pesan per pesanan. 0 = pakai nilai produk saat ini (baru: 1).
+	MinOrder int32 `json:"min_order"`
+	// Pengaturan pre-order (docs/flow.md §8a). nil = pakai pengaturan produk saat ini (baru: mati).
+	Preorder *preorderReq `json:"preorder,omitempty"`
+}
+
+type preorderReq struct {
+	Enabled     bool   `json:"enabled"`
+	Days        int16  `json:"days"`
+	WeeklyQuota *int32 `json:"weekly_quota"`
+	MaxPerOrder int32  `json:"max_per_order"`
+}
+
+// validatePreorder: lama produksi 1–14 hari, kuota per minggu opsional, maks. per pesanan 1–99.
+func validatePreorder(p *preorderReq, fe map[string]string) {
+	if p == nil {
+		return
+	}
+	if p.Days < 1 || p.Days > 14 {
+		fe["preorder.days"] = "Lama produksi 1–14 hari."
+	}
+	if p.WeeklyQuota != nil && *p.WeeklyQuota <= 0 {
+		p.WeeklyQuota = nil
+	}
+	if q := p.WeeklyQuota; q != nil && *q > 10000 {
+		fe["preorder.weekly_quota"] = "Kuota per minggu maksimal 10.000."
+	}
+	if p.MaxPerOrder < 1 || p.MaxPerOrder > 99 {
+		fe["preorder.max_per_order"] = "Maks. pre-order per pesanan 1–99."
+	}
 }
 
 func validateProduct(in *productReq) map[string]string {
@@ -152,6 +182,10 @@ func validateProduct(in *productReq) map[string]string {
 	if in.MaxPerOrder < 1 || in.MaxPerOrder > 99 {
 		fe["max_per_order"] = "Maks. per pesanan 1–99."
 	}
+	if in.MinOrder < 0 || in.MinOrder > 99 || (in.MinOrder > in.MaxPerOrder && in.MaxPerOrder > 0) {
+		fe["min_order"] = "Minimal pesan 1–99 dan tidak melebihi maks. per pesanan."
+	}
+	validatePreorder(in.Preorder, fe)
 	if in.ShipWeightGrams < 50 || in.ShipWeightGrams > 30000 {
 		fe["ship_weight_grams"] = "Isi berat kirim dengan kemasan (mis. 0,6 kg)."
 	}
@@ -229,11 +263,30 @@ func (s *Server) saveProduct(ctx context.Context, id uuid.UUID, in productReq, k
 	pirt, halal := strPtr(in.PirtNo), strPtr(in.HalalNo)
 	var version int32
 	err := s.shop().Tx(ctx, func(q *store.Queries) error {
+		// Minimal pesan & pre-order yang tidak dikirim form memakai nilai produk saat ini.
+		pre := preorderReq{Days: 2, MaxPerOrder: 10}
+		if !isNew {
+			cur, err := q.AdminGetProduct(ctx, id)
+			if err != nil {
+				return err
+			}
+			pre = preorderReq{Enabled: cur.PreorderEnabled, Days: cur.PreorderDays, WeeklyQuota: cur.PreorderWeeklyQuota, MaxPerOrder: cur.PreorderMaxPerOrder}
+			if in.MinOrder == 0 {
+				in.MinOrder = cur.MinOrder
+			}
+		}
+		if in.Preorder != nil {
+			pre = *in.Preorder
+		}
+		if in.MinOrder == 0 {
+			in.MinOrder = 1
+		}
 		if isNew {
 			row, err := q.CreateProduct(ctx, store.CreateProductParams{KitchenID: in.KitchenID, CategoryID: in.CategoryID, Name: in.Name, Slug: slug,
 				Description: in.Description, Ingredients: in.Ingredients, CookingGuide: in.CookingGuide, StorageGuide: in.StorageGuide, Price: in.Price, DistributorPrice: in.DistributorPrice,
 				Stock: in.Stock, MaxPerOrder: in.MaxPerOrder, NetWeight: in.NetWeight, Contents: in.Contents, ShipWeightGrams: in.ShipWeightGrams,
-				StorageTemp: in.StorageTemp, ShelfLife: in.ShelfLife, BoxSize: in.BoxSize, HalalCertified: halal != nil, PirtNo: pirt, HalalNo: halal, Status: in.Status})
+				StorageTemp: in.StorageTemp, ShelfLife: in.ShelfLife, BoxSize: in.BoxSize, HalalCertified: halal != nil, PirtNo: pirt, HalalNo: halal, Status: in.Status,
+				MinOrder: in.MinOrder, PreorderEnabled: pre.Enabled, PreorderDays: pre.Days, PreorderWeeklyQuota: pre.WeeklyQuota, PreorderMaxPerOrder: pre.MaxPerOrder})
 			if err != nil {
 				return err
 			}
@@ -249,7 +302,8 @@ func (s *Server) saveProduct(ctx context.Context, id uuid.UUID, in productReq, k
 			v, err := q.UpdateProduct(ctx, store.UpdateProductParams{ID: id, Version: in.Version, KitchenID: in.KitchenID, CategoryID: in.CategoryID, Name: in.Name, Slug: slug,
 				Description: in.Description, Ingredients: in.Ingredients, CookingGuide: in.CookingGuide, StorageGuide: in.StorageGuide, Price: in.Price, DistributorPrice: in.DistributorPrice,
 				Stock: in.Stock, MaxPerOrder: in.MaxPerOrder, NetWeight: in.NetWeight, Contents: in.Contents, ShipWeightGrams: in.ShipWeightGrams,
-				StorageTemp: in.StorageTemp, ShelfLife: in.ShelfLife, BoxSize: in.BoxSize, HalalCertified: halal != nil, PirtNo: pirt, HalalNo: halal, Status: in.Status})
+				StorageTemp: in.StorageTemp, ShelfLife: in.ShelfLife, BoxSize: in.BoxSize, HalalCertified: halal != nil, PirtNo: pirt, HalalNo: halal, Status: in.Status,
+				MinOrder: in.MinOrder, PreorderEnabled: pre.Enabled, PreorderDays: pre.Days, PreorderWeeklyQuota: pre.WeeklyQuota, PreorderMaxPerOrder: pre.MaxPerOrder})
 			if isNoRowsErr(err) {
 				return NewError(http.StatusConflict, "edit_conflict", "Produk ini baru saja diubah admin lain. Muat ulang untuk melihat versi terbaru.")
 			} else if err != nil {
@@ -375,7 +429,12 @@ func (s *Server) adminKitchen(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ok(w, map[string]any{"kitchen": k, "cover_url": s.kitchenCoverURL(r, k.CoverUploadID), "schedules": sched})
+	// Perubahan profil dari portal penjual yang menunggu dicek (cerita & foto sampul).
+	var pending any
+	if k.ProfileSubmittedAt != nil {
+		pending = map[string]any{"story": k.PendingStory, "cover_url": s.kitchenCoverURL(r, k.PendingCoverUploadID), "submitted_at": k.ProfileSubmittedAt}
+	}
+	ok(w, map[string]any{"kitchen": k, "cover_url": s.kitchenCoverURL(r, k.CoverUploadID), "schedules": sched, "pending_profile": pending})
 }
 
 type kitchenReq struct {
@@ -387,6 +446,8 @@ type kitchenReq struct {
 	PayoutAccountNo   string `json:"payout_account_no"`
 	PayoutAccountName string `json:"payout_account_name"`
 	RevenueShareNote  string `json:"revenue_share_note"`
+	PirtNo            string `json:"pirt_no"`
+	HalalNo           string `json:"halal_no"`
 	PickupDays        []int  `json:"pickup_days"`
 	PickupTime        string `json:"pickup_time"`
 }
@@ -436,7 +497,7 @@ func (s *Server) adminUpdateKitchen(w http.ResponseWriter, r *http.Request) {
 	err = s.shop().Tx(ctx, func(q *store.Queries) error {
 		if err := q.UpdateKitchen(ctx, store.UpdateKitchenParams{ID: id, PicName: strings.TrimSpace(in.PicName), PicPhone: phone, PickupAddress: strings.TrimSpace(in.PickupAddress),
 			Status: in.Status, PayoutBank: strPtr(in.PayoutBank), PayoutAccountNo: strPtr(in.PayoutAccountNo), PayoutAccountName: strPtr(in.PayoutAccountName),
-			RevenueShareNote: strPtr(in.RevenueShareNote)}); err != nil {
+			RevenueShareNote: strPtr(in.RevenueShareNote), PirtNo: strPtr(in.PirtNo), HalalNo: strPtr(in.HalalNo)}); err != nil {
 			return err
 		}
 		for d := 1; d <= 7; d++ {

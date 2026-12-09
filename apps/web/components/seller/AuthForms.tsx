@@ -162,3 +162,86 @@ export function SellerLogoutButton() {
     }}>Keluar</Button>
   );
 }
+
+export interface InviteInfo { purpose: "aktivasi" | "reset"; name: string; kitchen_name: string; phone: string; expires_at: string; linked_account: boolean }
+
+function strength(pw: string) {
+  let n = 0;
+  if (pw.length >= 8) n++;
+  if (pw.length >= 12) n++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) n++;
+  if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) n++;
+  return n;
+}
+
+/** Aktivasi akun dapur / atur ulang sandi lewat tautan undangan (Penjual-Aktivasi.jpg). */
+export function SellerActivationForm({ token, info }: { token: string; info: InviteInfo }) {
+  const id = useId();
+  const router = useRouter();
+  const [v, setV] = useState({ pw: "", confirm: "", agree: false });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const activation = info.purpose === "aktivasi";
+  const linked = info.linked_account;
+  const exp = new Date(info.expires_at).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).replace(" pukul", ",");
+  const s = strength(v.pw);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const fe: Record<string, string> = {};
+    if (linked) { if (!v.pw) fe.password = "Isi kata sandi akun Frosmart-mu."; }
+    else {
+      if (v.pw.length < 8) fe.password = "Kata sandi minimal 8 karakter.";
+      if (v.confirm !== v.pw) fe.confirm = "Ulangi kata sandi yang sama.";
+    }
+    if (activation && !v.agree) fe.agree = "Centang dulu bahwa kamu sudah membaca perjanjian kerja sama.";
+    setErrors(fe);
+    if (Object.keys(fe).length) return;
+    setBusy(true);
+    try {
+      await api(`/kitchen/invites/${encodeURIComponent(token)}/accept`, { method: "POST", body: { password: v.pw, agree: v.agree } });
+      router.replace("/penjual");
+      router.refresh();
+    } catch (err) {
+      if (err instanceof ApiError && Object.keys(err.fields).length) setErrors(err.fields);
+      else setErrors({ form: err instanceof ApiError ? err.message : "Gagal menyimpan. Coba lagi." });
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} noValidate className="space-y-4">
+      <div>
+        <p className="label-mono text-[12px] font-semibold tracking-[.14em] text-purple">{activation ? "UNDANGAN DARI ADMIN FROSMART" : "ATUR ULANG KATA SANDI"}</p>
+        <h1 className="mt-1 font-heading text-[32px] leading-tight sm:text-[38px]">{activation ? "Aktifkan akun dapur" : "Buat kata sandi baru"}</h1>
+        <p className="mt-1.5 text-[15px] text-muted">
+          Halo {info.name}, {activation ? <>akun untuk <b className="text-ink">{info.kitchen_name}</b> sudah disiapkan. {linked ? "Nomor ini sudah punya akun Frosmart — masukkan kata sandinya untuk menautkan." : "Buat kata sandi untuk mulai."}</>
+            : <>buat kata sandi baru untuk portal penjual <b className="text-ink">{info.kitchen_name}</b>.</>}
+        </p>
+      </div>
+      <dl className="divide-y divide-line border-y border-line text-[15px]">
+        <div className="grid grid-cols-[150px_1fr] py-3"><dt className="text-muted">Nomor WhatsApp</dt><dd>{info.phone} <span className="text-muted">(untuk masuk)</span></dd></div>
+        <div className="grid grid-cols-[150px_1fr] py-3"><dt className="text-muted">Berlaku sampai</dt><dd>{exp}</dd></div>
+      </dl>
+      {errors.form ? <InfoBox tone="danger">{errors.form}</InfoBox> : null}
+      <div>
+        <Pw id={`${id}-p`} label={linked ? "Kata sandi akun Frosmart" : "Kata sandi baru"} value={v.pw} onChange={(pw) => setV({ ...v, pw })} error={errors.password}
+          autoComplete={linked ? "current-password" : "new-password"} describedBy={`${id}-s`} />
+        {!linked ? (
+          <div id={`${id}-s`} className="mt-2 grid grid-cols-4 gap-1.5" role="img" aria-label={`Kekuatan kata sandi ${["sangat lemah", "lemah", "cukup", "kuat", "sangat kuat"][s]}`}>
+            {[0, 1, 2, 3].map((i) => <span key={i} className={cn("h-1 rounded-full", i < s ? "bg-success" : "bg-line")} />)}
+          </div>
+        ) : null}
+      </div>
+      {!linked ? <Pw id={`${id}-c`} label="Ulangi kata sandi" value={v.confirm} onChange={(confirm) => setV({ ...v, confirm })} error={errors.confirm} autoComplete="new-password" /> : null}
+      {activation ? (
+        <div>
+          <label className="flex items-start gap-3 text-[15px]">
+            <input type="checkbox" checked={v.agree} onChange={(e) => setV({ ...v, agree: e.target.checked })} className="mt-1 size-5 accent-purple" aria-invalid={!!errors.agree || undefined} />
+            <span>Saya sudah membaca perjanjian kerja sama yang ditandatangani dengan Frosmart.</span>
+          </label>
+          {errors.agree ? <p className="mt-1.5 text-sm text-danger">{errors.agree}</p> : null}
+        </div>
+      ) : null}
+      <Button type="submit" block size="lg" className="h-[52px] rounded-xl" loading={busy}>{activation ? "Aktifkan & masuk" : "Simpan & masuk"}</Button>
+    </form>
+  );
+}

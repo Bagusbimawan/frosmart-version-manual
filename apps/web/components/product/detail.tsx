@@ -29,7 +29,7 @@ export function Gallery({ p }: { p: ProductDetail }) {
             </div>
           ))}
         </div>
-        <ProductBadge badge={p.badge} stock={p.stock} className="absolute left-3.5 top-3.5" />
+        <ProductBadge badge={p.badge} stock={p.stock} days={p.preorder?.days} className="absolute left-3.5 top-3.5" />
         {imgs.length > 1 ? (
           <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5" aria-hidden>
             {imgs.map((_, n) => <span key={n} className={cn("h-1.5 rounded-full bg-white transition-all", n === i ? "w-5" : "w-1.5 opacity-70")} />)}
@@ -40,7 +40,7 @@ export function Gallery({ p }: { p: ProductDetail }) {
       <div className="hidden sm:block">
         <div className="relative aspect-square overflow-hidden rounded-[18px] bg-line">
           {imgs[i] ? <Image src={imgs[i]!} alt={i === 0 ? p.name : `${p.name}, foto ${i + 1}`} fill priority sizes="650px" className="object-cover" /> : null}
-          <ProductBadge badge={p.badge} stock={p.stock} className="absolute left-4 top-4 px-3 py-1.5 text-sm" />
+          <ProductBadge badge={p.badge} stock={p.stock} days={p.preorder?.days} className="absolute left-4 top-4 px-3 py-1.5 text-sm" />
           {imgs.length > 1 ? (
             <span className="num absolute bottom-4 right-4 rounded-lg bg-ink/75 px-2.5 py-1 text-sm text-white">{i + 1} / {imgs.length}</span>
           ) : null}
@@ -61,11 +61,11 @@ export function Gallery({ p }: { p: ProductDetail }) {
 }
 
 /* ---------- Jumlah ---------- */
-export function QtyStepper({ value, onChange, max, compact }: { value: number; onChange: (n: number) => void; max: number; compact?: boolean }) {
+export function QtyStepper({ value, onChange, max, min = 1, compact }: { value: number; onChange: (n: number) => void; max: number; min?: number; compact?: boolean }) {
   const id = useId();
   return (
     <div className={cn("inline-flex items-center rounded-xl border border-line bg-white", compact ? "h-12" : "h-[46px]")}>
-      <button type="button" aria-label="Kurangi" disabled={value <= 1} onClick={() => onChange(value - 1)} className="grid h-full w-11 place-items-center disabled:text-line">
+      <button type="button" aria-label="Kurangi" disabled={value <= min} onClick={() => onChange(value - 1)} className="grid h-full w-11 place-items-center disabled:text-line">
         <Minus size={16} aria-hidden />
       </button>
       <label htmlFor={id} className="sr-only">Jumlah</label>
@@ -80,25 +80,54 @@ export function QtyStepper({ value, onChange, max, compact }: { value: number; o
 }
 
 function limitOf(p: ProductDetail) {
+  if (p.kitchen_off) return 0;
+  if (p.stock <= 0 && p.preorder) return p.preorder.max_per_order;
   return Math.max(0, Math.min(p.max_per_order, p.stock));
+}
+
+const minOf = (p: ProductDetail) => Math.max(1, p.min_order || 1);
+// Keranjang tamu membatasi qty dengan "stock": untuk pre-order pakai maks. per pesanan pre-order.
+const cardOf = (p: ProductDetail) => ({ ...p, stock: limitOf(p), max_per_order: limitOf(p), image: p.images[0] ?? "", kitchen_slug: p.kitchen.slug, kitchen_name: p.kitchen.name });
+
+function offText(p: ProductDetail) {
+  const until = p.kitchen_off?.until ? new Date(p.kitchen_off.until).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" }) : "";
+  return until ? `Dapur libur sampai ${until}` : "Dapur sedang tidak menerima pesanan";
+}
+
+/** Info pre-order / dapur libur di atas kotak beli. */
+export function AvailabilityNote({ p }: { p: ProductDetail }) {
+  if (p.kitchen_off) return <p className="rounded-xl bg-[#efedf3] px-4 py-3 text-sm"><b>{offText(p)}.</b> Produk belum bisa dibeli. Cek lagi nanti atau tanya admin lewat WhatsApp.</p>;
+  if (p.stock <= 0 && p.preorder) {
+    return (
+      <p className="rounded-xl bg-purple-soft px-4 py-3 text-sm text-purple-dark">
+        <b>Stok habis · Pre-order, siap dikirim ±{p.preorder.days} hari setelah bayar.</b> Bayar penuh di awal; dapur memasak setelah pembayaran diverifikasi admin.
+      </p>
+    );
+  }
+  return null;
 }
 
 /* ---------- Kotak beli (desktop) ---------- */
 export function BuyBox({ p }: { p: ProductDetail }) {
-  const [qty, setQty] = useState(1);
+  const [qty, setQty] = useState(() => minOf(p));
   const add = useAddToCart();
   const router = useRouter();
   const max = limitOf(p);
-  const card = { ...p, image: p.images[0] ?? "", kitchen_slug: p.kitchen.slug, kitchen_name: p.kitchen.name };
-  if (max === 0) {
+  const card = cardOf(p);
+  if (max === 0 || max < minOf(p)) {
+    if (p.kitchen_off) return <AvailabilityNote p={p} />;
     return <p className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn"><b>Stok habis.</b> Gunakan “Ingatkan saat ada” di halaman Belanja, atau tanya admin lewat WhatsApp.</p>;
   }
+  const pre = p.stock <= 0 && !!p.preorder;
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-4">
+      <AvailabilityNote p={p} />
+      <div className="flex flex-wrap items-center gap-4">
         <span className="font-bold">Jumlah</span>
-        <QtyStepper value={qty} onChange={setQty} max={max} />
-        <span className="text-sm text-muted">Stok {p.stock} · maks {p.max_per_order} per pesanan</span>
+        <QtyStepper value={qty} onChange={(n) => setQty(Math.max(minOf(p), n))} max={max} min={minOf(p)} />
+        <span className="text-sm text-muted">
+          {pre ? `Pre-order · maks ${max} per pesanan` : `Stok ${p.stock} · maks ${p.max_per_order} per pesanan`}{minOf(p) > 1 ? ` · min. ${minOf(p)}` : ""}
+        </span>
       </div>
       <div className="grid grid-cols-[1fr_0.95fr] gap-3">
         <Button variant="soft" size="lg" className="h-[54px] rounded-xl" onClick={() => add(card, qty)}>+ Keranjang</Button>
@@ -111,20 +140,20 @@ export function BuyBox({ p }: { p: ProductDetail }) {
 
 /* ---------- Bar beli menempel (mobile) ---------- */
 export function StickyBuyBar({ p }: { p: ProductDetail }) {
-  const [qty, setQty] = useState(1);
+  const [qty, setQty] = useState(() => minOf(p));
   const add = useAddToCart();
-  const max = limitOf(p);
-  const card = { ...p, image: p.images[0] ?? "", kitchen_slug: p.kitchen.slug, kitchen_name: p.kitchen.name };
+  const max = limitOf(p) < minOf(p) ? 0 : limitOf(p);
+  const card = cardOf(p);
   return (
     <>
       <div className="h-20 sm:hidden" aria-hidden />
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2.5 border-t border-line bg-white px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:hidden">
         {max === 0 ? (
-          <Button block size="lg" disabled>Stok habis</Button>
+          <Button block size="lg" disabled>{p.kitchen_off ? offText(p) : "Stok habis"}</Button>
         ) : (
           <>
-            <QtyStepper value={qty} onChange={setQty} max={max} compact />
-            <Button size="lg" className="h-12 flex-1 rounded-xl" onClick={() => add(card, qty)}>+ Keranjang · {rupiah(p.price * qty)}</Button>
+            <QtyStepper value={qty} onChange={(n) => setQty(Math.max(minOf(p), n))} max={max} min={minOf(p)} compact />
+            <Button size="lg" className="h-12 flex-1 rounded-xl" onClick={() => add(card, qty)}>{p.stock <= 0 && p.preorder ? "+ Pre-order" : "+ Keranjang"} · {rupiah(p.price * qty)}</Button>
           </>
         )}
       </div>

@@ -60,6 +60,7 @@ function ShipmentCard({ sh }: { sh: QuoteShipment }) {
             <div className="min-w-0 flex-1">
               <p className="font-semibold leading-snug sm:text-[16px]">{it.name}</p>
               <p className="text-[13px] text-muted">{it.qty} pak<span className="hidden sm:inline">{it.storage_temp ? ` · simpan ${it.storage_temp}` : ""}</span></p>
+              {it.preorder ? <p className="text-[13px] font-semibold text-purple">Pre-order · siap dikirim ±{it.preorder_days} hari setelah bayar</p> : null}
             </div>
             <span className="font-bold sm:text-[16px]">{rupiah(it.line_total)}</span>
           </li>

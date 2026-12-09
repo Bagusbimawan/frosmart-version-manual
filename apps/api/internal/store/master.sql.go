@@ -29,31 +29,43 @@ func (q *Queries) AddProductImage(ctx context.Context, arg AddProductImageParams
 }
 
 const adminGetKitchen = `-- name: AdminGetKitchen :one
-SELECT k.id, k.name, k.slug, k.pic_name, k.pic_phone, k.city_id, k.pickup_address, k.status, k.payout_bank, k.payout_account_no, k.payout_account_name, k.revenue_share_note, k.story, k.certificates, k.cover_upload_id, k.since, k.created_at, k.updated_at, k.area, k.short_story, ci.name AS city FROM kitchens k JOIN cities ci ON ci.id = k.city_id WHERE k.id = $1
+SELECT k.id, k.name, k.slug, k.pic_name, k.pic_phone, k.city_id, k.pickup_address, k.status, k.payout_bank, k.payout_account_no, k.payout_account_name, k.revenue_share_note, k.story, k.certificates, k.cover_upload_id, k.since, k.created_at, k.updated_at, k.area, k.short_story, k.accepting_orders, k.closed_from, k.closed_until, k.closed_reason, k.low_stock_threshold, k.notify_prefs, k.pending_story, k.pending_cover_upload_id, k.profile_submitted_at, k.profile_reject_reason, k.pirt_no, k.halal_no, ci.name AS city FROM kitchens k JOIN cities ci ON ci.id = k.city_id WHERE k.id = $1
 `
 
 type AdminGetKitchenRow struct {
-	ID                uuid.UUID       `json:"id"`
-	Name              string          `json:"name"`
-	Slug              string          `json:"slug"`
-	PicName           string          `json:"pic_name"`
-	PicPhone          string          `json:"pic_phone"`
-	CityID            int64           `json:"city_id"`
-	PickupAddress     string          `json:"pickup_address"`
-	Status            string          `json:"status"`
-	PayoutBank        *string         `json:"payout_bank"`
-	PayoutAccountNo   *string         `json:"payout_account_no"`
-	PayoutAccountName *string         `json:"payout_account_name"`
-	RevenueShareNote  *string         `json:"revenue_share_note"`
-	Story             string          `json:"story"`
-	Certificates      json.RawMessage `json:"certificates"`
-	CoverUploadID     *uuid.UUID      `json:"cover_upload_id"`
-	Since             *time.Time      `json:"since"`
-	CreatedAt         time.Time       `json:"created_at"`
-	UpdatedAt         time.Time       `json:"updated_at"`
-	Area              string          `json:"area"`
-	ShortStory        string          `json:"short_story"`
-	City              string          `json:"city"`
+	ID                   uuid.UUID       `json:"id"`
+	Name                 string          `json:"name"`
+	Slug                 string          `json:"slug"`
+	PicName              string          `json:"pic_name"`
+	PicPhone             string          `json:"pic_phone"`
+	CityID               int64           `json:"city_id"`
+	PickupAddress        string          `json:"pickup_address"`
+	Status               string          `json:"status"`
+	PayoutBank           *string         `json:"payout_bank"`
+	PayoutAccountNo      *string         `json:"payout_account_no"`
+	PayoutAccountName    *string         `json:"payout_account_name"`
+	RevenueShareNote     *string         `json:"revenue_share_note"`
+	Story                string          `json:"story"`
+	Certificates         json.RawMessage `json:"certificates"`
+	CoverUploadID        *uuid.UUID      `json:"cover_upload_id"`
+	Since                *time.Time      `json:"since"`
+	CreatedAt            time.Time       `json:"created_at"`
+	UpdatedAt            time.Time       `json:"updated_at"`
+	Area                 string          `json:"area"`
+	ShortStory           string          `json:"short_story"`
+	AcceptingOrders      bool            `json:"accepting_orders"`
+	ClosedFrom           *time.Time      `json:"closed_from"`
+	ClosedUntil          *time.Time      `json:"closed_until"`
+	ClosedReason         string          `json:"closed_reason"`
+	LowStockThreshold    int32           `json:"low_stock_threshold"`
+	NotifyPrefs          json.RawMessage `json:"notify_prefs"`
+	PendingStory         *string         `json:"pending_story"`
+	PendingCoverUploadID *uuid.UUID      `json:"pending_cover_upload_id"`
+	ProfileSubmittedAt   *time.Time      `json:"profile_submitted_at"`
+	ProfileRejectReason  *string         `json:"profile_reject_reason"`
+	PirtNo               *string         `json:"pirt_no"`
+	HalalNo              *string         `json:"halal_no"`
+	City                 string          `json:"city"`
 }
 
 func (q *Queries) AdminGetKitchen(ctx context.Context, id uuid.UUID) (AdminGetKitchenRow, error) {
@@ -80,13 +92,25 @@ func (q *Queries) AdminGetKitchen(ctx context.Context, id uuid.UUID) (AdminGetKi
 		&i.UpdatedAt,
 		&i.Area,
 		&i.ShortStory,
+		&i.AcceptingOrders,
+		&i.ClosedFrom,
+		&i.ClosedUntil,
+		&i.ClosedReason,
+		&i.LowStockThreshold,
+		&i.NotifyPrefs,
+		&i.PendingStory,
+		&i.PendingCoverUploadID,
+		&i.ProfileSubmittedAt,
+		&i.ProfileRejectReason,
+		&i.PirtNo,
+		&i.HalalNo,
 		&i.City,
 	)
 	return i, err
 }
 
 const adminGetProduct = `-- name: AdminGetProduct :one
-SELECT id, kitchen_id, category_id, name, slug, description, ingredients, cooking_guide, price, stock, max_per_order, net_weight, contents, ship_weight_grams, storage_temp, shelf_life, storage_guide, halal_certified, pirt_no, halal_no, is_new, status, rating_avg, rating_count, sold_count, created_at, updated_at, version, box_size, distributor_price FROM products WHERE id = $1
+SELECT id, kitchen_id, category_id, name, slug, description, ingredients, cooking_guide, price, stock, max_per_order, net_weight, contents, ship_weight_grams, storage_temp, shelf_life, storage_guide, halal_certified, pirt_no, halal_no, is_new, status, rating_avg, rating_count, sold_count, created_at, updated_at, version, box_size, distributor_price, min_order, preorder_enabled, preorder_days, preorder_weekly_quota, preorder_max_per_order FROM products WHERE id = $1
 `
 
 func (q *Queries) AdminGetProduct(ctx context.Context, id uuid.UUID) (Product, error) {
@@ -123,6 +147,11 @@ func (q *Queries) AdminGetProduct(ctx context.Context, id uuid.UUID) (Product, e
 		&i.Version,
 		&i.BoxSize,
 		&i.DistributorPrice,
+		&i.MinOrder,
+		&i.PreorderEnabled,
+		&i.PreorderDays,
+		&i.PreorderWeeklyQuota,
+		&i.PreorderMaxPerOrder,
 	)
 	return i, err
 }
@@ -521,35 +550,42 @@ func (q *Queries) CreateKitchen(ctx context.Context, arg CreateKitchenParams) (u
 
 const createProduct = `-- name: CreateProduct :one
 INSERT INTO products (kitchen_id, category_id, name, slug, description, ingredients, cooking_guide, storage_guide, price, distributor_price, stock, max_per_order,
-                      net_weight, contents, ship_weight_grams, storage_temp, shelf_life, box_size, halal_certified, pirt_no, halal_no, status, is_new)
+                      net_weight, contents, ship_weight_grams, storage_temp, shelf_life, box_size, halal_certified, pirt_no, halal_no, status, is_new,
+                      min_order, preorder_enabled, preorder_days, preorder_weekly_quota, preorder_max_per_order)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-        $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, true)
+        $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, true,
+        $23, $24, $25, $26, $27)
 RETURNING id, version
 `
 
 type CreateProductParams struct {
-	KitchenID        uuid.UUID `json:"kitchen_id"`
-	CategoryID       int64     `json:"category_id"`
-	Name             string    `json:"name"`
-	Slug             string    `json:"slug"`
-	Description      string    `json:"description"`
-	Ingredients      string    `json:"ingredients"`
-	CookingGuide     string    `json:"cooking_guide"`
-	StorageGuide     string    `json:"storage_guide"`
-	Price            int64     `json:"price"`
-	DistributorPrice *int64    `json:"distributor_price"`
-	Stock            int32     `json:"stock"`
-	MaxPerOrder      int32     `json:"max_per_order"`
-	NetWeight        string    `json:"net_weight"`
-	Contents         string    `json:"contents"`
-	ShipWeightGrams  int32     `json:"ship_weight_grams"`
-	StorageTemp      string    `json:"storage_temp"`
-	ShelfLife        string    `json:"shelf_life"`
-	BoxSize          string    `json:"box_size"`
-	HalalCertified   bool      `json:"halal_certified"`
-	PirtNo           *string   `json:"pirt_no"`
-	HalalNo          *string   `json:"halal_no"`
-	Status           string    `json:"status"`
+	KitchenID           uuid.UUID `json:"kitchen_id"`
+	CategoryID          int64     `json:"category_id"`
+	Name                string    `json:"name"`
+	Slug                string    `json:"slug"`
+	Description         string    `json:"description"`
+	Ingredients         string    `json:"ingredients"`
+	CookingGuide        string    `json:"cooking_guide"`
+	StorageGuide        string    `json:"storage_guide"`
+	Price               int64     `json:"price"`
+	DistributorPrice    *int64    `json:"distributor_price"`
+	Stock               int32     `json:"stock"`
+	MaxPerOrder         int32     `json:"max_per_order"`
+	NetWeight           string    `json:"net_weight"`
+	Contents            string    `json:"contents"`
+	ShipWeightGrams     int32     `json:"ship_weight_grams"`
+	StorageTemp         string    `json:"storage_temp"`
+	ShelfLife           string    `json:"shelf_life"`
+	BoxSize             string    `json:"box_size"`
+	HalalCertified      bool      `json:"halal_certified"`
+	PirtNo              *string   `json:"pirt_no"`
+	HalalNo             *string   `json:"halal_no"`
+	Status              string    `json:"status"`
+	MinOrder            int32     `json:"min_order"`
+	PreorderEnabled     bool      `json:"preorder_enabled"`
+	PreorderDays        int16     `json:"preorder_days"`
+	PreorderWeeklyQuota *int32    `json:"preorder_weekly_quota"`
+	PreorderMaxPerOrder int32     `json:"preorder_max_per_order"`
 }
 
 type CreateProductRow struct {
@@ -581,6 +617,11 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (C
 		arg.PirtNo,
 		arg.HalalNo,
 		arg.Status,
+		arg.MinOrder,
+		arg.PreorderEnabled,
+		arg.PreorderDays,
+		arg.PreorderWeeklyQuota,
+		arg.PreorderMaxPerOrder,
 	)
 	var i CreateProductRow
 	err := row.Scan(&i.ID, &i.Version)
@@ -1237,8 +1278,8 @@ func (q *Queries) UpdateCity(ctx context.Context, arg UpdateCityParams) (int64, 
 const updateKitchen = `-- name: UpdateKitchen :exec
 UPDATE kitchens SET pic_name = $1, pic_phone = $2, pickup_address = $3, status = $4,
        payout_bank = $5, payout_account_no = $6, payout_account_name = $7,
-       revenue_share_note = $8, updated_at = now()
-WHERE id = $9
+       revenue_share_note = $8, pirt_no = $9, halal_no = $10, updated_at = now()
+WHERE id = $11
 `
 
 type UpdateKitchenParams struct {
@@ -1250,6 +1291,8 @@ type UpdateKitchenParams struct {
 	PayoutAccountNo   *string   `json:"payout_account_no"`
 	PayoutAccountName *string   `json:"payout_account_name"`
 	RevenueShareNote  *string   `json:"revenue_share_note"`
+	PirtNo            *string   `json:"pirt_no"`
+	HalalNo           *string   `json:"halal_no"`
 	ID                uuid.UUID `json:"id"`
 }
 
@@ -1263,6 +1306,8 @@ func (q *Queries) UpdateKitchen(ctx context.Context, arg UpdateKitchenParams) er
 		arg.PayoutAccountNo,
 		arg.PayoutAccountName,
 		arg.RevenueShareNote,
+		arg.PirtNo,
+		arg.HalalNo,
 		arg.ID,
 	)
 	return err
@@ -1274,36 +1319,43 @@ UPDATE products SET kitchen_id = $1, category_id = $2, name = $3, slug = $4, des
        distributor_price = $10, stock = $11,
        max_per_order = $12, net_weight = $13, contents = $14, ship_weight_grams = $15,
        storage_temp = $16, shelf_life = $17, box_size = $18, halal_certified = $19,
-       pirt_no = $20, halal_no = $21, status = $22, updated_at = now(), version = version + 1
-WHERE id = $23 AND version = $24
+       pirt_no = $20, halal_no = $21, status = $22, min_order = $23, preorder_enabled = $24,
+       preorder_days = $25, preorder_weekly_quota = $26, preorder_max_per_order = $27,
+       updated_at = now(), version = version + 1
+WHERE id = $28 AND version = $29
 RETURNING version
 `
 
 type UpdateProductParams struct {
-	KitchenID        uuid.UUID `json:"kitchen_id"`
-	CategoryID       int64     `json:"category_id"`
-	Name             string    `json:"name"`
-	Slug             string    `json:"slug"`
-	Description      string    `json:"description"`
-	Ingredients      string    `json:"ingredients"`
-	CookingGuide     string    `json:"cooking_guide"`
-	StorageGuide     string    `json:"storage_guide"`
-	Price            int64     `json:"price"`
-	DistributorPrice *int64    `json:"distributor_price"`
-	Stock            int32     `json:"stock"`
-	MaxPerOrder      int32     `json:"max_per_order"`
-	NetWeight        string    `json:"net_weight"`
-	Contents         string    `json:"contents"`
-	ShipWeightGrams  int32     `json:"ship_weight_grams"`
-	StorageTemp      string    `json:"storage_temp"`
-	ShelfLife        string    `json:"shelf_life"`
-	BoxSize          string    `json:"box_size"`
-	HalalCertified   bool      `json:"halal_certified"`
-	PirtNo           *string   `json:"pirt_no"`
-	HalalNo          *string   `json:"halal_no"`
-	Status           string    `json:"status"`
-	ID               uuid.UUID `json:"id"`
-	Version          int32     `json:"version"`
+	KitchenID           uuid.UUID `json:"kitchen_id"`
+	CategoryID          int64     `json:"category_id"`
+	Name                string    `json:"name"`
+	Slug                string    `json:"slug"`
+	Description         string    `json:"description"`
+	Ingredients         string    `json:"ingredients"`
+	CookingGuide        string    `json:"cooking_guide"`
+	StorageGuide        string    `json:"storage_guide"`
+	Price               int64     `json:"price"`
+	DistributorPrice    *int64    `json:"distributor_price"`
+	Stock               int32     `json:"stock"`
+	MaxPerOrder         int32     `json:"max_per_order"`
+	NetWeight           string    `json:"net_weight"`
+	Contents            string    `json:"contents"`
+	ShipWeightGrams     int32     `json:"ship_weight_grams"`
+	StorageTemp         string    `json:"storage_temp"`
+	ShelfLife           string    `json:"shelf_life"`
+	BoxSize             string    `json:"box_size"`
+	HalalCertified      bool      `json:"halal_certified"`
+	PirtNo              *string   `json:"pirt_no"`
+	HalalNo             *string   `json:"halal_no"`
+	Status              string    `json:"status"`
+	MinOrder            int32     `json:"min_order"`
+	PreorderEnabled     bool      `json:"preorder_enabled"`
+	PreorderDays        int16     `json:"preorder_days"`
+	PreorderWeeklyQuota *int32    `json:"preorder_weekly_quota"`
+	PreorderMaxPerOrder int32     `json:"preorder_max_per_order"`
+	ID                  uuid.UUID `json:"id"`
+	Version             int32     `json:"version"`
 }
 
 func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (int32, error) {
@@ -1330,6 +1382,11 @@ func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (i
 		arg.PirtNo,
 		arg.HalalNo,
 		arg.Status,
+		arg.MinOrder,
+		arg.PreorderEnabled,
+		arg.PreorderDays,
+		arg.PreorderWeeklyQuota,
+		arg.PreorderMaxPerOrder,
 		arg.ID,
 		arg.Version,
 	)

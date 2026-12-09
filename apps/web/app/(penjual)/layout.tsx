@@ -8,5 +8,11 @@ export default async function SellerLayout({ children }: { children: React.React
   const me = await getSellerMe();
   if (!me) redirect("/penjual/masuk");
   if (me.member.must_change_password) redirect("/penjual/ganti-sandi");
-  return <SellerShell kitchenName={me.kitchen.name} badge={me.summary?.to_prepare}>{children}</SellerShell>;
+  const k = me.kitchen;
+  return (
+    <SellerShell info={{
+      kitchenName: k.name, city: k.city, status: k.status, image: k.image, memberName: me.member.name,
+      badges: me.badges ?? { orders: 0, products: 0, complaints: 0 },
+    }}>{children}</SellerShell>
+  );
 }

@@ -171,9 +171,9 @@ func (q *Queries) CountPendingSubmissions(ctx context.Context) (int32, error) {
 }
 
 const createKitchenMember = `-- name: CreateKitchenMember :one
-INSERT INTO kitchen_members (kitchen_id, auth_user_id, name, phone, email, must_change_password, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, kitchen_id, auth_user_id, name, phone, email, status, must_change_password, failed_attempts, locked_until, last_login_at, created_by, created_at, updated_at
+INSERT INTO kitchen_members (kitchen_id, auth_user_id, name, phone, email, must_change_password, created_by, status, linked_account)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, kitchen_id, auth_user_id, name, phone, email, status, must_change_password, failed_attempts, locked_until, last_login_at, created_by, created_at, updated_at, agreed_at, linked_account, last_login_ua
 `
 
 type CreateKitchenMemberParams struct {
@@ -184,6 +184,8 @@ type CreateKitchenMemberParams struct {
 	Email              *string    `json:"email"`
 	MustChangePassword bool       `json:"must_change_password"`
 	CreatedBy          *uuid.UUID `json:"created_by"`
+	Status             string     `json:"status"`
+	LinkedAccount      bool       `json:"linked_account"`
 }
 
 func (q *Queries) CreateKitchenMember(ctx context.Context, arg CreateKitchenMemberParams) (KitchenMember, error) {
@@ -195,6 +197,8 @@ func (q *Queries) CreateKitchenMember(ctx context.Context, arg CreateKitchenMemb
 		arg.Email,
 		arg.MustChangePassword,
 		arg.CreatedBy,
+		arg.Status,
+		arg.LinkedAccount,
 	)
 	var i KitchenMember
 	err := row.Scan(
@@ -212,6 +216,9 @@ func (q *Queries) CreateKitchenMember(ctx context.Context, arg CreateKitchenMemb
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AgreedAt,
+		&i.LinkedAccount,
+		&i.LastLoginUa,
 	)
 	return i, err
 }
@@ -243,7 +250,7 @@ func (q *Queries) CreateProductSubmission(ctx context.Context, arg CreateProduct
 }
 
 const getKitchenMember = `-- name: GetKitchenMember :one
-SELECT id, kitchen_id, auth_user_id, name, phone, email, status, must_change_password, failed_attempts, locked_until, last_login_at, created_by, created_at, updated_at FROM kitchen_members WHERE id = $1
+SELECT id, kitchen_id, auth_user_id, name, phone, email, status, must_change_password, failed_attempts, locked_until, last_login_at, created_by, created_at, updated_at, agreed_at, linked_account, last_login_ua FROM kitchen_members WHERE id = $1
 `
 
 func (q *Queries) GetKitchenMember(ctx context.Context, id uuid.UUID) (KitchenMember, error) {
@@ -264,13 +271,16 @@ func (q *Queries) GetKitchenMember(ctx context.Context, id uuid.UUID) (KitchenMe
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AgreedAt,
+		&i.LinkedAccount,
+		&i.LastLoginUa,
 	)
 	return i, err
 }
 
 const getKitchenMemberByAuthID = `-- name: GetKitchenMemberByAuthID :one
 
-SELECT id, kitchen_id, auth_user_id, name, phone, email, status, must_change_password, failed_attempts, locked_until, last_login_at, created_by, created_at, updated_at FROM kitchen_members WHERE auth_user_id = $1
+SELECT id, kitchen_id, auth_user_id, name, phone, email, status, must_change_password, failed_attempts, locked_until, last_login_at, created_by, created_at, updated_at, agreed_at, linked_account, last_login_ua FROM kitchen_members WHERE auth_user_id = $1
 `
 
 // ---------- Portal penjual: akun ----------
@@ -292,6 +302,9 @@ func (q *Queries) GetKitchenMemberByAuthID(ctx context.Context, authUserID uuid.
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AgreedAt,
+		&i.LinkedAccount,
+		&i.LastLoginUa,
 	)
 	return i, err
 }
@@ -326,7 +339,7 @@ func (q *Queries) GetKitchenSubmission(ctx context.Context, arg GetKitchenSubmis
 }
 
 const kitchenGetProduct = `-- name: KitchenGetProduct :one
-SELECT id, kitchen_id, category_id, name, slug, description, ingredients, cooking_guide, price, stock, max_per_order, net_weight, contents, ship_weight_grams, storage_temp, shelf_life, storage_guide, halal_certified, pirt_no, halal_no, is_new, status, rating_avg, rating_count, sold_count, created_at, updated_at, version, box_size, distributor_price FROM products WHERE id = $1 AND kitchen_id = $2
+SELECT id, kitchen_id, category_id, name, slug, description, ingredients, cooking_guide, price, stock, max_per_order, net_weight, contents, ship_weight_grams, storage_temp, shelf_life, storage_guide, halal_certified, pirt_no, halal_no, is_new, status, rating_avg, rating_count, sold_count, created_at, updated_at, version, box_size, distributor_price, min_order, preorder_enabled, preorder_days, preorder_weekly_quota, preorder_max_per_order FROM products WHERE id = $1 AND kitchen_id = $2
 `
 
 type KitchenGetProductParams struct {
@@ -368,6 +381,109 @@ func (q *Queries) KitchenGetProduct(ctx context.Context, arg KitchenGetProductPa
 		&i.Version,
 		&i.BoxSize,
 		&i.DistributorPrice,
+		&i.MinOrder,
+		&i.PreorderEnabled,
+		&i.PreorderDays,
+		&i.PreorderWeeklyQuota,
+		&i.PreorderMaxPerOrder,
+	)
+	return i, err
+}
+
+const kitchenGetShipment = `-- name: KitchenGetShipment :one
+SELECT s.id, s.order_id, s.kitchen_id, s.seq, s.status, s.shipping_charged, s.ship_weight_grams, s.duration_minutes, s.ice_gel_packs, s.courier_cost_actual, s.pickup_at, s.tracking_no, s.courier_name, s.courier_phone, s.eta, s.shipped_at, s.delivered_at, s.delivered_by_type, s.completed_at, s.updated_at, s.version, s.method, s.internal_note, s.eta_end, s.packed_at, s.kitchen_ready_at, s.production_status, s.produce_by, s.pack_checklist, s.sealed_photo_upload_id, s.pack_temp_c, s.kitchen_issue, s.kitchen_issue_at, s.kitchen_issue_resolved_at, s.kitchen_note, o.order_no, o.id AS order_id_ref, o.payment_status
+FROM shipments s JOIN orders o ON o.id = s.order_id
+WHERE s.id = $1 AND s.kitchen_id = $2
+`
+
+type KitchenGetShipmentParams struct {
+	ID        uuid.UUID `json:"id"`
+	KitchenID uuid.UUID `json:"kitchen_id"`
+}
+
+type KitchenGetShipmentRow struct {
+	ID                     uuid.UUID       `json:"id"`
+	OrderID                uuid.UUID       `json:"order_id"`
+	KitchenID              uuid.UUID       `json:"kitchen_id"`
+	Seq                    int16           `json:"seq"`
+	Status                 string          `json:"status"`
+	ShippingCharged        int64           `json:"shipping_charged"`
+	ShipWeightGrams        int32           `json:"ship_weight_grams"`
+	DurationMinutes        int32           `json:"duration_minutes"`
+	IceGelPacks            int16           `json:"ice_gel_packs"`
+	CourierCostActual      *int64          `json:"courier_cost_actual"`
+	PickupAt               *time.Time      `json:"pickup_at"`
+	TrackingNo             *string         `json:"tracking_no"`
+	CourierName            *string         `json:"courier_name"`
+	CourierPhone           *string         `json:"courier_phone"`
+	Eta                    *time.Time      `json:"eta"`
+	ShippedAt              *time.Time      `json:"shipped_at"`
+	DeliveredAt            *time.Time      `json:"delivered_at"`
+	DeliveredByType        *string         `json:"delivered_by_type"`
+	CompletedAt            *time.Time      `json:"completed_at"`
+	UpdatedAt              time.Time       `json:"updated_at"`
+	Version                int32           `json:"version"`
+	Method                 string          `json:"method"`
+	InternalNote           string          `json:"internal_note"`
+	EtaEnd                 *time.Time      `json:"eta_end"`
+	PackedAt               *time.Time      `json:"packed_at"`
+	KitchenReadyAt         *time.Time      `json:"kitchen_ready_at"`
+	ProductionStatus       *string         `json:"production_status"`
+	ProduceBy              *time.Time      `json:"produce_by"`
+	PackChecklist          json.RawMessage `json:"pack_checklist"`
+	SealedPhotoUploadID    *uuid.UUID      `json:"sealed_photo_upload_id"`
+	PackTempC              *float64        `json:"pack_temp_c"`
+	KitchenIssue           *string         `json:"kitchen_issue"`
+	KitchenIssueAt         *time.Time      `json:"kitchen_issue_at"`
+	KitchenIssueResolvedAt *time.Time      `json:"kitchen_issue_resolved_at"`
+	KitchenNote            string          `json:"kitchen_note"`
+	OrderNo                string          `json:"order_no"`
+	OrderIDRef             uuid.UUID       `json:"order_id_ref"`
+	PaymentStatus          string          `json:"payment_status"`
+}
+
+func (q *Queries) KitchenGetShipment(ctx context.Context, arg KitchenGetShipmentParams) (KitchenGetShipmentRow, error) {
+	row := q.db.QueryRow(ctx, kitchenGetShipment, arg.ID, arg.KitchenID)
+	var i KitchenGetShipmentRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderID,
+		&i.KitchenID,
+		&i.Seq,
+		&i.Status,
+		&i.ShippingCharged,
+		&i.ShipWeightGrams,
+		&i.DurationMinutes,
+		&i.IceGelPacks,
+		&i.CourierCostActual,
+		&i.PickupAt,
+		&i.TrackingNo,
+		&i.CourierName,
+		&i.CourierPhone,
+		&i.Eta,
+		&i.ShippedAt,
+		&i.DeliveredAt,
+		&i.DeliveredByType,
+		&i.CompletedAt,
+		&i.UpdatedAt,
+		&i.Version,
+		&i.Method,
+		&i.InternalNote,
+		&i.EtaEnd,
+		&i.PackedAt,
+		&i.KitchenReadyAt,
+		&i.ProductionStatus,
+		&i.ProduceBy,
+		&i.PackChecklist,
+		&i.SealedPhotoUploadID,
+		&i.PackTempC,
+		&i.KitchenIssue,
+		&i.KitchenIssueAt,
+		&i.KitchenIssueResolvedAt,
+		&i.KitchenNote,
+		&i.OrderNo,
+		&i.OrderIDRef,
+		&i.PaymentStatus,
 	)
 	return i, err
 }
@@ -476,25 +592,43 @@ func (q *Queries) KitchenPickupSchedule(ctx context.Context, kitchenID uuid.UUID
 
 const kitchenPortalInfo = `-- name: KitchenPortalInfo :one
 SELECT k.id, k.name, k.slug, k.status, k.pic_name, k.pic_phone, k.pickup_address, ci.name AS city,
-       k.payout_bank, k.payout_account_no, k.payout_account_name,
+       k.payout_bank, k.payout_account_no, k.payout_account_name, k.story, k.since, k.certificates,
+       k.accepting_orders, k.closed_from, k.closed_until, k.closed_reason, k.low_stock_threshold, k.notify_prefs,
+       k.pending_story, k.profile_submitted_at, k.profile_reject_reason, k.pirt_no, k.halal_no,
+       coalesce((SELECT pu.bucket || '|' || pu.object_key FROM uploads pu WHERE pu.id = k.pending_cover_upload_id), '')::text AS pending_image,
        coalesce(u.bucket || '|' || u.object_key, '')::text AS image
 FROM kitchens k JOIN cities ci ON ci.id = k.city_id LEFT JOIN uploads u ON u.id = k.cover_upload_id
 WHERE k.id = $1
 `
 
 type KitchenPortalInfoRow struct {
-	ID                uuid.UUID `json:"id"`
-	Name              string    `json:"name"`
-	Slug              string    `json:"slug"`
-	Status            string    `json:"status"`
-	PicName           string    `json:"pic_name"`
-	PicPhone          string    `json:"pic_phone"`
-	PickupAddress     string    `json:"pickup_address"`
-	City              string    `json:"city"`
-	PayoutBank        *string   `json:"payout_bank"`
-	PayoutAccountNo   *string   `json:"payout_account_no"`
-	PayoutAccountName *string   `json:"payout_account_name"`
-	Image             string    `json:"image"`
+	ID                  uuid.UUID       `json:"id"`
+	Name                string          `json:"name"`
+	Slug                string          `json:"slug"`
+	Status              string          `json:"status"`
+	PicName             string          `json:"pic_name"`
+	PicPhone            string          `json:"pic_phone"`
+	PickupAddress       string          `json:"pickup_address"`
+	City                string          `json:"city"`
+	PayoutBank          *string         `json:"payout_bank"`
+	PayoutAccountNo     *string         `json:"payout_account_no"`
+	PayoutAccountName   *string         `json:"payout_account_name"`
+	Story               string          `json:"story"`
+	Since               *time.Time      `json:"since"`
+	Certificates        json.RawMessage `json:"certificates"`
+	AcceptingOrders     bool            `json:"accepting_orders"`
+	ClosedFrom          *time.Time      `json:"closed_from"`
+	ClosedUntil         *time.Time      `json:"closed_until"`
+	ClosedReason        string          `json:"closed_reason"`
+	LowStockThreshold   int32           `json:"low_stock_threshold"`
+	NotifyPrefs         json.RawMessage `json:"notify_prefs"`
+	PendingStory        *string         `json:"pending_story"`
+	ProfileSubmittedAt  *time.Time      `json:"profile_submitted_at"`
+	ProfileRejectReason *string         `json:"profile_reject_reason"`
+	PirtNo              *string         `json:"pirt_no"`
+	HalalNo             *string         `json:"halal_no"`
+	PendingImage        string          `json:"pending_image"`
+	Image               string          `json:"image"`
 }
 
 func (q *Queries) KitchenPortalInfo(ctx context.Context, id uuid.UUID) (KitchenPortalInfoRow, error) {
@@ -512,6 +646,21 @@ func (q *Queries) KitchenPortalInfo(ctx context.Context, id uuid.UUID) (KitchenP
 		&i.PayoutBank,
 		&i.PayoutAccountNo,
 		&i.PayoutAccountName,
+		&i.Story,
+		&i.Since,
+		&i.Certificates,
+		&i.AcceptingOrders,
+		&i.ClosedFrom,
+		&i.ClosedUntil,
+		&i.ClosedReason,
+		&i.LowStockThreshold,
+		&i.NotifyPrefs,
+		&i.PendingStory,
+		&i.ProfileSubmittedAt,
+		&i.ProfileRejectReason,
+		&i.PirtNo,
+		&i.HalalNo,
+		&i.PendingImage,
 		&i.Image,
 	)
 	return i, err
@@ -520,6 +669,7 @@ func (q *Queries) KitchenPortalInfo(ctx context.Context, id uuid.UUID) (KitchenP
 const kitchenProducts = `-- name: KitchenProducts :many
 
 SELECT p.id, p.name, p.slug, p.status, p.price, p.distributor_price, p.stock, p.net_weight, p.contents, p.version, p.sold_count, p.updated_at,
+       p.storage_temp, p.min_order, p.preorder_enabled, p.preorder_days, p.preorder_weekly_quota, p.preorder_max_per_order,
        c.name AS category_name,
        coalesce((SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
                  WHERE pi.product_id = p.id ORDER BY pi.sort_order LIMIT 1), '')::text AS image,
@@ -546,6 +696,12 @@ type KitchenProductsRow struct {
 	Version              int32     `json:"version"`
 	SoldCount            int32     `json:"sold_count"`
 	UpdatedAt            time.Time `json:"updated_at"`
+	StorageTemp          string    `json:"storage_temp"`
+	MinOrder             int32     `json:"min_order"`
+	PreorderEnabled      bool      `json:"preorder_enabled"`
+	PreorderDays         int16     `json:"preorder_days"`
+	PreorderWeeklyQuota  *int32    `json:"preorder_weekly_quota"`
+	PreorderMaxPerOrder  int32     `json:"preorder_max_per_order"`
 	CategoryName         string    `json:"category_name"`
 	Image                string    `json:"image"`
 	PendingID            string    `json:"pending_id"`
@@ -576,6 +732,12 @@ func (q *Queries) KitchenProducts(ctx context.Context, kitchenID uuid.UUID) ([]K
 			&i.Version,
 			&i.SoldCount,
 			&i.UpdatedAt,
+			&i.StorageTemp,
+			&i.MinOrder,
+			&i.PreorderEnabled,
+			&i.PreorderDays,
+			&i.PreorderWeeklyQuota,
+			&i.PreorderMaxPerOrder,
 			&i.CategoryName,
 			&i.Image,
 			&i.PendingID,
@@ -593,16 +755,21 @@ func (q *Queries) KitchenProducts(ctx context.Context, kitchenID uuid.UUID) ([]K
 }
 
 const kitchenShipmentItems = `-- name: KitchenShipmentItems :many
-SELECT oi.shipment_id, oi.product_name, oi.variant_label, oi.qty, oi.unit_cost
-FROM order_items oi WHERE oi.shipment_id = ANY($1::uuid[]) ORDER BY oi.product_name
+SELECT oi.shipment_id, oi.product_id, oi.product_name, oi.variant_label, oi.qty, oi.unit_cost, oi.preorder_days,
+       coalesce((SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
+                 WHERE pi.product_id = oi.product_id ORDER BY pi.sort_order LIMIT 1), '')::text AS image
+FROM order_items oi WHERE oi.shipment_id = ANY($1::uuid[]) ORDER BY oi.shipment_id, oi.position
 `
 
 type KitchenShipmentItemsRow struct {
 	ShipmentID   uuid.UUID `json:"shipment_id"`
+	ProductID    uuid.UUID `json:"product_id"`
 	ProductName  string    `json:"product_name"`
 	VariantLabel string    `json:"variant_label"`
 	Qty          int32     `json:"qty"`
 	UnitCost     *int64    `json:"unit_cost"`
+	PreorderDays *int16    `json:"preorder_days"`
+	Image        string    `json:"image"`
 }
 
 func (q *Queries) KitchenShipmentItems(ctx context.Context, ids []uuid.UUID) ([]KitchenShipmentItemsRow, error) {
@@ -616,10 +783,13 @@ func (q *Queries) KitchenShipmentItems(ctx context.Context, ids []uuid.UUID) ([]
 		var i KitchenShipmentItemsRow
 		if err := rows.Scan(
 			&i.ShipmentID,
+			&i.ProductID,
 			&i.ProductName,
 			&i.VariantLabel,
 			&i.Qty,
 			&i.UnitCost,
+			&i.PreorderDays,
+			&i.Image,
 		); err != nil {
 			return nil, err
 		}
@@ -634,6 +804,11 @@ func (q *Queries) KitchenShipmentItems(ctx context.Context, ids []uuid.UUID) ([]
 const kitchenShipments = `-- name: KitchenShipments :many
 
 SELECT s.id, s.seq, s.status, s.pickup_at, s.kitchen_ready_at, s.shipped_at, s.delivered_at, s.completed_at, s.ice_gel_packs,
+       s.production_status, s.produce_by, s.pack_checklist, s.pack_temp_c, s.kitchen_issue, s.kitchen_issue_at,
+       s.kitchen_note, s.packed_at,
+       coalesce((SELECT su.bucket || '|' || su.object_key FROM uploads su WHERE su.id = s.sealed_photo_upload_id), '')::text AS sealed_photo,
+       s.sealed_photo_upload_id,
+       (SELECT count(*) FROM shipments x WHERE x.order_id = s.order_id)::int AS shipment_count,
        o.order_no, o.created_at AS ordered_at, o.paid_at,
        split_part(u.name, ' ', 1)::text AS buyer_first_name,
        coalesce(o.address_snapshot->>'city', '')::text AS buyer_city,
@@ -642,11 +817,17 @@ SELECT s.id, s.seq, s.status, s.pickup_at, s.kitchen_ready_at, s.shipped_at, s.d
 FROM shipments s JOIN orders o ON o.id = s.order_id JOIN users u ON u.id = o.user_id
 WHERE s.kitchen_id = $1 AND o.payment_status = 'dibayar'
   AND CASE $2::text
-        WHEN 'siapkan' THEN s.status IN ('menunggu_jadwal','dikemas')
+        WHEN 'kemas' THEN s.status IN ('menunggu_jadwal','dikemas') AND s.kitchen_ready_at IS NULL
+                          AND coalesce(s.production_status, 'selesai') = 'selesai'
+                          AND (s.kitchen_issue IS NULL OR s.kitchen_issue_resolved_at IS NOT NULL)
+        WHEN 'preorder' THEN s.status IN ('menunggu_jadwal','dikemas') AND s.production_status IN ('menunggu','diproduksi')
+        WHEN 'siap' THEN s.status IN ('menunggu_jadwal','dikemas') AND s.kitchen_ready_at IS NOT NULL
         WHEN 'dikirim' THEN s.status IN ('dikirim','diterima')
+        WHEN 'kendala' THEN s.kitchen_issue IS NOT NULL AND s.kitchen_issue_resolved_at IS NULL AND s.status NOT IN ('selesai','dibatalkan')
         ELSE s.status IN ('selesai','bermasalah','dibatalkan') AND coalesce(s.completed_at, s.updated_at) > now() - interval '60 days'
       END
-ORDER BY CASE WHEN $2::text = 'siapkan' THEN coalesce(s.pickup_at, o.paid_at) END ASC NULLS LAST,
+ORDER BY CASE WHEN $2::text IN ('kemas','siap') THEN coalesce(s.pickup_at, o.paid_at) END ASC NULLS LAST,
+         CASE WHEN $2::text = 'preorder' THEN s.produce_by END ASC NULLS LAST,
          coalesce(s.completed_at, s.shipped_at, o.paid_at) DESC
 LIMIT 200
 `
@@ -657,26 +838,37 @@ type KitchenShipmentsParams struct {
 }
 
 type KitchenShipmentsRow struct {
-	ID             uuid.UUID  `json:"id"`
-	Seq            int16      `json:"seq"`
-	Status         string     `json:"status"`
-	PickupAt       *time.Time `json:"pickup_at"`
-	KitchenReadyAt *time.Time `json:"kitchen_ready_at"`
-	ShippedAt      *time.Time `json:"shipped_at"`
-	DeliveredAt    *time.Time `json:"delivered_at"`
-	CompletedAt    *time.Time `json:"completed_at"`
-	IceGelPacks    int16      `json:"ice_gel_packs"`
-	OrderNo        string     `json:"order_no"`
-	OrderedAt      time.Time  `json:"ordered_at"`
-	PaidAt         *time.Time `json:"paid_at"`
-	BuyerFirstName string     `json:"buyer_first_name"`
-	BuyerCity      string     `json:"buyer_city"`
-	CostValue      int64      `json:"cost_value"`
-	CostComplete   *bool      `json:"cost_complete"`
+	ID                  uuid.UUID       `json:"id"`
+	Seq                 int16           `json:"seq"`
+	Status              string          `json:"status"`
+	PickupAt            *time.Time      `json:"pickup_at"`
+	KitchenReadyAt      *time.Time      `json:"kitchen_ready_at"`
+	ShippedAt           *time.Time      `json:"shipped_at"`
+	DeliveredAt         *time.Time      `json:"delivered_at"`
+	CompletedAt         *time.Time      `json:"completed_at"`
+	IceGelPacks         int16           `json:"ice_gel_packs"`
+	ProductionStatus    *string         `json:"production_status"`
+	ProduceBy           *time.Time      `json:"produce_by"`
+	PackChecklist       json.RawMessage `json:"pack_checklist"`
+	PackTempC           *float64        `json:"pack_temp_c"`
+	KitchenIssue        *string         `json:"kitchen_issue"`
+	KitchenIssueAt      *time.Time      `json:"kitchen_issue_at"`
+	KitchenNote         string          `json:"kitchen_note"`
+	PackedAt            *time.Time      `json:"packed_at"`
+	SealedPhoto         string          `json:"sealed_photo"`
+	SealedPhotoUploadID *uuid.UUID      `json:"sealed_photo_upload_id"`
+	ShipmentCount       int32           `json:"shipment_count"`
+	OrderNo             string          `json:"order_no"`
+	OrderedAt           time.Time       `json:"ordered_at"`
+	PaidAt              *time.Time      `json:"paid_at"`
+	BuyerFirstName      string          `json:"buyer_first_name"`
+	BuyerCity           string          `json:"buyer_city"`
+	CostValue           int64           `json:"cost_value"`
+	CostComplete        *bool           `json:"cost_complete"`
 }
 
 // ---------- Portal penjual: pesanan ----------
-// tab: siapkan (dibayar, belum dijemput) | dikirim (dalam perjalanan) | selesai (selesai/bermasalah/dibatalkan, 60 hari).
+// tab (docs/flow.md §8a): kemas | preorder | siap | dikirim | selesai | kendala. Hanya pesanan yang sudah dibayar.
 func (q *Queries) KitchenShipments(ctx context.Context, arg KitchenShipmentsParams) ([]KitchenShipmentsRow, error) {
 	rows, err := q.db.Query(ctx, kitchenShipments, arg.KitchenID, arg.Tab)
 	if err != nil {
@@ -696,6 +888,17 @@ func (q *Queries) KitchenShipments(ctx context.Context, arg KitchenShipmentsPara
 			&i.DeliveredAt,
 			&i.CompletedAt,
 			&i.IceGelPacks,
+			&i.ProductionStatus,
+			&i.ProduceBy,
+			&i.PackChecklist,
+			&i.PackTempC,
+			&i.KitchenIssue,
+			&i.KitchenIssueAt,
+			&i.KitchenNote,
+			&i.PackedAt,
+			&i.SealedPhoto,
+			&i.SealedPhotoUploadID,
+			&i.ShipmentCount,
 			&i.OrderNo,
 			&i.OrderedAt,
 			&i.PaidAt,
@@ -756,8 +959,41 @@ func (q *Queries) KitchenSummary(ctx context.Context, kitchenID uuid.UUID) (Kitc
 	return i, err
 }
 
+const kitchenTabCounts = `-- name: KitchenTabCounts :one
+SELECT
+  count(*) FILTER (WHERE s.status IN ('menunggu_jadwal','dikemas') AND s.kitchen_ready_at IS NULL AND coalesce(s.production_status, 'selesai') = 'selesai'
+                     AND (s.kitchen_issue IS NULL OR s.kitchen_issue_resolved_at IS NOT NULL))::int AS kemas,
+  count(*) FILTER (WHERE s.status IN ('menunggu_jadwal','dikemas') AND s.production_status IN ('menunggu','diproduksi'))::int AS preorder,
+  count(*) FILTER (WHERE s.status IN ('menunggu_jadwal','dikemas') AND s.kitchen_ready_at IS NOT NULL)::int AS siap,
+  count(*) FILTER (WHERE s.status IN ('dikirim','diterima'))::int AS dikirim,
+  count(*) FILTER (WHERE s.kitchen_issue IS NOT NULL AND s.kitchen_issue_resolved_at IS NULL AND s.status NOT IN ('selesai','dibatalkan'))::int AS kendala
+FROM shipments s JOIN orders o ON o.id = s.order_id
+WHERE s.kitchen_id = $1 AND o.payment_status = 'dibayar'
+`
+
+type KitchenTabCountsRow struct {
+	Kemas    int32 `json:"kemas"`
+	Preorder int32 `json:"preorder"`
+	Siap     int32 `json:"siap"`
+	Dikirim  int32 `json:"dikirim"`
+	Kendala  int32 `json:"kendala"`
+}
+
+func (q *Queries) KitchenTabCounts(ctx context.Context, kitchenID uuid.UUID) (KitchenTabCountsRow, error) {
+	row := q.db.QueryRow(ctx, kitchenTabCounts, kitchenID)
+	var i KitchenTabCountsRow
+	err := row.Scan(
+		&i.Kemas,
+		&i.Preorder,
+		&i.Siap,
+		&i.Dikirim,
+		&i.Kendala,
+	)
+	return i, err
+}
+
 const listKitchenMembers = `-- name: ListKitchenMembers :many
-SELECT id, kitchen_id, auth_user_id, name, phone, email, status, must_change_password, failed_attempts, locked_until, last_login_at, created_by, created_at, updated_at FROM kitchen_members WHERE kitchen_id = $1 ORDER BY created_at
+SELECT id, kitchen_id, auth_user_id, name, phone, email, status, must_change_password, failed_attempts, locked_until, last_login_at, created_by, created_at, updated_at, agreed_at, linked_account, last_login_ua FROM kitchen_members WHERE kitchen_id = $1 ORDER BY created_at
 `
 
 func (q *Queries) ListKitchenMembers(ctx context.Context, kitchenID uuid.UUID) ([]KitchenMember, error) {
@@ -784,6 +1020,9 @@ func (q *Queries) ListKitchenMembers(ctx context.Context, kitchenID uuid.UUID) (
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.AgreedAt,
+			&i.LinkedAccount,
+			&i.LastLoginUa,
 		); err != nil {
 			return nil, err
 		}
@@ -816,6 +1055,33 @@ func (q *Queries) PendingSubmissionFor(ctx context.Context, productID *uuid.UUID
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
+	return i, err
+}
+
+const reportShipmentIssue = `-- name: ReportShipmentIssue :one
+UPDATE shipments s SET kitchen_issue = $1, kitchen_issue_at = now(), kitchen_issue_resolved_at = NULL, kitchen_ready_at = NULL, updated_at = now()
+FROM orders o
+WHERE s.id = $2 AND s.kitchen_id = $3 AND o.id = s.order_id AND o.payment_status = 'dibayar'
+  AND s.status IN ('menunggu_jadwal','dikemas')
+RETURNING o.id AS order_id, o.order_no, s.seq
+`
+
+type ReportShipmentIssueParams struct {
+	Issue     *string   `json:"issue"`
+	ID        uuid.UUID `json:"id"`
+	KitchenID uuid.UUID `json:"kitchen_id"`
+}
+
+type ReportShipmentIssueRow struct {
+	OrderID uuid.UUID `json:"order_id"`
+	OrderNo string    `json:"order_no"`
+	Seq     int16     `json:"seq"`
+}
+
+func (q *Queries) ReportShipmentIssue(ctx context.Context, arg ReportShipmentIssueParams) (ReportShipmentIssueRow, error) {
+	row := q.db.QueryRow(ctx, reportShipmentIssue, arg.Issue, arg.ID, arg.KitchenID)
+	var i ReportShipmentIssueRow
+	err := row.Scan(&i.OrderID, &i.OrderNo, &i.Seq)
 	return i, err
 }
 
@@ -945,10 +1211,11 @@ func (q *Queries) SetKitchenProductStock(ctx context.Context, arg SetKitchenProd
 }
 
 const setShipmentKitchenReady = `-- name: SetShipmentKitchenReady :one
-UPDATE shipments s SET kitchen_ready_at = CASE WHEN $1::bool THEN now() END, updated_at = now()
+UPDATE shipments s SET kitchen_ready_at = CASE WHEN $1::bool THEN now() END,
+       packed_at = CASE WHEN $1::bool THEN coalesce(s.packed_at, now()) ELSE s.packed_at END, updated_at = now()
 FROM orders o
 WHERE s.id = $2 AND s.kitchen_id = $3 AND o.id = s.order_id AND o.payment_status = 'dibayar'
-  AND s.status IN ('menunggu_jadwal','dikemas')
+  AND s.status IN ('menunggu_jadwal','dikemas') AND coalesce(s.production_status, 'selesai') = 'selesai'
 RETURNING s.kitchen_ready_at, o.id AS order_id, o.order_no, s.seq
 `
 
@@ -965,7 +1232,7 @@ type SetShipmentKitchenReadyRow struct {
 	Seq            int16      `json:"seq"`
 }
 
-// Hanya kiriman milik dapur ini yang sudah dibayar dan belum dijemput.
+// Hanya kiriman milik dapur ini yang sudah dibayar, sudah selesai produksi, dan belum dijemput.
 func (q *Queries) SetShipmentKitchenReady(ctx context.Context, arg SetShipmentKitchenReadyParams) (SetShipmentKitchenReadyRow, error) {
 	row := q.db.QueryRow(ctx, setShipmentKitchenReady, arg.Ready, arg.ID, arg.KitchenID)
 	var i SetShipmentKitchenReadyRow
@@ -975,6 +1242,64 @@ func (q *Queries) SetShipmentKitchenReady(ctx context.Context, arg SetShipmentKi
 		&i.OrderNo,
 		&i.Seq,
 	)
+	return i, err
+}
+
+const setShipmentPack = `-- name: SetShipmentPack :one
+UPDATE shipments s SET pack_checklist = $1, sealed_photo_upload_id = $2,
+       pack_temp_c = $3, updated_at = now()
+FROM orders o
+WHERE s.id = $4 AND s.kitchen_id = $5 AND o.id = s.order_id AND o.payment_status = 'dibayar'
+  AND s.status IN ('menunggu_jadwal','dikemas')
+RETURNING s.id
+`
+
+type SetShipmentPackParams struct {
+	PackChecklist       json.RawMessage `json:"pack_checklist"`
+	SealedPhotoUploadID *uuid.UUID      `json:"sealed_photo_upload_id"`
+	PackTempC           *float64        `json:"pack_temp_c"`
+	ID                  uuid.UUID       `json:"id"`
+	KitchenID           uuid.UUID       `json:"kitchen_id"`
+}
+
+// Checklist kemas, foto paket tersegel, suhu freezer. Tidak bisa diubah setelah dijemput.
+func (q *Queries) SetShipmentPack(ctx context.Context, arg SetShipmentPackParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, setShipmentPack,
+		arg.PackChecklist,
+		arg.SealedPhotoUploadID,
+		arg.PackTempC,
+		arg.ID,
+		arg.KitchenID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const setShipmentProduction = `-- name: SetShipmentProduction :one
+UPDATE shipments s SET production_status = $1, updated_at = now()
+FROM orders o
+WHERE s.id = $2 AND s.kitchen_id = $3 AND o.id = s.order_id AND o.payment_status = 'dibayar'
+  AND s.status IN ('menunggu_jadwal','dikemas') AND s.production_status IS NOT NULL
+RETURNING o.id AS order_id, o.order_no, s.seq
+`
+
+type SetShipmentProductionParams struct {
+	ProductionStatus *string   `json:"production_status"`
+	ID               uuid.UUID `json:"id"`
+	KitchenID        uuid.UUID `json:"kitchen_id"`
+}
+
+type SetShipmentProductionRow struct {
+	OrderID uuid.UUID `json:"order_id"`
+	OrderNo string    `json:"order_no"`
+	Seq     int16     `json:"seq"`
+}
+
+func (q *Queries) SetShipmentProduction(ctx context.Context, arg SetShipmentProductionParams) (SetShipmentProductionRow, error) {
+	row := q.db.QueryRow(ctx, setShipmentProduction, arg.ProductionStatus, arg.ID, arg.KitchenID)
+	var i SetShipmentProductionRow
+	err := row.Scan(&i.OrderID, &i.OrderNo, &i.Seq)
 	return i, err
 }
 

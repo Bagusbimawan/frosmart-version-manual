@@ -291,3 +291,19 @@ export function Countdown({ deadline, className }: { deadline: string | Date; cl
     </span>
   );
 }
+
+/** Sakelar on/off (role="switch"). Label wajib — tampil atau lewat aria-label. */
+export function Switch({ checked, onChange, label, labelHidden, disabled, className }: {
+  checked: boolean; onChange: (v: boolean) => void; label: string; labelHidden?: boolean; disabled?: boolean; className?: string;
+}) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={labelHidden ? label : undefined} disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cn("inline-flex shrink-0 items-center gap-2 rounded-full text-sm disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple", className)}>
+      <span aria-hidden className={cn("relative h-7 w-12 rounded-full transition-colors", checked ? "bg-purple" : "bg-line")}>
+        <span className={cn("absolute top-1 size-5 rounded-full bg-white shadow transition-[left]", checked ? "left-6" : "left-1")} />
+      </span>
+      {labelHidden ? null : <span>{label}</span>}
+    </button>
+  );
+}

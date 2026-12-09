@@ -40,10 +40,11 @@ export function useCartView() {
 
 function CartQty({ item, small }: { item: CartItem; small?: boolean }) {
   const setQty = useCart((s) => s.setQty);
-  const max = Math.min(item.stock, item.max_per_order);
+  const max = item.max_qty || Math.min(item.stock, item.max_per_order);
+  const min = Math.max(1, item.min_order || 1);
   return (
     <div className={cn("inline-flex items-center rounded-[11px] border border-line bg-white", small ? "h-9" : "h-[38px]")}>
-      <button type="button" aria-label={`Kurangi ${item.name}`} disabled={item.qty <= 1} onClick={() => setQty(item.product_id, item.qty - 1)}
+      <button type="button" aria-label={`Kurangi ${item.name}`} disabled={item.qty <= min} onClick={() => setQty(item.product_id, item.qty - 1)}
         className="grid h-full w-9 place-items-center disabled:text-line"><Minus size={15} strokeWidth={2.6} aria-hidden /></button>
       <span className="w-7 text-center text-[16px] font-bold" aria-live="polite" aria-label={`Jumlah ${item.qty}`}>{item.qty}</span>
       <button type="button" aria-label={`Tambah ${item.name}`} disabled={item.qty >= max} onClick={() => setQty(item.product_id, item.qty + 1)}
@@ -101,7 +102,10 @@ function ItemRow({ it, editing }: { it: CartItem; editing: boolean }) {
   const setSelected = useCart((s) => s.setSelected);
   const remove = useRemove();
   const off = !it.available;
-  const unavailableText = it.reason === "habis" ? "Stok habis · tidak ikut checkout" : "Tidak tersedia · tidak ikut checkout";
+  const closed = it.closed_until ? new Date(it.closed_until).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" }) : "";
+  const unavailableText = it.reason === "habis" ? "Stok habis · tidak ikut checkout"
+    : it.reason === "libur" ? `${closed ? `Dapur libur sampai ${closed}` : "Dapur sedang tidak menerima pesanan"} · tidak ikut checkout`
+    : it.reason === "kuota" ? "Kuota pre-order minggu ini penuh · tidak ikut checkout" : "Tidak tersedia · tidak ikut checkout";
   return (
     <li className="flex items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
       <CheckBox checked={it.selected} disabled={off && !editing} label={`Pilih ${it.name}`}
@@ -113,6 +117,8 @@ function ItemRow({ it, editing }: { it: CartItem; editing: boolean }) {
         <Link href={`/p/${it.slug}`} className={cn("block font-bold leading-snug hover:underline sm:text-[16px]", off && "text-muted")}>{it.name}</Link>
         {off ? (
           <p className="text-sm text-muted">{unavailableText}</p>
+        ) : it.preorder ? (
+          <p className="text-[13px] font-semibold text-purple">Pre-order · siap dikirim ±{it.preorder_days} hari setelah bayar</p>
         ) : it.low_stock ? (
           <p className="text-[13px] font-semibold text-warn">Sisa {it.stock} · segera checkout</p>
         ) : (

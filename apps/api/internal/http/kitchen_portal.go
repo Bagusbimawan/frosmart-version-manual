@@ -6,11 +6,9 @@ package httpapi
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/big"
 	"net/http"
 	"strings"
 	"time"
@@ -50,6 +48,14 @@ func noRows404(err error) error {
 	return err
 }
 
+// errKitchenStatus: akun belum diaktifkan (undangan) atau dinonaktifkan admin.
+func errKitchenStatus(status string) error {
+	if status == "diundang" {
+		return NewError(http.StatusForbidden, "not_activated", "Akun dapur belum diaktifkan. Buka tautan aktivasi yang dikirim admin Frosmart lewat WhatsApp.")
+	}
+	return NewError(http.StatusForbidden, "inactive", "Akun penjual ini dinonaktifkan. Hubungi admin Frosmart.")
+}
+
 var errKitchenMustChange = NewError(http.StatusForbidden, "password_change_required", "Ganti kata sandi sementara dulu sebelum memakai portal penjual.")
 
 // requireKitchen: cookie penjual + akun aktif. Selama sandi masih sementara, hanya /kitchen/me,
@@ -77,7 +83,7 @@ func (s *Server) requireKitchen(next http.Handler) http.Handler {
 		}
 		if m.Status != "aktif" {
 			s.clearKitchenCookies(w)
-			writeErr(w, r, NewError(http.StatusForbidden, "inactive", "Akun penjual ini dinonaktifkan. Hubungi admin Frosmart."))
+			writeErr(w, r, errKitchenStatus(m.Status))
 			return
 		}
 		if m.MustChangePassword {
@@ -155,7 +161,7 @@ func (s *Server) kitchenLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if m.Status != "aktif" {
-		writeErr(w, r, NewError(http.StatusForbidden, "inactive", "Akun penjual ini dinonaktifkan. Hubungi admin Frosmart."))
+		writeErr(w, r, errKitchenStatus(m.Status))
 		return
 	}
 	sess, err := s.idp.SignInPassword(ctx, email, phone, in.Password)
@@ -181,6 +187,7 @@ func (s *Server) kitchenLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = s.q.SetKitchenMemberLogin(ctx, store.SetKitchenMemberLoginParams{ID: m.ID, FailedAttempts: 0, LockedUntil: nil, Success: true})
+	_ = s.q.SetKitchenMemberUA(ctx, store.SetKitchenMemberUAParams{ID: m.ID, LastLoginUa: uaLabel(r.UserAgent())})
 	s.setKitchenCookies(w, sess)
 	ok(w, map[string]any{"name": m.Name, "must_change_password": m.MustChangePassword})
 }
@@ -278,10 +285,15 @@ func (s *Server) kitchenMe(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	member := map[string]any{"id": m.ID, "name": m.Name, "phone": m.Phone, "email": m.Email, "must_change_password": m.MustChangePassword}
+	member := map[string]any{"id": m.ID, "name": m.Name, "phone": m.Phone, "email": m.Email, "must_change_password": m.MustChangePassword,
+		"last_login_at": m.LastLoginAt, "last_login_ua": m.LastLoginUa}
 	kitchen := map[string]any{"id": k.ID, "name": k.Name, "slug": k.Slug, "status": k.Status, "city": k.City, "pic_name": k.PicName, "pic_phone": k.PicPhone,
 		"pickup_address": k.PickupAddress, "image": s.img(k.Image), "payout_bank": k.PayoutBank, "payout_account_no": maskAccount(k.PayoutAccountNo),
-		"payout_account_name": k.PayoutAccountName}
+		"payout_account_name": k.PayoutAccountName, "story": k.Story, "since": k.Since, "pirt_no": k.PirtNo, "halal_no": k.HalalNo,
+		"accepting_orders": k.AcceptingOrders, "closed_from": k.ClosedFrom, "closed_until": k.ClosedUntil, "closed_reason": k.ClosedReason,
+		"low_stock_threshold": k.LowStockThreshold, "notify_prefs": service.ParseKitchenPrefs(k.NotifyPrefs).Resolved(),
+		"pending_story": k.PendingStory, "pending_image": s.img(k.PendingImage), "profile_submitted_at": k.ProfileSubmittedAt,
+		"profile_reject_reason": k.ProfileRejectReason}
 	if m.MustChangePassword {
 		ok(w, map[string]any{"member": member, "kitchen": kitchen})
 		return
@@ -300,7 +312,19 @@ func (s *Server) kitchenMe(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ok(w, map[string]any{"member": member, "kitchen": kitchen, "pickup_days": days, "summary": sum})
+	counts, err := s.q.KitchenTabCounts(ctx, m.KitchenID)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	dash, err := s.q.KitchenDashboard(ctx, m.KitchenID)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	// Badge sidebar: pesanan masuk (perlu dikemas + pre-order), produk (menunggu/ditolak), komplain perlu tanggapan.
+	badges := map[string]int32{"orders": counts.Kemas + counts.Preorder, "products": dash.PendingSubmissions + dash.RejectedRecent, "complaints": dash.ComplaintsNeedReply}
+	ok(w, map[string]any{"member": member, "kitchen": kitchen, "pickup_days": days, "summary": sum, "badges": badges})
 }
 
 func trimSeconds(t string) string {
@@ -320,82 +344,6 @@ func maskAccount(p *string) *string {
 		v = "•••• " + v[len(v)-4:]
 	}
 	return &v
-}
-
-/* ---------- Pesanan ---------- */
-
-// GET /kitchen/orders?tab=siapkan|dikirim|selesai
-func (s *Server) kitchenOrders(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	m := kmember(r)
-	tab := r.URL.Query().Get("tab")
-	if tab != "dikirim" && tab != "selesai" {
-		tab = "siapkan"
-	}
-	rows, err := s.q.KitchenShipments(ctx, store.KitchenShipmentsParams{KitchenID: m.KitchenID, Tab: tab})
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	ids := make([]uuid.UUID, len(rows))
-	for i, x := range rows {
-		ids[i] = x.ID
-	}
-	items, err := s.q.KitchenShipmentItems(ctx, ids)
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	by := map[uuid.UUID][]store.KitchenShipmentItemsRow{}
-	for _, it := range items {
-		by[it.ShipmentID] = append(by[it.ShipmentID], it)
-	}
-	type row struct {
-		store.KitchenShipmentsRow
-		Items []store.KitchenShipmentItemsRow `json:"items"`
-	}
-	out := make([]row, len(rows))
-	for i, x := range rows {
-		its := by[x.ID]
-		if its == nil {
-			its = []store.KitchenShipmentItemsRow{}
-		}
-		out[i] = row{KitchenShipmentsRow: x, Items: its}
-	}
-	ok(w, map[string]any{"tab": tab, "items": out})
-}
-
-// POST /kitchen/shipments/{id}/ready {ready} — dapur menandai kiriman sudah dikemas & siap dijemput (atau membatalkan tanda).
-func (s *Server) kitchenShipmentReady(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	m := kmember(r)
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		writeErr(w, r, ErrNotFound)
-		return
-	}
-	var in struct {
-		Ready bool `json:"ready"`
-	}
-	if err := decode(r, &in); err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	res, err := s.q.SetShipmentKitchenReady(ctx, store.SetShipmentKitchenReadyParams{ID: id, KitchenID: m.KitchenID, Ready: in.Ready})
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeErr(w, r, NewError(http.StatusConflict, "not_ready_state", "Kiriman ini sudah dijemput atau tidak bisa diubah lagi. Muat ulang halaman."))
-		return
-	} else if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	msg := fmt.Sprintf("Dapur menandai kiriman %d siap dijemput", res.Seq)
-	typ := "dapur_siap"
-	if !in.Ready {
-		msg, typ = fmt.Sprintf("Dapur membatalkan tanda siap dijemput kiriman %d", res.Seq), "dapur_belum_siap"
-	}
-	_ = s.q.AddOrderEventKitchen(ctx, store.AddOrderEventKitchenParams{OrderID: res.OrderID, ShipmentID: &id, Type: typ, Message: msg + " (" + m.Name + ")"})
-	ok(w, map[string]any{"kitchen_ready_at": res.KitchenReadyAt})
 }
 
 /* ---------- Produk ---------- */
@@ -431,6 +379,9 @@ func (s *Server) kitchenProducts(w http.ResponseWriter, r *http.Request) {
 		ID           uuid.UUID  `json:"id"`
 		Name         string     `json:"name"`
 		Price        int64      `json:"price"`
+		DistPrice    *int64     `json:"distributor_price"`
+		NetWeight    string     `json:"net_weight"`
+		StorageTemp  string     `json:"storage_temp"`
 		Image        string     `json:"image"`
 		Status       string     `json:"status"`
 		RejectReason *string    `json:"reject_reason"`
@@ -445,7 +396,7 @@ func (s *Server) kitchenProducts(w http.ResponseWriter, r *http.Request) {
 		if len(p.ImageUploadIDs) > 0 {
 			img = s.uploadImageURL(ctx, p.ImageUploadIDs[0])
 		}
-		news = append(news, newSub{ID: sb.ID, Name: p.Name, Price: p.Price, Image: img, Status: sb.Status, RejectReason: sb.RejectReason, CreatedAt: sb.CreatedAt, ReviewedAt: sb.ReviewedAt})
+		news = append(news, newSub{ID: sb.ID, Name: p.Name, Price: p.Price, DistPrice: p.DistributorPrice, NetWeight: p.NetWeight, StorageTemp: p.StorageTemp, Image: img, Status: sb.Status, RejectReason: sb.RejectReason, CreatedAt: sb.CreatedAt, ReviewedAt: sb.ReviewedAt})
 	}
 	cats, err := s.q.ListCategoriesAdmin(ctx)
 	if err != nil {
@@ -543,6 +494,13 @@ func (s *Server) validateKitchenProduct(ctx context.Context, m store.KitchenMemb
 		in.Status = "draf"
 	}
 	fe := validateProduct(in)
+	// Harga jual ditentukan admin saat menyetujui (Penjual-AjukanProduk.jpg); dapur cukup mengisi harga distributor.
+	if in.Price == 0 {
+		delete(fe, "price")
+		if fe["distributor_price"] == "Harga distributor tidak boleh melebihi harga jual." {
+			delete(fe, "distributor_price")
+		}
+	}
 	if in.DistributorPrice == nil && fe["distributor_price"] == "" {
 		fe["distributor_price"] = "Isi harga distributor (harga jual dapur ke Frosmart)."
 	}
@@ -633,7 +591,11 @@ func (s *Server) kitchenSubmitChange(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	in.Stock = cur.Stock // stok diubah langsung lewat daftar produk, bukan lewat pengajuan
+	in.Stock = cur.Stock // stok & pre-order diubah langsung lewat daftar produk, bukan lewat pengajuan
+	if in.Price == 0 {
+		in.Price = cur.Price // harga jual tetap; admin bisa mengubahnya saat menyetujui
+	}
+	in.Preorder = nil
 	if err := s.validateKitchenProduct(ctx, m, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -674,33 +636,6 @@ func (s *Server) kitchenCancelSubmission(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	ok(w, map[string]any{"ok": true})
-}
-
-// PATCH /kitchen/products/{id}/stock {stock} — langsung berlaku (tanpa persetujuan).
-func (s *Server) kitchenProductStock(w http.ResponseWriter, r *http.Request) {
-	m := kmember(r)
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		writeErr(w, r, ErrNotFound)
-		return
-	}
-	var in struct {
-		Stock int32 `json:"stock"`
-	}
-	if err := decode(r, &in); err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	if in.Stock < 0 || in.Stock > 100000 {
-		writeErr(w, r, Validation(map[string]string{"stock": "Stok 0–100.000."}))
-		return
-	}
-	res, err := s.q.SetKitchenProductStock(r.Context(), store.SetKitchenProductStockParams{ID: id, KitchenID: m.KitchenID, Stock: in.Stock})
-	if err != nil {
-		writeErr(w, r, noRows404(err))
-		return
-	}
-	ok(w, res)
 }
 
 // PATCH /kitchen/products/{id}/visible {visible} — berhenti jual langsung; jual lagi hanya untuk produk yang sudah lengkap
@@ -744,14 +679,14 @@ func (s *Server) kitchenOwner(r *http.Request) service.Owner {
 	return service.Owner{Type: "kitchen", ID: kmember(r).ID}
 }
 
-// POST /kitchen/uploads/presign — hanya foto produk.
+// POST /kitchen/uploads/presign — foto produk, foto paket tersegel, foto tanggapan komplain, foto sampul.
 func (s *Server) kitchenPresign(w http.ResponseWriter, r *http.Request) {
 	var in presignReq
 	if err := decode(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	if in.Purpose != "product_image" {
+	if !contains([]string{"product_image", "sealed_photo", "kitchen_response_photo", "kitchen_cover"}, in.Purpose) {
 		writeErr(w, r, ErrForbidden)
 		return
 	}
@@ -767,77 +702,7 @@ func (s *Server) kitchenConfirm(w http.ResponseWriter, r *http.Request) {
 	s.confirm(w, r, s.kitchenOwner(r))
 }
 
-/* ---------- Pencairan ---------- */
-
-// GET /kitchen/payouts — 8 periode mingguan terakhir untuk dapur ini.
-func (s *Server) kitchenPayouts(w http.ResponseWriter, r *http.Request) {
-	m := kmember(r)
-	cur := weekStart(time.Now())
-	type period struct {
-		Period  string    `json:"period"`
-		Label   string    `json:"label"`
-		Running bool      `json:"running"`
-		PayDay  time.Time `json:"pay_day"`
-		payoutRow
-	}
-	out := []period{}
-	for i := 0; i < 8; i++ {
-		p := cur.AddDate(0, 0, -7*i)
-		rows, err := s.payoutRows(r, p)
-		if err != nil {
-			writeErr(w, r, err)
-			return
-		}
-		for _, row := range rows {
-			if row.KitchenID == m.KitchenID {
-				// Data kontak/rekening sudah ada di profil; tidak perlu diulang per periode.
-				row.PicPhone, row.PayoutAccountNo = "", maskAccount(row.PayoutAccountNo)
-				// Harga jual & margin Frosmart adalah data internal; dapur hanya melihat nilai harga distributor.
-				row.ProductValue, row.FrosmartMargin = 0, nil
-				out = append(out, period{Period: p.Format("2006-01-02"), Label: periodLabel(p), Running: i == 0, PayDay: p.AddDate(0, 0, 7), payoutRow: row})
-			}
-		}
-	}
-	ok(w, map[string]any{"items": out, "placeholder": "[HARGA DISTRIBUTOR]"})
-}
-
-// GET /kitchen/payouts/orders?period=
-func (s *Server) kitchenPayoutOrders(w http.ResponseWriter, r *http.Request) {
-	m := kmember(r)
-	p := periodParam(r)
-	to := p.AddDate(0, 0, 7)
-	rows, err := s.q.PayoutOrders(r.Context(), store.PayoutOrdersParams{KitchenID: m.KitchenID, FromTs: &p, ToTs: &to})
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	type item struct {
-		OrderNo      string    `json:"order_no"`
-		CompletedAt  time.Time `json:"completed_at"`
-		Cost         int64     `json:"cost"`
-		CostComplete bool      `json:"cost_complete"`
-		Items        int32     `json:"items"`
-	}
-	out := make([]item, len(rows))
-	for i, x := range rows {
-		out[i] = item{OrderNo: x.OrderNo, CompletedAt: x.CompletedAt, Cost: x.Cost, CostComplete: x.CostComplete, Items: x.Items}
-	}
-	ok(w, map[string]any{"items": out})
-}
-
 /* ---------- Admin: akun penjual ---------- */
-
-const tempAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
-
-// tempPassword: 10 karakter acak tanpa huruf yang mirip (0/O, 1/l/I).
-func tempPassword() string {
-	b := make([]byte, 10)
-	for i := range b {
-		n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(tempAlphabet))))
-		b[i] = tempAlphabet[n.Int64()]
-	}
-	return string(b)
-}
 
 type memberView struct {
 	ID                 uuid.UUID  `json:"id"`
@@ -849,11 +714,22 @@ type memberView struct {
 	Locked             bool       `json:"locked"`
 	LastLoginAt        *time.Time `json:"last_login_at"`
 	CreatedAt          time.Time  `json:"created_at"`
+	LinkedAccount      bool       `json:"linked_account"`
+	AgreedAt           *time.Time `json:"agreed_at"`
+	// Tautan terakhir: aktivasi/reset, kedaluwarsa kapan, sudah dipakai atau belum.
+	Invite *inviteState `json:"invite"`
+}
+
+type inviteState struct {
+	Purpose   string     `json:"purpose"`
+	ExpiresAt time.Time  `json:"expires_at"`
+	UsedAt    *time.Time `json:"used_at"`
 }
 
 func viewMember(m store.KitchenMember) memberView {
 	return memberView{ID: m.ID, Name: m.Name, Phone: m.Phone, Email: m.Email, Status: m.Status, MustChangePassword: m.MustChangePassword,
-		Locked: m.LockedUntil != nil && m.LockedUntil.After(time.Now()), LastLoginAt: m.LastLoginAt, CreatedAt: m.CreatedAt}
+		Locked: m.LockedUntil != nil && m.LockedUntil.After(time.Now()), LastLoginAt: m.LastLoginAt, CreatedAt: m.CreatedAt,
+		LinkedAccount: m.LinkedAccount, AgreedAt: m.AgreedAt}
 }
 
 // GET /admin/kitchens/{id}/members
@@ -871,88 +747,11 @@ func (s *Server) adminKitchenMembers(w http.ResponseWriter, r *http.Request) {
 	out := make([]memberView, len(rows))
 	for i, m := range rows {
 		out[i] = viewMember(m)
+		if inv, err := s.q.LatestMemberInvite(r.Context(), m.ID); err == nil {
+			out[i].Invite = &inviteState{Purpose: inv.Purpose, ExpiresAt: inv.ExpiresAt, UsedAt: inv.UsedAt}
+		}
 	}
 	ok(w, map[string]any{"items": out, "login_url": s.cfg.WebOrigin + "/penjual/masuk"})
-}
-
-// POST /admin/kitchens/{id}/members {name, phone, email} — buat akun penjual dengan sandi sementara (dikirim admin lewat WA).
-// Kalau nomor/email sudah punya akun pembeli Frosmart, akun itu ditautkan dan sandinya tidak diubah.
-func (s *Server) adminCreateKitchenMember(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	kid, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		writeErr(w, r, ErrNotFound)
-		return
-	}
-	if _, err := s.q.KitchenPortalInfo(ctx, kid); err != nil {
-		writeErr(w, r, noRows404(err))
-		return
-	}
-	var in struct {
-		Name  string `json:"name"`
-		Phone string `json:"phone"`
-		Email string `json:"email"`
-	}
-	if err := decode(r, &in); err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	fe := map[string]string{}
-	name := strings.TrimSpace(in.Name)
-	if n := utf8.RuneCountInString(name); n < 2 || n > 80 {
-		fe["name"] = "Isi nama pemegang akun (2–80 huruf)."
-	}
-	phone, okP := domain.NormalizePhone(in.Phone)
-	if !okP {
-		fe["phone"] = "Nomor WhatsApp tidak valid."
-	}
-	var email *string
-	if strings.TrimSpace(in.Email) != "" {
-		if e, okE := domain.NormalizeEmail(in.Email); okE {
-			email = &e
-		} else {
-			fe["email"] = "Format email tidak valid."
-		}
-	}
-	if len(fe) > 0 {
-		writeErr(w, r, Validation(fe))
-		return
-	}
-	temp := tempPassword()
-	linked := false
-	au, err := s.idp.CreateUser(ctx, deref(email), phone, temp, map[string]any{"name": name, "kind": "kitchen_members"})
-	if errors.Is(err, auth.ErrAlreadyRegistered) && au.ID != "" {
-		authID := uuid.MustParse(au.ID)
-		if _, aerr := s.q.GetAdminByAuthID(ctx, &authID); aerr == nil {
-			writeErr(w, r, Validation(map[string]string{"phone": "Nomor/email ini dipakai akun admin. Pakai nomor lain untuk akun penjual."}))
-			return
-		}
-		if _, merr := s.q.GetKitchenMemberByAuthID(ctx, authID); merr == nil {
-			writeErr(w, r, Validation(map[string]string{"phone": "Nomor/email ini sudah terdaftar sebagai akun penjual."}))
-			return
-		}
-		linked = true
-	} else if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	authID := uuid.MustParse(au.ID)
-	a := adminOf(r)
-	m, err := s.q.CreateKitchenMember(ctx, store.CreateKitchenMemberParams{KitchenID: kid, AuthUserID: authID, Name: name, Phone: phone, Email: email,
-		MustChangePassword: !linked, CreatedBy: &a.ID})
-	if err != nil {
-		if !linked {
-			_ = s.idp.DeleteUser(context.WithoutCancel(ctx), au.ID)
-		}
-		writeErr(w, r, err)
-		return
-	}
-	s.logAct(r, "kitchen_member.create", "kitchen", kid.String(), map[string]any{"member_id": m.ID, "name": name, "phone": phone, "linked_existing": linked})
-	res := map[string]any{"member": viewMember(m), "linked_existing": linked, "login_url": s.cfg.WebOrigin + "/penjual/masuk", "login_id": phone}
-	if !linked {
-		res["temp_password"] = temp
-	}
-	writeJSON(w, http.StatusCreated, res)
 }
 
 func (s *Server) kitchenMemberParam(r *http.Request) (store.KitchenMember, error) {
@@ -966,25 +765,6 @@ func (s *Server) kitchenMemberParam(r *http.Request) (store.KitchenMember, error
 		return store.KitchenMember{}, ErrNotFound
 	}
 	return m, nil
-}
-
-// POST /admin/kitchens/{id}/members/{mid}/reset — sandi sementara baru, semua sesi dicabut, kunci dibuka.
-func (s *Server) adminResetKitchenMember(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	m, err := s.kitchenMemberParam(r)
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	temp := tempPassword()
-	if err := s.idp.UpdatePassword(ctx, m.AuthUserID.String(), temp); err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	_ = s.idp.RevokeAll(ctx, m.AuthUserID.String())
-	_ = s.q.SetKitchenMemberMustChange(ctx, store.SetKitchenMemberMustChangeParams{ID: m.ID, MustChangePassword: true})
-	s.logAct(r, "kitchen_member.reset_password", "kitchen", m.KitchenID.String(), map[string]any{"member_id": m.ID})
-	ok(w, map[string]any{"temp_password": temp, "login_url": s.cfg.WebOrigin + "/penjual/masuk", "login_id": m.Phone})
 }
 
 // PATCH /admin/kitchens/{id}/members/{mid} {status}
@@ -1157,6 +937,7 @@ func (s *Server) adminApproveSubmission(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s.logAct(r, "product_submission.approve", "product", newID.String(), map[string]any{"submission_id": id, "name": p.Name, "status": p.Status, "price": p.Price, "distributor_price": p.DistributorPrice})
+	s.kitchenProductNews(ctx, sb.KitchenID, &newID, a.Name, p.Name, p.Status == "tayang", "")
 	ok(w, map[string]any{"product_id": newID, "status": p.Status})
 }
 
@@ -1191,5 +972,30 @@ func (s *Server) adminRejectSubmission(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.logAct(r, "product_submission.reject", "product_submission", id.String(), map[string]any{"reason": reason})
+	if sb, err := s.q.AdminGetSubmission(ctx, id); err == nil {
+		var pl productReq
+		_ = json.Unmarshal(sb.Payload, &pl)
+		s.kitchenProductNews(ctx, sb.KitchenID, sb.ProductID, a.Name, pl.Name, false, reason)
+	}
 	ok(w, map[string]any{"ok": true})
+}
+
+// kitchenProductNews: hasil persetujuan produk → Riwayat perubahan + Kabar dari admin di portal penjual.
+func (s *Server) kitchenProductNews(ctx context.Context, kitchenID uuid.UUID, productID *uuid.UUID, adminName, name string, live bool, rejectReason string) {
+	msg, title, body := name+" disetujui", name+" disetujui", "Tersimpan sebagai draf. Admin akan menayangkannya."
+	switch {
+	case rejectReason != "":
+		msg, title, body = name+" perlu revisi", name+" perlu revisi", rejectReason
+	case live:
+		msg, title, body = name+" disetujui & tayang", name+" disetujui", "Sudah tayang di toko."
+	}
+	_ = s.q.AddKitchenActivity(ctx, store.AddKitchenActivityParams{KitchenID: kitchenID, ProductID: productID, ActorType: "admin", ActorName: "Admin " + firstWord(adminName), Message: msg})
+	_ = service.NotifyKitchen(ctx, s.q, kitchenID, "produk", title, body, "/penjual/produk")
+}
+
+func firstWord(s string) string {
+	if f := strings.Fields(s); len(f) > 0 {
+		return f[0]
+	}
+	return s
 }

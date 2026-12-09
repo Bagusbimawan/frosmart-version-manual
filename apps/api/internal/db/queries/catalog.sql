@@ -4,6 +4,8 @@
 SELECT p.id, p.slug, p.name, p.price, p.stock, p.max_per_order, p.net_weight, p.contents, p.storage_temp,
        p.halal_certified, p.is_new, p.rating_avg, p.rating_count, p.sold_count,
        k.name AS kitchen_name, k.slug AS kitchen_slug, k.status AS kitchen_status,
+       p.preorder_enabled, p.preorder_days,
+       (NOT k.accepting_orders OR (k.closed_from IS NOT NULL AND (now() AT TIME ZONE 'Asia/Jakarta')::date BETWEEN k.closed_from AND coalesce(k.closed_until, k.closed_from)))::bool AS kitchen_off,
        c.slug AS category_slug, c.name AS category_name,
        coalesce((SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
                  WHERE pi.product_id = p.id ORDER BY pi.sort_order LIMIT 1), '')::text AS image,
@@ -32,7 +34,7 @@ ORDER BY
   CASE WHEN @sort::text = 'terbaru' THEN p.created_at END DESC,
   -- Paling relevan: kata cocok di nama dulu, stok ada dulu, lalu terlaris.
   (cardinality(@words::text[]) > 0 AND lower(p.name) LIKE '%' || coalesce((@words::text[])[1], '') || '%') DESC,
-  (p.stock > 0) DESC, p.sold_count DESC, p.name
+  (p.stock > 0 OR p.preorder_enabled) DESC, p.sold_count DESC, p.name
 LIMIT @lim::int OFFSET @off::int;
 
 -- name: ProductFacets :many
@@ -83,6 +85,8 @@ ORDER BY c.sort_order, c.name;
 
 -- name: GetProductBySlug :one
 SELECT p.*, k.name AS kitchen_name, k.slug AS kitchen_slug, k.status AS kitchen_status, k.area AS kitchen_area,
+       k.accepting_orders AS kitchen_accepting, k.closed_until AS kitchen_closed_until,
+       (k.closed_from IS NOT NULL AND (now() AT TIME ZONE 'Asia/Jakarta')::date BETWEEN k.closed_from AND coalesce(k.closed_until, k.closed_from))::bool AS kitchen_closed,
        k.since AS kitchen_since, k.city_id AS kitchen_city_id, ci.name AS kitchen_city,
        coalesce(ku.bucket || '|' || ku.object_key, '')::text AS kitchen_image,
        c.slug AS category_slug, c.name AS category_name
@@ -149,6 +153,8 @@ ORDER BY (k.status = 'aktif') DESC, k.name;
 
 -- name: GetKitchenBySlug :one
 SELECT k.id, k.slug, k.name, k.status, k.area, k.story, k.short_story, k.certificates, k.since, k.pic_name,
+       k.accepting_orders, k.closed_until,
+       (k.closed_from IS NOT NULL AND (now() AT TIME ZONE 'Asia/Jakarta')::date BETWEEN k.closed_from AND coalesce(k.closed_until, k.closed_from))::bool AS closed_now,
        ci.name AS city, coalesce(u.bucket || '|' || u.object_key, '')::text AS image,
        (SELECT count(*) FROM products p WHERE p.kitchen_id = k.id AND p.status = 'tayang')::int AS product_count,
        (SELECT coalesce(sum(p.rating_count), 0) FROM products p WHERE p.kitchen_id = k.id AND p.status = 'tayang')::int AS review_count,

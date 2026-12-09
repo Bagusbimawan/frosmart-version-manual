@@ -2,6 +2,7 @@
 
 -- name: AdminShipmentList :many
 SELECT s.id, s.seq, s.status, s.pickup_at, s.tracking_no, s.shipping_charged, s.updated_at, s.kitchen_ready_at,
+       coalesce(CASE WHEN s.kitchen_issue_resolved_at IS NULL THEN s.kitchen_issue END, '')::text AS kitchen_issue, s.production_status,
        o.order_no, o.payment_status, coalesce(o.paid_at, o.created_at)::timestamptz AS paid_at,
        (SELECT count(*) FROM shipments s2 WHERE s2.order_id = o.id)::int AS ship_count,
        k.id AS kitchen_id, k.name AS kitchen_name, kc.name AS kitchen_city,
@@ -71,7 +72,7 @@ WHERE id = sqlc.arg(id) AND version = sqlc.arg(version)
 RETURNING version;
 
 -- name: ListShipmentItems :many
-SELECT oi.product_name, oi.qty, oi.unit_price, oi.variant_label,
+SELECT oi.product_name, oi.qty, oi.unit_price, oi.variant_label, oi.preorder_days,
        coalesce(oi.product_image_key,
          (SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
           WHERE pi.product_id = oi.product_id ORDER BY pi.sort_order LIMIT 1), '')::text AS image

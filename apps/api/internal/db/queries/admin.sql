@@ -170,4 +170,7 @@ SELECT
   (SELECT count(*) FROM complaints WHERE status IN ('baru','diproses'))::int AS complaints,
   (SELECT count(*) FROM kitchen_applications WHERE stage = 'pengajuan')::int AS applications,
   (SELECT count(*) FROM reviews WHERE status = 'tinjau')::int AS reviews,
-  (SELECT count(*) FROM product_submissions WHERE status = 'menunggu')::int AS submissions;
+  (SELECT count(*) FROM product_submissions WHERE status = 'menunggu')::int AS submissions,
+  (SELECT count(*) FROM payout_requests WHERE status = 'diajukan')::int AS payout_requests,
+  (SELECT count(*) FROM kitchens WHERE profile_submitted_at IS NOT NULL)::int AS kitchen_profiles,
+  (SELECT count(*) FROM shipments WHERE kitchen_issue IS NOT NULL AND kitchen_issue_resolved_at IS NULL AND status NOT IN ('selesai','dibatalkan'))::int AS kitchen_issues;

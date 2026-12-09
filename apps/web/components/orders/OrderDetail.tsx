@@ -216,11 +216,17 @@ function Items({ d }: { d: D }) {
             {s.items.map((it, j) => (
               <li key={j} className="flex items-center gap-3">
                 <span className="relative size-[52px] shrink-0 overflow-hidden rounded-lg bg-line sm:size-[60px]">{it.image ? <Image src={it.image} alt="" fill sizes="60px" className="object-cover" /> : null}</span>
-                <div className="min-w-0 flex-1"><p className="font-bold leading-snug">{it.name}</p><p className="text-[13px] text-muted">{it.qty} × {rupiah(it.unit_price)}</p></div>
+                <div className="min-w-0 flex-1"><p className="font-bold leading-snug">{it.name}</p><p className="text-[13px] text-muted">{it.qty} × {rupiah(it.unit_price)}{it.preorder_days ? <span className="font-semibold text-purple"> · pre-order ±{it.preorder_days} hari</span> : null}</p></div>
                 <span className="font-bold">{rupiah(it.unit_price * it.qty)}</span>
               </li>
             ))}
           </ul>
+          {s.production_status && s.production_status !== "selesai" && (s.status === "menunggu_jadwal" || s.status === "dikemas") ? (
+            <p className="mt-3 rounded-xl bg-purple-soft px-3 py-2 text-[13px] text-purple-dark">
+              <b>Pre-order {s.production_status === "diproduksi" ? "sedang diproduksi" : "menunggu produksi"}.</b>
+              {s.produce_by ? ` Target selesai ${new Date(s.produce_by).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" })}, lalu dijadwalkan kirim.` : " Dikirim setelah produksi selesai."}
+            </p>
+          ) : null}
         </div>
       ))}
     </section>

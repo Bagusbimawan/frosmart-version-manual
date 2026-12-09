@@ -35,6 +35,9 @@ var seedHistorySQL string
 //go:embed seed_demo.sql
 var seedDemoSQL string
 
+//go:embed seed_seller.sql
+var seedSellerSQL string
+
 type Seeder struct {
 	Cfg       config.Config
 	Pool      *pgxpool.Pool
@@ -90,6 +93,12 @@ func (s *Seeder) Run(ctx context.Context) error {
 	}
 	if err := s.seedAuthUsers(ctx); err != nil {
 		return err
+	}
+	if err := s.seedKitchenMember(ctx); err != nil {
+		return err
+	}
+	if _, err := s.Pool.Exec(ctx, seedSellerSQL); err != nil {
+		return fmt.Errorf("seed_seller.sql: %w", err)
 	}
 	if err := s.seedImages(ctx); err != nil {
 		return err
@@ -344,4 +353,33 @@ func receiptPNG() []byte {
 	var buf bytes.Buffer
 	_ = png.Encode(&buf, img)
 	return buf.Bytes()
+}
+
+// seedKitchenMember: akun portal penjual demo untuk Bu Ratna (Dapur Beku Nusantara), sandi dari SEED_DEMO_PASSWORD.
+// Login di /penjual/masuk dengan nomor PIC dapur atau ratna@frosmart.test.
+func (s *Seeder) seedKitchenMember(ctx context.Context) error {
+	const kitchen, email = "11111111-0000-4000-8000-000000000001", "ratna@frosmart.test"
+	var n int
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM kitchen_members WHERE email = $1`, email).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	pw := os.Getenv("SEED_DEMO_PASSWORD")
+	if len(pw) < 8 {
+		slog.Warn("SEED_DEMO_PASSWORD kosong/terlalu pendek: akun penjual demo dilewati")
+		return nil
+	}
+	var phone string
+	if err := s.Pool.QueryRow(ctx, `SELECT pic_phone FROM kitchens WHERE id = $1`, kitchen).Scan(&phone); err != nil {
+		return err
+	}
+	u, err := s.Auth.CreateUser(ctx, email, phone, pw, map[string]any{"name": "Bu Ratna", "kind": "kitchen_members"})
+	if err != nil && !(errors.Is(err, auth.ErrAlreadyRegistered) && u.ID != "") {
+		return fmt.Errorf("buat akun penjual demo: %w", err)
+	}
+	_, err = s.Pool.Exec(ctx, `INSERT INTO kitchen_members (kitchen_id, auth_user_id, name, phone, email, status, must_change_password, agreed_at, last_login_ua)
+		VALUES ($1, $2, 'Bu Ratna', $3, $4, 'aktif', false, now(), '')`, kitchen, u.ID, phone, email)
+	if err == nil {
+		slog.Info("akun penjual demo siap", "email", email)
+	}
+	return err
 }

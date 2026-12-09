@@ -21,7 +21,9 @@ func TestDistributorPriceSnapshot(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE products SET distributor_price = NULL WHERE id = $1`, pBakso); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `UPDATE products SET distributor_price = NULL WHERE id = $1`, pDimsum) })
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `UPDATE products SET distributor_price = NULL WHERE id = $1`, pDimsum)
+	})
 	// Harga distributor > harga jual ditolak database.
 	if _, err := pool.Exec(ctx, `UPDATE products SET distributor_price = price + 1 WHERE id = $1`, pDimsum); err == nil {
 		t.Fatal("harga distributor di atas harga jual harus ditolak")

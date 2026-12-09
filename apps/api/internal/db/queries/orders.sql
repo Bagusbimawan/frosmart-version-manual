@@ -24,15 +24,20 @@ RETURNING id;
 
 -- name: CreateOrderItem :exec
 -- unit_cost = harga distributor produk saat ini (snapshot untuk pencairan dapur).
-INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams, position, unit_cost)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT p.distributor_price FROM products p WHERE p.id = $3));
+-- preorder_days terisi = item pre-order (tidak mengurangi stok).
+INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams, position, unit_cost, preorder_days)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT p.distributor_price FROM products p WHERE p.id = $3), sqlc.narg(preorder_days));
 
--- name: DecrementStock :exec
-UPDATE products SET stock = stock - sqlc.arg(qty)::int, updated_at = now() WHERE id = sqlc.arg(id);
+-- name: DecrementStock :one
+UPDATE products SET stock = stock - sqlc.arg(qty)::int, updated_at = now() WHERE id = sqlc.arg(id)
+RETURNING kitchen_id, name, stock, stock + sqlc.arg(qty)::int AS stock_before;
+
+-- name: MarkShipmentPreorder :exec
+UPDATE shipments SET production_status = 'menunggu' WHERE id = $1;
 
 -- name: RestoreOrderStock :exec
 UPDATE products p SET stock = p.stock + x.qty, updated_at = now()
-FROM (SELECT product_id, sum(qty)::int AS qty FROM order_items WHERE order_id = $1 GROUP BY product_id) x
+FROM (SELECT product_id, sum(qty)::int AS qty FROM order_items WHERE order_id = $1 AND preorder_days IS NULL GROUP BY product_id) x
 WHERE p.id = x.product_id;
 
 -- name: AddOrderEvent :one

@@ -73,3 +73,9 @@ func ShortDeadline(t time.Time) string {
 	t = t.In(WIB)
 	return fmt.Sprintf("%d %s %02d.%02d", t.Day(), bulan[t.Month()-1], t.Hour(), t.Minute())
 }
+
+// DateShort: "28 Nov 2026" (tanggal saja, WIB).
+func DateShort(t time.Time) string {
+	t = t.In(WIB)
+	return fmt.Sprintf("%d %s %d", t.Day(), bulan[t.Month()-1], t.Year())
+}

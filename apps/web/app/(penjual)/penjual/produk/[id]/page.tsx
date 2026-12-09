@@ -6,7 +6,7 @@ export const metadata = { title: "Ubah produk" };
 export default async function EditSellerProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   return (
-    <div className="max-w-[820px]">
+    <div>
       <SellerTitle title="Ubah produk" />
       <SellerProductForm mode={{ kind: "product", id }} />
     </div>

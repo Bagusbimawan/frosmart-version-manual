@@ -1,13 +1,8 @@
-import { SellerPayouts } from "@/components/seller/Payouts";
-import { SellerTitle } from "@/components/seller/Shell";
+import { Suspense } from "react";
+import { SellerFinanceView } from "@/components/seller/Finance";
 
-export const metadata = { title: "Pencairan" };
+export const metadata = { title: "Pencairan & laporan" };
 
-export default function SellerPayoutsPage() {
-  return (
-    <>
-      <SellerTitle title="Pencairan" sub="Periode Senin–Minggu, dibayar Senin berikutnya ke rekening dapur. Dihitung dari harga distributor × jumlah terjual pada pesanan yang sudah selesai." />
-      <SellerPayouts />
-    </>
-  );
+export default function SellerFinancePage() {
+  return <Suspense><SellerFinanceView /></Suspense>;
 }

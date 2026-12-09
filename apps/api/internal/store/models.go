@@ -164,27 +164,35 @@ type City struct {
 }
 
 type Complaint struct {
-	ID              uuid.UUID   `json:"id"`
-	ComplaintNo     string      `json:"complaint_no"`
-	OrderID         uuid.UUID   `json:"order_id"`
-	ShipmentID      uuid.UUID   `json:"shipment_id"`
-	UserID          uuid.UUID   `json:"user_id"`
-	Category        string      `json:"category"`
-	Message         string      `json:"message"`
-	TempReportedC   *float64    `json:"temp_reported_c"`
-	AffectedItemIds []uuid.UUID `json:"affected_item_ids"`
-	Status          string      `json:"status"`
-	Decision        *string     `json:"decision"`
-	LiableParty     *string     `json:"liable_party"`
-	Cause           *string     `json:"cause"`
-	DecisionNote    *string     `json:"decision_note"`
-	DecidedBy       *uuid.UUID  `json:"decided_by"`
-	DecidedAt       *time.Time  `json:"decided_at"`
-	DueAt           time.Time   `json:"due_at"`
-	ClosedAt        *time.Time  `json:"closed_at"`
-	CreatedAt       time.Time   `json:"created_at"`
-	RefundAmount    *int64      `json:"refund_amount"`
-	ReplyMessage    string      `json:"reply_message"`
+	ID                      uuid.UUID   `json:"id"`
+	ComplaintNo             string      `json:"complaint_no"`
+	OrderID                 uuid.UUID   `json:"order_id"`
+	ShipmentID              uuid.UUID   `json:"shipment_id"`
+	UserID                  uuid.UUID   `json:"user_id"`
+	Category                string      `json:"category"`
+	Message                 string      `json:"message"`
+	TempReportedC           *float64    `json:"temp_reported_c"`
+	AffectedItemIds         []uuid.UUID `json:"affected_item_ids"`
+	Status                  string      `json:"status"`
+	Decision                *string     `json:"decision"`
+	LiableParty             *string     `json:"liable_party"`
+	Cause                   *string     `json:"cause"`
+	DecisionNote            *string     `json:"decision_note"`
+	DecidedBy               *uuid.UUID  `json:"decided_by"`
+	DecidedAt               *time.Time  `json:"decided_at"`
+	DueAt                   time.Time   `json:"due_at"`
+	ClosedAt                *time.Time  `json:"closed_at"`
+	CreatedAt               time.Time   `json:"created_at"`
+	RefundAmount            *int64      `json:"refund_amount"`
+	ReplyMessage            string      `json:"reply_message"`
+	KitchenRequest          *string     `json:"kitchen_request"`
+	KitchenRequestedAt      *time.Time  `json:"kitchen_requested_at"`
+	KitchenRequestedBy      *uuid.UUID  `json:"kitchen_requested_by"`
+	KitchenDueAt            *time.Time  `json:"kitchen_due_at"`
+	KitchenResponse         *string     `json:"kitchen_response"`
+	KitchenResponsePhotoIds []uuid.UUID `json:"kitchen_response_photo_ids"`
+	KitchenRespondedAt      *time.Time  `json:"kitchen_responded_at"`
+	KitchenRespondedBy      *uuid.UUID  `json:"kitchen_responded_by"`
 }
 
 type ComplaintPhoto struct {
@@ -203,26 +211,48 @@ type Holiday struct {
 }
 
 type Kitchen struct {
-	ID                uuid.UUID       `json:"id"`
-	Name              string          `json:"name"`
-	Slug              string          `json:"slug"`
-	PicName           string          `json:"pic_name"`
-	PicPhone          string          `json:"pic_phone"`
-	CityID            int64           `json:"city_id"`
-	PickupAddress     string          `json:"pickup_address"`
-	Status            string          `json:"status"`
-	PayoutBank        *string         `json:"payout_bank"`
-	PayoutAccountNo   *string         `json:"payout_account_no"`
-	PayoutAccountName *string         `json:"payout_account_name"`
-	RevenueShareNote  *string         `json:"revenue_share_note"`
-	Story             string          `json:"story"`
-	Certificates      json.RawMessage `json:"certificates"`
-	CoverUploadID     *uuid.UUID      `json:"cover_upload_id"`
-	Since             *time.Time      `json:"since"`
-	CreatedAt         time.Time       `json:"created_at"`
-	UpdatedAt         time.Time       `json:"updated_at"`
-	Area              string          `json:"area"`
-	ShortStory        string          `json:"short_story"`
+	ID                   uuid.UUID       `json:"id"`
+	Name                 string          `json:"name"`
+	Slug                 string          `json:"slug"`
+	PicName              string          `json:"pic_name"`
+	PicPhone             string          `json:"pic_phone"`
+	CityID               int64           `json:"city_id"`
+	PickupAddress        string          `json:"pickup_address"`
+	Status               string          `json:"status"`
+	PayoutBank           *string         `json:"payout_bank"`
+	PayoutAccountNo      *string         `json:"payout_account_no"`
+	PayoutAccountName    *string         `json:"payout_account_name"`
+	RevenueShareNote     *string         `json:"revenue_share_note"`
+	Story                string          `json:"story"`
+	Certificates         json.RawMessage `json:"certificates"`
+	CoverUploadID        *uuid.UUID      `json:"cover_upload_id"`
+	Since                *time.Time      `json:"since"`
+	CreatedAt            time.Time       `json:"created_at"`
+	UpdatedAt            time.Time       `json:"updated_at"`
+	Area                 string          `json:"area"`
+	ShortStory           string          `json:"short_story"`
+	AcceptingOrders      bool            `json:"accepting_orders"`
+	ClosedFrom           *time.Time      `json:"closed_from"`
+	ClosedUntil          *time.Time      `json:"closed_until"`
+	ClosedReason         string          `json:"closed_reason"`
+	LowStockThreshold    int32           `json:"low_stock_threshold"`
+	NotifyPrefs          json.RawMessage `json:"notify_prefs"`
+	PendingStory         *string         `json:"pending_story"`
+	PendingCoverUploadID *uuid.UUID      `json:"pending_cover_upload_id"`
+	ProfileSubmittedAt   *time.Time      `json:"profile_submitted_at"`
+	ProfileRejectReason  *string         `json:"profile_reject_reason"`
+	PirtNo               *string         `json:"pirt_no"`
+	HalalNo              *string         `json:"halal_no"`
+}
+
+type KitchenActivity struct {
+	ID        int64      `json:"id"`
+	KitchenID uuid.UUID  `json:"kitchen_id"`
+	ProductID *uuid.UUID `json:"product_id"`
+	ActorType string     `json:"actor_type"`
+	ActorName string     `json:"actor_name"`
+	Message   string     `json:"message"`
+	CreatedAt time.Time  `json:"created_at"`
 }
 
 type KitchenApplication struct {
@@ -252,6 +282,17 @@ type KitchenApplication struct {
 	StageLog       json.RawMessage `json:"stage_log"`
 }
 
+type KitchenInvite struct {
+	ID        uuid.UUID  `json:"id"`
+	MemberID  uuid.UUID  `json:"member_id"`
+	TokenHash string     `json:"token_hash"`
+	Purpose   string     `json:"purpose"`
+	ExpiresAt time.Time  `json:"expires_at"`
+	UsedAt    *time.Time `json:"used_at"`
+	CreatedBy *uuid.UUID `json:"created_by"`
+	CreatedAt time.Time  `json:"created_at"`
+}
+
 type KitchenMember struct {
 	ID                 uuid.UUID  `json:"id"`
 	KitchenID          uuid.UUID  `json:"kitchen_id"`
@@ -267,6 +308,25 @@ type KitchenMember struct {
 	CreatedBy          *uuid.UUID `json:"created_by"`
 	CreatedAt          time.Time  `json:"created_at"`
 	UpdatedAt          time.Time  `json:"updated_at"`
+	AgreedAt           *time.Time `json:"agreed_at"`
+	LinkedAccount      bool       `json:"linked_account"`
+	LastLoginUa        string     `json:"last_login_ua"`
+}
+
+type KitchenNotification struct {
+	ID          int64      `json:"id"`
+	KitchenID   uuid.UUID  `json:"kitchen_id"`
+	Kind        string     `json:"kind"`
+	Title       string     `json:"title"`
+	Body        string     `json:"body"`
+	Link        *string    `json:"link"`
+	WaStatus    string     `json:"wa_status"`
+	WaRecipient *string    `json:"wa_recipient"`
+	WaAttempts  int32      `json:"wa_attempts"`
+	WaNextAt    time.Time  `json:"wa_next_at"`
+	WaError     *string    `json:"wa_error"`
+	WaSentAt    *time.Time `json:"wa_sent_at"`
+	CreatedAt   time.Time  `json:"created_at"`
 }
 
 type Notification struct {
@@ -341,6 +401,7 @@ type OrderItem struct {
 	ShipWeightGrams int32     `json:"ship_weight_grams"`
 	Position        int32     `json:"position"`
 	UnitCost        *int64    `json:"unit_cost"`
+	PreorderDays    *int16    `json:"preorder_days"`
 }
 
 type OrderNote struct {
@@ -400,6 +461,23 @@ type PayoutItem struct {
 	Amount     int64     `json:"amount"`
 }
 
+type PayoutRequest struct {
+	ID            uuid.UUID       `json:"id"`
+	RequestNo     string          `json:"request_no"`
+	KitchenID     uuid.UUID       `json:"kitchen_id"`
+	Amount        int64           `json:"amount"`
+	Status        string          `json:"status"`
+	BankSnapshot  json.RawMessage `json:"bank_snapshot"`
+	RequestedBy   *uuid.UUID      `json:"requested_by"`
+	RequestedAt   time.Time       `json:"requested_at"`
+	ProofUploadID *uuid.UUID      `json:"proof_upload_id"`
+	PaidBy        *uuid.UUID      `json:"paid_by"`
+	PaidAt        *time.Time      `json:"paid_at"`
+	RejectReason  *string         `json:"reject_reason"`
+	RejectedBy    *uuid.UUID      `json:"rejected_by"`
+	RejectedAt    *time.Time      `json:"rejected_at"`
+}
+
 type PickupSchedule struct {
 	ID        int64     `json:"id"`
 	KitchenID uuid.UUID `json:"kitchen_id"`
@@ -408,36 +486,41 @@ type PickupSchedule struct {
 }
 
 type Product struct {
-	ID               uuid.UUID `json:"id"`
-	KitchenID        uuid.UUID `json:"kitchen_id"`
-	CategoryID       int64     `json:"category_id"`
-	Name             string    `json:"name"`
-	Slug             string    `json:"slug"`
-	Description      string    `json:"description"`
-	Ingredients      string    `json:"ingredients"`
-	CookingGuide     string    `json:"cooking_guide"`
-	Price            int64     `json:"price"`
-	Stock            int32     `json:"stock"`
-	MaxPerOrder      int32     `json:"max_per_order"`
-	NetWeight        string    `json:"net_weight"`
-	Contents         string    `json:"contents"`
-	ShipWeightGrams  int32     `json:"ship_weight_grams"`
-	StorageTemp      string    `json:"storage_temp"`
-	ShelfLife        string    `json:"shelf_life"`
-	StorageGuide     string    `json:"storage_guide"`
-	HalalCertified   bool      `json:"halal_certified"`
-	PirtNo           *string   `json:"pirt_no"`
-	HalalNo          *string   `json:"halal_no"`
-	IsNew            bool      `json:"is_new"`
-	Status           string    `json:"status"`
-	RatingAvg        float64   `json:"rating_avg"`
-	RatingCount      int32     `json:"rating_count"`
-	SoldCount        int32     `json:"sold_count"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
-	Version          int32     `json:"version"`
-	BoxSize          string    `json:"box_size"`
-	DistributorPrice *int64    `json:"distributor_price"`
+	ID                  uuid.UUID `json:"id"`
+	KitchenID           uuid.UUID `json:"kitchen_id"`
+	CategoryID          int64     `json:"category_id"`
+	Name                string    `json:"name"`
+	Slug                string    `json:"slug"`
+	Description         string    `json:"description"`
+	Ingredients         string    `json:"ingredients"`
+	CookingGuide        string    `json:"cooking_guide"`
+	Price               int64     `json:"price"`
+	Stock               int32     `json:"stock"`
+	MaxPerOrder         int32     `json:"max_per_order"`
+	NetWeight           string    `json:"net_weight"`
+	Contents            string    `json:"contents"`
+	ShipWeightGrams     int32     `json:"ship_weight_grams"`
+	StorageTemp         string    `json:"storage_temp"`
+	ShelfLife           string    `json:"shelf_life"`
+	StorageGuide        string    `json:"storage_guide"`
+	HalalCertified      bool      `json:"halal_certified"`
+	PirtNo              *string   `json:"pirt_no"`
+	HalalNo             *string   `json:"halal_no"`
+	IsNew               bool      `json:"is_new"`
+	Status              string    `json:"status"`
+	RatingAvg           float64   `json:"rating_avg"`
+	RatingCount         int32     `json:"rating_count"`
+	SoldCount           int32     `json:"sold_count"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+	Version             int32     `json:"version"`
+	BoxSize             string    `json:"box_size"`
+	DistributorPrice    *int64    `json:"distributor_price"`
+	MinOrder            int32     `json:"min_order"`
+	PreorderEnabled     bool      `json:"preorder_enabled"`
+	PreorderDays        int16     `json:"preorder_days"`
+	PreorderWeeklyQuota *int32    `json:"preorder_weekly_quota"`
+	PreorderMaxPerOrder int32     `json:"preorder_max_per_order"`
 }
 
 type ProductImage struct {
@@ -527,32 +610,41 @@ type Setting struct {
 }
 
 type Shipment struct {
-	ID                uuid.UUID  `json:"id"`
-	OrderID           uuid.UUID  `json:"order_id"`
-	KitchenID         uuid.UUID  `json:"kitchen_id"`
-	Seq               int16      `json:"seq"`
-	Status            string     `json:"status"`
-	ShippingCharged   int64      `json:"shipping_charged"`
-	ShipWeightGrams   int32      `json:"ship_weight_grams"`
-	DurationMinutes   int32      `json:"duration_minutes"`
-	IceGelPacks       int16      `json:"ice_gel_packs"`
-	CourierCostActual *int64     `json:"courier_cost_actual"`
-	PickupAt          *time.Time `json:"pickup_at"`
-	TrackingNo        *string    `json:"tracking_no"`
-	CourierName       *string    `json:"courier_name"`
-	CourierPhone      *string    `json:"courier_phone"`
-	Eta               *time.Time `json:"eta"`
-	ShippedAt         *time.Time `json:"shipped_at"`
-	DeliveredAt       *time.Time `json:"delivered_at"`
-	DeliveredByType   *string    `json:"delivered_by_type"`
-	CompletedAt       *time.Time `json:"completed_at"`
-	UpdatedAt         time.Time  `json:"updated_at"`
-	Version           int32      `json:"version"`
-	Method            string     `json:"method"`
-	InternalNote      string     `json:"internal_note"`
-	EtaEnd            *time.Time `json:"eta_end"`
-	PackedAt          *time.Time `json:"packed_at"`
-	KitchenReadyAt    *time.Time `json:"kitchen_ready_at"`
+	ID                     uuid.UUID       `json:"id"`
+	OrderID                uuid.UUID       `json:"order_id"`
+	KitchenID              uuid.UUID       `json:"kitchen_id"`
+	Seq                    int16           `json:"seq"`
+	Status                 string          `json:"status"`
+	ShippingCharged        int64           `json:"shipping_charged"`
+	ShipWeightGrams        int32           `json:"ship_weight_grams"`
+	DurationMinutes        int32           `json:"duration_minutes"`
+	IceGelPacks            int16           `json:"ice_gel_packs"`
+	CourierCostActual      *int64          `json:"courier_cost_actual"`
+	PickupAt               *time.Time      `json:"pickup_at"`
+	TrackingNo             *string         `json:"tracking_no"`
+	CourierName            *string         `json:"courier_name"`
+	CourierPhone           *string         `json:"courier_phone"`
+	Eta                    *time.Time      `json:"eta"`
+	ShippedAt              *time.Time      `json:"shipped_at"`
+	DeliveredAt            *time.Time      `json:"delivered_at"`
+	DeliveredByType        *string         `json:"delivered_by_type"`
+	CompletedAt            *time.Time      `json:"completed_at"`
+	UpdatedAt              time.Time       `json:"updated_at"`
+	Version                int32           `json:"version"`
+	Method                 string          `json:"method"`
+	InternalNote           string          `json:"internal_note"`
+	EtaEnd                 *time.Time      `json:"eta_end"`
+	PackedAt               *time.Time      `json:"packed_at"`
+	KitchenReadyAt         *time.Time      `json:"kitchen_ready_at"`
+	ProductionStatus       *string         `json:"production_status"`
+	ProduceBy              *time.Time      `json:"produce_by"`
+	PackChecklist          json.RawMessage `json:"pack_checklist"`
+	SealedPhotoUploadID    *uuid.UUID      `json:"sealed_photo_upload_id"`
+	PackTempC              *float64        `json:"pack_temp_c"`
+	KitchenIssue           *string         `json:"kitchen_issue"`
+	KitchenIssueAt         *time.Time      `json:"kitchen_issue_at"`
+	KitchenIssueResolvedAt *time.Time      `json:"kitchen_issue_resolved_at"`
+	KitchenNote            string          `json:"kitchen_note"`
 }
 
 type ShipmentPhoto struct {

@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -116,8 +117,15 @@ func (q *Queries) LockProducts(ctx context.Context, ids []uuid.UUID) ([]LockProd
 
 const resolveProducts = `-- name: ResolveProducts :many
 SELECT p.id, p.slug, p.name, p.price, p.stock, p.max_per_order, p.net_weight, p.contents, p.storage_temp,
-       p.ship_weight_grams, p.status,
+       p.ship_weight_grams, p.status, p.min_order, p.preorder_enabled, p.preorder_days, p.preorder_weekly_quota, p.preorder_max_per_order,
+       -- Pre-order yang sudah dipesan minggu ini (Senin–Minggu WIB), kecuali pesanan batal/kedaluwarsa.
+       (SELECT coalesce(sum(oi.qty), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+         WHERE oi.product_id = p.id AND oi.preorder_days IS NOT NULL AND o.payment_status NOT IN ('kadaluarsa','dibatalkan')
+           AND o.created_at >= (date_trunc('week', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'))::int AS preorder_used_week,
        k.id AS kitchen_id, k.name AS kitchen_name, k.slug AS kitchen_slug, k.status AS kitchen_status,
+       k.accepting_orders AS kitchen_accepting,
+       (k.closed_from IS NOT NULL AND (now() AT TIME ZONE 'Asia/Jakarta')::date BETWEEN k.closed_from AND coalesce(k.closed_until, k.closed_from))::bool AS kitchen_closed,
+       k.closed_until AS kitchen_closed_until,
        k.city_id AS kitchen_city_id, ci.name AS kitchen_city,
        coalesce((SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
                  WHERE pi.product_id = p.id ORDER BY pi.sort_order LIMIT 1), '')::text AS image
@@ -128,24 +136,33 @@ WHERE p.id = ANY($1::uuid[])
 `
 
 type ResolveProductsRow struct {
-	ID              uuid.UUID `json:"id"`
-	Slug            string    `json:"slug"`
-	Name            string    `json:"name"`
-	Price           int64     `json:"price"`
-	Stock           int32     `json:"stock"`
-	MaxPerOrder     int32     `json:"max_per_order"`
-	NetWeight       string    `json:"net_weight"`
-	Contents        string    `json:"contents"`
-	StorageTemp     string    `json:"storage_temp"`
-	ShipWeightGrams int32     `json:"ship_weight_grams"`
-	Status          string    `json:"status"`
-	KitchenID       uuid.UUID `json:"kitchen_id"`
-	KitchenName     string    `json:"kitchen_name"`
-	KitchenSlug     string    `json:"kitchen_slug"`
-	KitchenStatus   string    `json:"kitchen_status"`
-	KitchenCityID   int64     `json:"kitchen_city_id"`
-	KitchenCity     string    `json:"kitchen_city"`
-	Image           string    `json:"image"`
+	ID                  uuid.UUID  `json:"id"`
+	Slug                string     `json:"slug"`
+	Name                string     `json:"name"`
+	Price               int64      `json:"price"`
+	Stock               int32      `json:"stock"`
+	MaxPerOrder         int32      `json:"max_per_order"`
+	NetWeight           string     `json:"net_weight"`
+	Contents            string     `json:"contents"`
+	StorageTemp         string     `json:"storage_temp"`
+	ShipWeightGrams     int32      `json:"ship_weight_grams"`
+	Status              string     `json:"status"`
+	MinOrder            int32      `json:"min_order"`
+	PreorderEnabled     bool       `json:"preorder_enabled"`
+	PreorderDays        int16      `json:"preorder_days"`
+	PreorderWeeklyQuota *int32     `json:"preorder_weekly_quota"`
+	PreorderMaxPerOrder int32      `json:"preorder_max_per_order"`
+	PreorderUsedWeek    int32      `json:"preorder_used_week"`
+	KitchenID           uuid.UUID  `json:"kitchen_id"`
+	KitchenName         string     `json:"kitchen_name"`
+	KitchenSlug         string     `json:"kitchen_slug"`
+	KitchenStatus       string     `json:"kitchen_status"`
+	KitchenAccepting    bool       `json:"kitchen_accepting"`
+	KitchenClosed       bool       `json:"kitchen_closed"`
+	KitchenClosedUntil  *time.Time `json:"kitchen_closed_until"`
+	KitchenCityID       int64      `json:"kitchen_city_id"`
+	KitchenCity         string     `json:"kitchen_city"`
+	Image               string     `json:"image"`
 }
 
 // Data terkini untuk barang di keranjang (harga, stok, status dapur, foto pertama).
@@ -170,10 +187,19 @@ func (q *Queries) ResolveProducts(ctx context.Context, ids []uuid.UUID) ([]Resol
 			&i.StorageTemp,
 			&i.ShipWeightGrams,
 			&i.Status,
+			&i.MinOrder,
+			&i.PreorderEnabled,
+			&i.PreorderDays,
+			&i.PreorderWeeklyQuota,
+			&i.PreorderMaxPerOrder,
+			&i.PreorderUsedWeek,
 			&i.KitchenID,
 			&i.KitchenName,
 			&i.KitchenSlug,
 			&i.KitchenStatus,
+			&i.KitchenAccepting,
+			&i.KitchenClosed,
+			&i.KitchenClosedUntil,
 			&i.KitchenCityID,
 			&i.KitchenCity,
 			&i.Image,

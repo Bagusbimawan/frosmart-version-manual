@@ -51,6 +51,11 @@ func (d *Dispatcher) Run(ctx context.Context, every time.Duration) {
 		} else if n > 0 {
 			slog.InfoContext(ctx, "notifikasi otomatis diproses", "jumlah", n)
 		}
+		if n, err := d.RunKitchenOnce(ctx); err != nil && ctx.Err() == nil {
+			slog.ErrorContext(ctx, "WA dapur gagal diproses", "err", err)
+		} else if n > 0 {
+			slog.InfoContext(ctx, "WA dapur diproses", "jumlah", n)
+		}
 		select {
 		case <-ctx.Done():
 			return

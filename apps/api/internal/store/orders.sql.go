@@ -118,8 +118,8 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (Creat
 }
 
 const createOrderItem = `-- name: CreateOrderItem :exec
-INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams, position, unit_cost)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT p.distributor_price FROM products p WHERE p.id = $3))
+INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams, position, unit_cost, preorder_days)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT p.distributor_price FROM products p WHERE p.id = $3), $11)
 `
 
 type CreateOrderItemParams struct {
@@ -133,9 +133,11 @@ type CreateOrderItemParams struct {
 	Qty             int32     `json:"qty"`
 	ShipWeightGrams int32     `json:"ship_weight_grams"`
 	Position        int32     `json:"position"`
+	PreorderDays    *int16    `json:"preorder_days"`
 }
 
 // unit_cost = harga distributor produk saat ini (snapshot untuk pencairan dapur).
+// preorder_days terisi = item pre-order (tidak mengurangi stok).
 func (q *Queries) CreateOrderItem(ctx context.Context, arg CreateOrderItemParams) error {
 	_, err := q.db.Exec(ctx, createOrderItem,
 		arg.OrderID,
@@ -148,6 +150,7 @@ func (q *Queries) CreateOrderItem(ctx context.Context, arg CreateOrderItemParams
 		arg.Qty,
 		arg.ShipWeightGrams,
 		arg.Position,
+		arg.PreorderDays,
 	)
 	return err
 }
@@ -217,8 +220,9 @@ func (q *Queries) CreateShipment(ctx context.Context, arg CreateShipmentParams) 
 	return id, err
 }
 
-const decrementStock = `-- name: DecrementStock :exec
+const decrementStock = `-- name: DecrementStock :one
 UPDATE products SET stock = stock - $1::int, updated_at = now() WHERE id = $2
+RETURNING kitchen_id, name, stock, stock + $1::int AS stock_before
 `
 
 type DecrementStockParams struct {
@@ -226,9 +230,23 @@ type DecrementStockParams struct {
 	ID  uuid.UUID `json:"id"`
 }
 
-func (q *Queries) DecrementStock(ctx context.Context, arg DecrementStockParams) error {
-	_, err := q.db.Exec(ctx, decrementStock, arg.Qty, arg.ID)
-	return err
+type DecrementStockRow struct {
+	KitchenID   uuid.UUID `json:"kitchen_id"`
+	Name        string    `json:"name"`
+	Stock       int32     `json:"stock"`
+	StockBefore int32     `json:"stock_before"`
+}
+
+func (q *Queries) DecrementStock(ctx context.Context, arg DecrementStockParams) (DecrementStockRow, error) {
+	row := q.db.QueryRow(ctx, decrementStock, arg.Qty, arg.ID)
+	var i DecrementStockRow
+	err := row.Scan(
+		&i.KitchenID,
+		&i.Name,
+		&i.Stock,
+		&i.StockBefore,
+	)
+	return i, err
 }
 
 const deleteOldOrderRequestKeys = `-- name: DeleteOldOrderRequestKeys :exec
@@ -674,6 +692,15 @@ func (q *Queries) LockExpiredOrders(ctx context.Context, payDeadline time.Time) 
 	return items, nil
 }
 
+const markShipmentPreorder = `-- name: MarkShipmentPreorder :exec
+UPDATE shipments SET production_status = 'menunggu' WHERE id = $1
+`
+
+func (q *Queries) MarkShipmentPreorder(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, markShipmentPreorder, id)
+	return err
+}
+
 const nextOrderSeq = `-- name: NextOrderSeq :one
 SELECT nextval('order_no_seq')::bigint
 `
@@ -698,7 +725,7 @@ func (q *Queries) ProofUploadUsed(ctx context.Context, uploadID uuid.UUID) (bool
 
 const restoreOrderStock = `-- name: RestoreOrderStock :exec
 UPDATE products p SET stock = p.stock + x.qty, updated_at = now()
-FROM (SELECT product_id, sum(qty)::int AS qty FROM order_items WHERE order_id = $1 GROUP BY product_id) x
+FROM (SELECT product_id, sum(qty)::int AS qty FROM order_items WHERE order_id = $1 AND preorder_days IS NULL GROUP BY product_id) x
 WHERE p.id = x.product_id
 `
 

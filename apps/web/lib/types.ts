@@ -1,6 +1,6 @@
 // Bentuk respons API Go (/api/v1). Sumber: apps/api/internal/http/*.go
 
-export type Badge = "halal" | "baru" | "sisa" | "habis" | "uji_kirim" | "";
+export type Badge = "halal" | "baru" | "sisa" | "habis" | "preorder" | "libur" | "uji_kirim" | "";
 
 export interface ProductCard {
   id: string;
@@ -13,6 +13,9 @@ export interface ProductCard {
   halal: boolean;
   is_new: boolean;
   badge?: Badge;
+  /** Pre-order aktif (dipakai saat stok 0): siap ±preorder_days hari setelah bayar. */
+  preorder?: boolean;
+  preorder_days?: number;
   rating_avg: number;
   rating_count: number;
   kitchen_name: string;
@@ -89,6 +92,11 @@ export interface ProductDetail {
   pirt_no: string | null;
   is_new: boolean;
   badge: Badge;
+  min_order: number;
+  /** Ada kalau stok 0 dan dapur menerima pre-order. */
+  preorder: { days: number; max_per_order: number } | null;
+  /** Dapur libur / tidak menerima pesanan: produk tampil tapi tidak bisa dibeli. */
+  kitchen_off: { reason: "libur" | "tidak_menerima"; until: string | null } | null;
   rating_avg: number;
   rating_count: number;
   sold_count: number;
@@ -200,8 +208,13 @@ export interface CartItem {
   storage_temp: string;
   selected: boolean;
   available: boolean;
-  reason?: "habis" | "nonaktif";
+  reason?: "habis" | "nonaktif" | "libur" | "kuota";
   low_stock: boolean;
+  min_order: number;
+  max_qty: number;
+  preorder: boolean;
+  preorder_days?: number;
+  closed_until?: string;
   adjusted: boolean;
   line_total: number;
 }
@@ -355,8 +368,11 @@ export interface ShipmentView {
   version: number;
   temps: TempView[];
   photos: PhotoView[];
-  items: { name: string; qty: number; unit_price: number; variant: string; image: string }[];
+  items: { name: string; qty: number; unit_price: number; variant: string; image: string; preorder_days?: number }[];
   auto_complete_at?: string;
+  /** Pre-order: status produksi dapur & target selesai produksi. */
+  production_status: "menunggu" | "diproduksi" | "selesai" | null;
+  produce_by: string | null;
 }
 
 export interface OrderComplaint { complaint_no: string; status: "baru" | "diproses" | "selesai" | "ditolak"; category: string; decision: string | null; created_at: string; refund_amount: number | null; seq: number; refund_status: string }

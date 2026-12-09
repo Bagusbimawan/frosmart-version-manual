@@ -5,7 +5,7 @@ import { cache } from "react";
 import { Rating, ValueOr, rupiah } from "@frosmart/ui";
 import { MobileBackHeader } from "@/components/layout/Chrome";
 import { ProductGrid } from "@/components/product/ProductCard";
-import { BuyBox, Gallery, ShippingEstimate, StickyBuyBar } from "@/components/product/detail";
+import { AvailabilityNote, BuyBox, Gallery, ShippingEstimate, StickyBuyBar } from "@/components/product/detail";
 import { ReviewsCard } from "@/components/product/reviews";
 import { apiGet } from "@/lib/api-server";
 import type { ProductDetail } from "@/lib/types";
@@ -98,6 +98,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
             <div className="hidden sm:block">{specs}</div>
             <div className="hidden sm:block"><BuyBox p={p} /></div>
+            <div className="sm:hidden"><AvailabilityNote p={p} /></div>
             <ShippingEstimate p={p} />
 
             {/* Mobile: kartu dapur, spesifikasi */}

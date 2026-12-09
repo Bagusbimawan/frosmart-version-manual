@@ -6,7 +6,7 @@ export const metadata = { title: "Pengajuan produk" };
 export default async function SellerSubmissionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   return (
-    <div className="max-w-[820px]">
+    <div>
       <SellerTitle title="Pengajuan produk baru" />
       <SellerProductForm mode={{ kind: "submission", id }} />
     </div>

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText } from "lucide-react";
+import { Check, FileText } from "lucide-react";
 import {
-  Button, Chip, Dialog, Empty, PlaceholderChip, SkeletonList, WaButton, cn, inputClass, rupiah, temp, useToast, type ChipTone,
+  Button, Chip, ConfirmDialog, Dialog, Empty, PlaceholderChip, SkeletonList, WaButton, cn, inputClass, rupiah, temp, useToast, type ChipTone,
 } from "@frosmart/ui";
 import { api, ApiError } from "@/lib/api-client";
 import { timeWIB } from "@/lib/format";
@@ -50,6 +50,67 @@ const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (
   <div className="grid grid-cols-[150px_1fr] border-t border-line py-2.5 text-[15px]"><dt className="text-muted">{k}</dt><dd>{children}</dd></div>
 );
 
+const PROD: Record<string, string> = { menunggu: "Menunggu produksi", diproduksi: "Sedang diproduksi", selesai: "Produksi selesai" };
+const CHECK: [string, string][] = [["beku", "Beku keras"], ["box", "Box berpendingin + ice gel"], ["segel", "Segel"], ["foto", "Foto segel"]];
+
+/** Info dari portal penjual: pre-order, checklist kemas, kendala, catatan untuk dapur. */
+function KitchenSide({ s, orderNo }: { s: ShipmentView; orderNo: string }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const k = s.kitchen;
+  const [note, setNote] = useState(k?.note ?? "");
+  const [busy, setBusy] = useState<"note" | "resolve" | null>(null);
+  const [resolveOpen, setResolveOpen] = useState(false);
+  if (!k) return null;
+  const done = ["dikirim", "diterima", "selesai", "dibatalkan"].includes(s.status);
+  const openIssue = k.issue && !k.issue_resolved_at;
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ["order", orderNo] }); void qc.invalidateQueries({ queryKey: ["badges"] }); };
+  const call = async (kind: "note" | "resolve") => {
+    setBusy(kind);
+    try {
+      if (kind === "note") await api(`/shipments/${s.id}/kitchen-note`, { method: "PUT", body: { note } });
+      else await api(`/shipments/${s.id}/issue/resolve`, { method: "POST" });
+      toast({ title: kind === "note" ? "Catatan untuk dapur tersimpan" : "Kendala ditandai sudah ditangani" });
+      setResolveOpen(false);
+      refresh();
+    } catch (e) {
+      toast({ tone: "error", title: "Belum tersimpan", description: e instanceof ApiError ? e.message : "Coba lagi." });
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="mt-3 space-y-2 rounded-xl bg-bg p-3 text-[14px]">
+      <p className="label-mono text-muted">Dari portal penjual</p>
+      {s.production_status ? <p><b>Pre-order:</b> {PROD[s.production_status]}{s.produce_by ? ` · target ${dmt(s.produce_by)}` : ""}</p> : null}
+      <p className="flex flex-wrap gap-1.5">
+        {CHECK.map(([key, l]) => <Chip key={key} tone={k.checklist[key] ? "success" : "neutral"}>{k.checklist[key] ? <Check size={13} aria-hidden className="mr-1 inline" /> : null}{l}<span className="sr-only">{k.checklist[key] ? " (sudah)" : " (belum)"}</span></Chip>)}
+        {k.pack_temp_c != null ? <Chip tone="neutral"><span className="num">{String(k.pack_temp_c).replace("-", "−").replace(".", ",")} °C</span></Chip> : null}
+      </p>
+      {k.sealed_photo_url ? <a href={k.sealed_photo_url} target="_blank" rel="noopener noreferrer" className="font-bold text-purple hover:underline">Lihat foto segel dari dapur</a> : null}
+      {k.issue ? (
+        <div className={cn("rounded-lg px-3 py-2", openIssue ? "bg-warn-soft text-warn" : "bg-white text-muted")}>
+          <b>Kendala dari dapur{k.issue_at ? ` · ${dmt(k.issue_at)}` : ""}:</b> {k.issue}{k.issue_resolved_at ? ` (ditangani ${dmt(k.issue_resolved_at)})` : ""}
+          {openIssue ? <div className="mt-2"><Button size="sm" onClick={() => setResolveOpen(true)}>Tandai sudah ditangani</Button></div> : null}
+        </div>
+      ) : null}
+      {!done ? (
+        <div>
+          <label htmlFor={`kn-${s.id}`} className="mb-1 block font-bold">Catatan untuk dapur</label>
+          <div className="flex gap-2">
+            <input id={`kn-${s.id}`} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Mis. kurir datang lebih awal, 10.30" className={cn(inputClass, "h-10")} />
+            <Button size="sm" variant="outline" className="h-10" loading={busy === "note"} disabled={note === (k.note ?? "")} onClick={() => void call("note")}>Simpan</Button>
+          </div>
+        </div>
+      ) : k.note ? <p><b>Catatan untuk dapur:</b> {k.note}</p> : null}
+      <ConfirmDialog open={resolveOpen} onClose={() => setResolveOpen(false)} onConfirm={() => void call("resolve")} loading={busy === "resolve"}
+        title="Kendala sudah ditangani?" confirmLabel="Ya, sudah ditangani">
+        <p>Dapur mendapat notifikasi untuk melanjutkan kemas. Pastikan arahan ke dapur sudah disampaikan (catatan atau WA).</p>
+      </ConfirmDialog>
+    </div>
+  );
+}
+
 function ShipCard({ s, orderNo }: { s: ShipmentView; orderNo: string }) {
   const [label, tone] = shipChip(s.status);
   const diff = s.courier_cost_actual != null ? s.shipping_charged - s.courier_cost_actual : null;
@@ -69,7 +130,7 @@ function ShipCard({ s, orderNo }: { s: ShipmentView; orderNo: string }) {
           <li key={i} className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- foto produk publik */}
             {it.image ? <img src={it.image} alt="" className="size-10 rounded-lg object-cover" /> : <span className="size-10 rounded-lg bg-line" />}
-            <span className="flex-1">{it.name}</span><span className="num">{it.qty} ×</span>
+            <span className="flex-1">{it.name}{it.preorder_days ? <span className="ml-1.5 text-[13px] font-semibold text-purple">pre-order ±{it.preorder_days} hari</span> : null}</span><span className="num">{it.qty} ×</span>
           </li>
         ))}
       </ul>
@@ -84,6 +145,7 @@ function ShipCard({ s, orderNo }: { s: ShipmentView; orderNo: string }) {
         <Row k="Foto">{s.photos.length ? `${s.photos.length} foto · ${s.photos.map((p) => p.label.split(" · ").at(-1)).join(", ")}` : "—"}</Row>
         <Row k="Ice gel">{s.ice_gel_packs} pak (lama antar ±{Math.round(s.duration_minutes / 60 * 10) / 10} jam)</Row>
       </dl>
+      <KitchenSide s={s} orderNo={orderNo} />
     </section>
   );
 }

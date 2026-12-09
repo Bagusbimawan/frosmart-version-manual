@@ -18,23 +18,26 @@ import (
 /* ---------- DTO ---------- */
 
 type productCard struct {
-	ID            uuid.UUID `json:"id"`
-	Slug          string    `json:"slug"`
-	Name          string    `json:"name"`
-	Price         int64     `json:"price"`
-	Stock         int32     `json:"stock"`
-	MaxPerOrder   int32     `json:"max_per_order"`
-	Spec          string    `json:"spec"` // "500 gr · 20 pcs · −18 °C"
-	Halal         bool      `json:"halal"`
-	IsNew         bool      `json:"is_new"`
-	Badge         string    `json:"badge,omitempty"` // halal | baru | sisa | habis | uji_kirim
-	RatingAvg     float64   `json:"rating_avg"`
-	RatingCount   int32     `json:"rating_count"`
-	KitchenName   string    `json:"kitchen_name"`
-	KitchenSlug   string    `json:"kitchen_slug"`
-	KitchenStatus string    `json:"kitchen_status"`
-	CategorySlug  string    `json:"category_slug"`
-	Image         string    `json:"image"`
+	ID          uuid.UUID `json:"id"`
+	Slug        string    `json:"slug"`
+	Name        string    `json:"name"`
+	Price       int64     `json:"price"`
+	Stock       int32     `json:"stock"`
+	MaxPerOrder int32     `json:"max_per_order"`
+	Spec        string    `json:"spec"` // "500 gr · 20 pcs · −18 °C"
+	Halal       bool      `json:"halal"`
+	IsNew       bool      `json:"is_new"`
+	Badge       string    `json:"badge,omitempty"` // halal | baru | sisa | habis | preorder | libur | uji_kirim
+	// Pre-order: stok 0 tapi dapur menerima pre-order (siap ±PreorderDays hari setelah bayar).
+	Preorder      bool    `json:"preorder"`
+	PreorderDays  int16   `json:"preorder_days,omitempty"`
+	RatingAvg     float64 `json:"rating_avg"`
+	RatingCount   int32   `json:"rating_count"`
+	KitchenName   string  `json:"kitchen_name"`
+	KitchenSlug   string  `json:"kitchen_slug"`
+	KitchenStatus string  `json:"kitchen_status"`
+	CategorySlug  string  `json:"category_slug"`
+	Image         string  `json:"image"`
 }
 
 // LowStock: "Sisa 3" tampil kalau stok ≤ 5.
@@ -51,8 +54,13 @@ func spec(netWeight, contents, storageTemp string) string {
 }
 
 // badge: satu label per kartu, urutan prioritas sesuai screenshot Belanja.jpg.
-func badge(stock int32, kitchenStatus string, isNew, halal bool) string {
+// Dapur libur/tidak menerima pesanan → "libur"; stok 0 dengan pre-order aktif → "preorder".
+func badge(stock int32, kitchenStatus string, isNew, halal, preorder, kitchenOff bool) string {
 	switch {
+	case kitchenOff:
+		return "libur"
+	case stock <= 0 && preorder:
+		return "preorder"
 	case stock <= 0:
 		return "habis"
 	case stock <= lowStock:
@@ -82,7 +90,8 @@ func (s *Server) cardFromRow(r store.ListProductsRow) productCard {
 	return productCard{
 		ID: r.ID, Slug: r.Slug, Name: r.Name, Price: r.Price, Stock: r.Stock, MaxPerOrder: r.MaxPerOrder,
 		Spec: spec(r.NetWeight, r.Contents, r.StorageTemp), Halal: r.HalalCertified, IsNew: r.IsNew,
-		Badge:     badge(r.Stock, r.KitchenStatus, r.IsNew, r.HalalCertified),
+		Badge:    badge(r.Stock, r.KitchenStatus, r.IsNew, r.HalalCertified, r.PreorderEnabled, r.KitchenOff),
+		Preorder: r.Stock <= 0 && r.PreorderEnabled && !r.KitchenOff, PreorderDays: r.PreorderDays,
 		RatingAvg: r.RatingAvg, RatingCount: r.RatingCount,
 		KitchenName: r.KitchenName, KitchenSlug: r.KitchenSlug, KitchenStatus: r.KitchenStatus,
 		CategorySlug: r.CategorySlug, Image: s.img(r.Image),
@@ -424,6 +433,19 @@ func (s *Server) productDetail(w http.ResponseWriter, r *http.Request) {
 	if p.KitchenSince != nil {
 		since = domain.MonthYear(*p.KitchenSince, false)
 	}
+	kitchenOff := !p.KitchenAccepting || p.KitchenClosed
+	var kitchenOffInfo any
+	if kitchenOff {
+		info := map[string]any{"reason": "tidak_menerima", "until": nil}
+		if p.KitchenClosed {
+			info = map[string]any{"reason": "libur", "until": p.KitchenClosedUntil}
+		}
+		kitchenOffInfo = info
+	}
+	var preorder any
+	if p.Stock <= 0 && p.PreorderEnabled && !kitchenOff {
+		preorder = map[string]any{"days": p.PreorderDays, "max_per_order": min(p.PreorderMaxPerOrder, p.MaxPerOrder)}
+	}
 	var perPcs int64
 	if n := leadingInt(p.Contents); n > 1 {
 		perPcs = p.Price / int64(n)
@@ -435,8 +457,12 @@ func (s *Server) productDetail(w http.ResponseWriter, r *http.Request) {
 		"ship_weight_grams": p.ShipWeightGrams,
 		"description":       p.Description, "ingredients": p.Ingredients, "cooking_guide": p.CookingGuide, "storage_guide": p.StorageGuide,
 		"halal": p.HalalCertified, "halal_no": p.HalalNo, "pirt_no": p.PirtNo,
-		"is_new": p.IsNew, "badge": badge(p.Stock, p.KitchenStatus, p.IsNew, p.HalalCertified),
-		"rating_avg": p.RatingAvg, "rating_count": p.RatingCount, "sold_count": p.SoldCount,
+		"is_new": p.IsNew, "badge": badge(p.Stock, p.KitchenStatus, p.IsNew, p.HalalCertified, p.PreorderEnabled, kitchenOff),
+		"min_order": p.MinOrder,
+		// Pre-order hanya saat stok 0; batas per pesanan mengikuti pengaturan pre-order.
+		"preorder":    preorder,
+		"kitchen_off": kitchenOffInfo,
+		"rating_avg":  p.RatingAvg, "rating_count": p.RatingCount, "sold_count": p.SoldCount,
 		"images":   images,
 		"category": map[string]string{"slug": p.CategorySlug, "name": p.CategoryName},
 		"kitchen": map[string]any{
@@ -447,6 +473,13 @@ func (s *Server) productDetail(w http.ResponseWriter, r *http.Request) {
 		"reviews":           reviewSummary{Avg: p.RatingAvg, Count: p.RatingCount, FrozenPct: s.frozenPct(ctx, &p.ID, nil), Items: revs},
 		"more_from_kitchen": moreCards,
 	})
+}
+
+func closedUntil(closed bool, until *time.Time) *time.Time {
+	if !closed {
+		return nil
+	}
+	return until
 }
 
 // "20 pcs" → 20; "±25 butir" → 25.
@@ -493,6 +526,8 @@ func (s *Server) kitchenDetail(w http.ResponseWriter, r *http.Request) {
 	_ = json.Unmarshal(k.Certificates, &certs)
 	ok(w, map[string]any{
 		"slug": k.Slug, "name": k.Name, "status": k.Status, "city": k.City, "area": k.Area,
+		// Dapur libur/tidak menerima pesanan: produk tetap tampil tapi tidak bisa dibeli.
+		"accepting_orders": k.AcceptingOrders && !k.ClosedNow, "closed_until": closedUntil(k.ClosedNow, k.ClosedUntil),
 		"story": k.Story, "short_story": k.ShortStory, "labels": certs, "since": since, "image": s.img(k.Image),
 		"product_count": k.ProductCount, "rating_avg": k.RatingAvg, "review_count": k.ReviewCount,
 		"completed_orders": k.CompletedOrders, "has_halal": k.HasHalal, "pickup": pk,

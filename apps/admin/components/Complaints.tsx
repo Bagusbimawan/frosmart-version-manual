@@ -222,6 +222,73 @@ function Decision({ d, onDone }: { d: ComplaintDetail; onDone: (wa: WaDraft) => 
   );
 }
 
+const BLN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const dmt = (iso: string) => { const d = new Date(new Date(iso).getTime() + 7 * 3600_000); return `${d.getUTCDate()} ${BLN[d.getUTCMonth()]} ${timeWIB(iso)}`; };
+
+/** Minta kronologi ke dapur (muncul di portal penjual › Komplain) dan tampilkan jawabannya. */
+function KitchenChronology({ no, kitchen, k, closed, onDone }: { no: string; kitchen: string; k: ComplaintDetail["kitchen_chronology"]; closed: boolean; onDone: () => void }) {
+  const id = useId();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("Mohon ceritakan proses produksi, pembekuan, dan pengemasan untuk pesanan ini, sertakan foto bila ada.");
+  const [hours, setHours] = useState(24);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true); setErr("");
+    try {
+      await api(`/complaints/${no}/kitchen-request`, { method: "POST", body: { note, due_hours: hours } });
+      toast({ title: `Permintaan kronologi dikirim ke ${kitchen}` });
+      setOpen(false);
+      onDone();
+    } catch (e) {
+      if (e instanceof ApiError && (e.fields.note || e.fields.due_hours)) setErr(e.fields.note ?? e.fields.due_hours ?? "");
+      else setErr(e instanceof ApiError ? e.message : "Coba lagi.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const lateReply = !k.response && k.due_at && new Date(k.due_at) < new Date();
+  return (
+    <div className="mt-4 rounded-xl border border-line p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="label-mono text-muted">Kronologi dari dapur</p>
+        {k.requested_at && !k.response ? <Chip tone={lateReply ? "warn" : "yellow"}>{lateReply ? "Lewat batas" : `Menunggu · batas ${k.due_at ? dmt(k.due_at) : "—"}`}</Chip>
+          : k.response ? <Chip tone="success">Dijawab {k.responded_at ? dmt(k.responded_at) : ""}</Chip> : null}
+      </div>
+      {k.request ? <p className="mt-2 text-[14px] text-muted">Diminta {k.requested_at ? dmt(k.requested_at) : ""}: “{k.request}”</p> : null}
+      {k.response ? (
+        <>
+          <blockquote className="mt-2 whitespace-pre-line rounded-xl bg-bg px-4 py-3 text-[15px]">{k.response}</blockquote>
+          {k.photos.length ? (
+            <div className="mt-2 grid grid-cols-3 gap-3">{k.photos.map((u, i) => (
+              <a key={i} href={u} target="_blank" rel="noopener noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element -- presigned */}
+                <img src={u} alt={`Foto dari dapur ${i + 1}`} className="aspect-[4/3] w-full rounded-xl object-cover" />
+              </a>))}</div>
+          ) : null}
+        </>
+      ) : !k.requested_at ? <p className="mt-2 text-[14px] text-muted">Belum diminta. Dapur menjawab dari portal penjual tanpa melihat data pribadi pembeli.</p> : null}
+      {!closed && !open ? (
+        <Button size="sm" variant="outline" className="mt-3" onClick={() => setOpen(true)}>{k.requested_at ? "Minta ulang kronologi" : "Minta kronologi ke dapur"}</Button>
+      ) : null}
+      {open ? (
+        <div className="mt-3 space-y-2">
+          <label htmlFor={`${id}-n`} className="block text-[14px] font-bold">Pesan untuk dapur</label>
+          <textarea id={`${id}-n`} rows={3} value={note} onChange={(e) => setNote(e.target.value)} className={cn(inputClass, "h-auto py-2")} aria-invalid={!!err || undefined} />
+          <label htmlFor={`${id}-h`} className="block text-[14px] font-bold">Batas jawab</label>
+          <select id={`${id}-h`} value={hours} onChange={(e) => setHours(Number(e.target.value))} className={cn(inputClass.replace("w-full ", ""), "h-11 w-auto pr-9")}>
+            {[6, 12, 24, 48].map((h) => <option key={h} value={h}>{h} jam</option>)}
+          </select>
+          {err ? <p className="text-[13px] text-danger">{err}</p> : null}
+          <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setOpen(false)}>Batal</Button><Button size="sm" loading={busy} onClick={() => void send()}>Kirim ke dapur</Button></div>
+          <p className="text-[12px] text-muted">Dapur mendapat notifikasi di portal (dan WA bila diaktifkan).</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Detail({ no, onChanged, onMoved }: { no: string; onChanged: () => void; onMoved: (status: ComplaintStatus) => void }) {
   const toast = useToast();
   const qc = useQueryClient();
@@ -300,6 +367,7 @@ function Detail({ no, onChanged, onMoved }: { no: string; onChanged: () => void;
                   </a>
                 ))}
               </div>
+              {d.kitchen_chronology ? <KitchenChronology no={c.no} kitchen={d.shipment.kitchen_name} k={d.kitchen_chronology} closed={closed} onDone={refresh} /> : null}
             </div>
             {c.status === "baru" ? (
               <div>

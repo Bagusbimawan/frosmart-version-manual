@@ -10,6 +10,7 @@ import { rupiahShort, timeWIB } from "@/lib/format";
 import type { WaDraft } from "@/lib/types";
 import { uploadAdmin } from "@/lib/upload";
 import { useSave } from "@/lib/useSave";
+import { PayoutRequests } from "./PayoutRequests";
 import { MobileTop, initials } from "./Shell";
 import { logWa } from "./wa";
 
@@ -141,7 +142,9 @@ export function Payouts() {
           <select id="periode" value={data.period} onChange={(e) => { setPeriod(e.target.value); setPick(""); }} className={sel}>{data.periods.map((p) => <option key={p.value} value={p.value}>{p.label} (mingguan)</option>)}</select>
           <a href={`/api/v1/admin/payouts/export.csv?period=${data.period}`} className="inline-flex h-12 items-center rounded-[11px] border border-ink/80 bg-white px-4 font-bold hover:bg-bg">Unduh rekap</a>
         </div>
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-5"><PayoutRequests /></div>
+        <h2 className="text-[19px] font-bold">Rekap mingguan</h2>
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[["Hak dapur periode ini", rupiahShort(total), `${items.reduce((a, i) => a + i.orders, 0)} pesanan selesai`],
             ["Siap dicairkan", `${count("siap")} dapur`, `jadwal: Senin ${dm(data.pay_day)}`],
             ["Ditahan", `${held.length} dapur`, held[0]?.hold_reason ?? "tidak ada"], ["Sudah dibayar", `${count("dibayar")} dapur`, "bukti terkirim ke PIC"]].map(([l, v, s]) => (

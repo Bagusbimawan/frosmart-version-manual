@@ -52,7 +52,8 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  const sellerPublic = path === "/penjual/masuk";
+  // Halaman tanpa login: masuk, dan tautan aktivasi/atur ulang sandi dari admin.
+  const sellerPublic = path === "/penjual/masuk" || path.startsWith("/penjual/aktivasi/");
   const needsLogin = seller ? !sellerPublic : PROTECTED.some((p) => path === p || path.startsWith(p + "/"));
   if (!loggedIn && needsLogin) {
     const login = seller ? "/penjual/masuk" : "/masuk";

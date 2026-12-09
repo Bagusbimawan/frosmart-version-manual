@@ -12,7 +12,12 @@ WORKDIR /src
 COPY apps/api/go.mod apps/api/go.sum ./
 RUN go mod download
 COPY apps/api/ ./
-RUN CGO_ENABLED=0 go build -trimpath -tags timetzdata -ldflags="-s -w" -o /out/frosmart ./cmd/frosmart
+# Versi aplikasi (tampil di /healthz) diambil dari package.json root.
+COPY package.json /tmp/root-package.json
+RUN VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' /tmp/root-package.json | head -1) && \
+    CGO_ENABLED=0 go build -trimpath -tags timetzdata \
+      -ldflags="-s -w -X github.com/frosmart/frosmart-manual/apps/api/internal/http.Version=${VERSION}" \
+      -o /out/frosmart ./cmd/frosmart
 
 # ---------- Caddy + plugin rate limit & IP Cloudflare ----------
 FROM caddy:2-builder AS caddy

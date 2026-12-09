@@ -38,6 +38,7 @@ func (q *Queries) AddOrderNote(ctx context.Context, arg AddOrderNoteParams) (Add
 const adminShipmentList = `-- name: AdminShipmentList :many
 
 SELECT s.id, s.seq, s.status, s.pickup_at, s.tracking_no, s.shipping_charged, s.updated_at, s.kitchen_ready_at,
+       coalesce(CASE WHEN s.kitchen_issue_resolved_at IS NULL THEN s.kitchen_issue END, '')::text AS kitchen_issue, s.production_status,
        o.order_no, o.payment_status, coalesce(o.paid_at, o.created_at)::timestamptz AS paid_at,
        (SELECT count(*) FROM shipments s2 WHERE s2.order_id = o.id)::int AS ship_count,
        k.id AS kitchen_id, k.name AS kitchen_name, kc.name AS kitchen_city,
@@ -81,25 +82,27 @@ type AdminShipmentListParams struct {
 }
 
 type AdminShipmentListRow struct {
-	ID              uuid.UUID  `json:"id"`
-	Seq             int16      `json:"seq"`
-	Status          string     `json:"status"`
-	PickupAt        *time.Time `json:"pickup_at"`
-	TrackingNo      *string    `json:"tracking_no"`
-	ShippingCharged int64      `json:"shipping_charged"`
-	UpdatedAt       time.Time  `json:"updated_at"`
-	KitchenReadyAt  *time.Time `json:"kitchen_ready_at"`
-	OrderNo         string     `json:"order_no"`
-	PaymentStatus   string     `json:"payment_status"`
-	PaidAt          time.Time  `json:"paid_at"`
-	ShipCount       int32      `json:"ship_count"`
-	KitchenID       uuid.UUID  `json:"kitchen_id"`
-	KitchenName     string     `json:"kitchen_name"`
-	KitchenCity     string     `json:"kitchen_city"`
-	BuyerName       string     `json:"buyer_name"`
-	DestCity        string     `json:"dest_city"`
-	ItemCount       int32      `json:"item_count"`
-	SlotTime        string     `json:"slot_time"`
+	ID               uuid.UUID  `json:"id"`
+	Seq              int16      `json:"seq"`
+	Status           string     `json:"status"`
+	PickupAt         *time.Time `json:"pickup_at"`
+	TrackingNo       *string    `json:"tracking_no"`
+	ShippingCharged  int64      `json:"shipping_charged"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+	KitchenReadyAt   *time.Time `json:"kitchen_ready_at"`
+	KitchenIssue     string     `json:"kitchen_issue"`
+	ProductionStatus *string    `json:"production_status"`
+	OrderNo          string     `json:"order_no"`
+	PaymentStatus    string     `json:"payment_status"`
+	PaidAt           time.Time  `json:"paid_at"`
+	ShipCount        int32      `json:"ship_count"`
+	KitchenID        uuid.UUID  `json:"kitchen_id"`
+	KitchenName      string     `json:"kitchen_name"`
+	KitchenCity      string     `json:"kitchen_city"`
+	BuyerName        string     `json:"buyer_name"`
+	DestCity         string     `json:"dest_city"`
+	ItemCount        int32      `json:"item_count"`
+	SlotTime         string     `json:"slot_time"`
 }
 
 // ---------- Admin: daftar kiriman ----------
@@ -129,6 +132,8 @@ func (q *Queries) AdminShipmentList(ctx context.Context, arg AdminShipmentListPa
 			&i.ShippingCharged,
 			&i.UpdatedAt,
 			&i.KitchenReadyAt,
+			&i.KitchenIssue,
+			&i.ProductionStatus,
 			&i.OrderNo,
 			&i.PaymentStatus,
 			&i.PaidAt,
@@ -425,7 +430,7 @@ func (q *Queries) GetOrderAdmin(ctx context.Context, orderNo string) (GetOrderAd
 }
 
 const getShipmentAdmin = `-- name: GetShipmentAdmin :one
-SELECT s.id, s.order_id, s.kitchen_id, s.seq, s.status, s.shipping_charged, s.ship_weight_grams, s.duration_minutes, s.ice_gel_packs, s.courier_cost_actual, s.pickup_at, s.tracking_no, s.courier_name, s.courier_phone, s.eta, s.shipped_at, s.delivered_at, s.delivered_by_type, s.completed_at, s.updated_at, s.version, s.method, s.internal_note, s.eta_end, s.packed_at, s.kitchen_ready_at, o.id AS o_id, o.order_no, o.payment_status, o.address_snapshot, o.user_id,
+SELECT s.id, s.order_id, s.kitchen_id, s.seq, s.status, s.shipping_charged, s.ship_weight_grams, s.duration_minutes, s.ice_gel_packs, s.courier_cost_actual, s.pickup_at, s.tracking_no, s.courier_name, s.courier_phone, s.eta, s.shipped_at, s.delivered_at, s.delivered_by_type, s.completed_at, s.updated_at, s.version, s.method, s.internal_note, s.eta_end, s.packed_at, s.kitchen_ready_at, s.production_status, s.produce_by, s.pack_checklist, s.sealed_photo_upload_id, s.pack_temp_c, s.kitchen_issue, s.kitchen_issue_at, s.kitchen_issue_resolved_at, s.kitchen_note, o.id AS o_id, o.order_no, o.payment_status, o.address_snapshot, o.user_id,
        k.name AS kitchen_name, kc.name AS kitchen_city, k.pic_name, k.pic_phone, k.pickup_address,
        u.name AS buyer_name, u.phone AS buyer_phone,
        (SELECT count(*) FROM shipments s2 WHERE s2.order_id = o.id)::int AS ship_count
@@ -443,45 +448,54 @@ type GetShipmentAdminParams struct {
 }
 
 type GetShipmentAdminRow struct {
-	ID                uuid.UUID       `json:"id"`
-	OrderID           uuid.UUID       `json:"order_id"`
-	KitchenID         uuid.UUID       `json:"kitchen_id"`
-	Seq               int16           `json:"seq"`
-	Status            string          `json:"status"`
-	ShippingCharged   int64           `json:"shipping_charged"`
-	ShipWeightGrams   int32           `json:"ship_weight_grams"`
-	DurationMinutes   int32           `json:"duration_minutes"`
-	IceGelPacks       int16           `json:"ice_gel_packs"`
-	CourierCostActual *int64          `json:"courier_cost_actual"`
-	PickupAt          *time.Time      `json:"pickup_at"`
-	TrackingNo        *string         `json:"tracking_no"`
-	CourierName       *string         `json:"courier_name"`
-	CourierPhone      *string         `json:"courier_phone"`
-	Eta               *time.Time      `json:"eta"`
-	ShippedAt         *time.Time      `json:"shipped_at"`
-	DeliveredAt       *time.Time      `json:"delivered_at"`
-	DeliveredByType   *string         `json:"delivered_by_type"`
-	CompletedAt       *time.Time      `json:"completed_at"`
-	UpdatedAt         time.Time       `json:"updated_at"`
-	Version           int32           `json:"version"`
-	Method            string          `json:"method"`
-	InternalNote      string          `json:"internal_note"`
-	EtaEnd            *time.Time      `json:"eta_end"`
-	PackedAt          *time.Time      `json:"packed_at"`
-	KitchenReadyAt    *time.Time      `json:"kitchen_ready_at"`
-	OID               uuid.UUID       `json:"o_id"`
-	OrderNo           string          `json:"order_no"`
-	PaymentStatus     string          `json:"payment_status"`
-	AddressSnapshot   json.RawMessage `json:"address_snapshot"`
-	UserID            uuid.UUID       `json:"user_id"`
-	KitchenName       string          `json:"kitchen_name"`
-	KitchenCity       string          `json:"kitchen_city"`
-	PicName           string          `json:"pic_name"`
-	PicPhone          string          `json:"pic_phone"`
-	PickupAddress     string          `json:"pickup_address"`
-	BuyerName         string          `json:"buyer_name"`
-	BuyerPhone        string          `json:"buyer_phone"`
-	ShipCount         int32           `json:"ship_count"`
+	ID                     uuid.UUID       `json:"id"`
+	OrderID                uuid.UUID       `json:"order_id"`
+	KitchenID              uuid.UUID       `json:"kitchen_id"`
+	Seq                    int16           `json:"seq"`
+	Status                 string          `json:"status"`
+	ShippingCharged        int64           `json:"shipping_charged"`
+	ShipWeightGrams        int32           `json:"ship_weight_grams"`
+	DurationMinutes        int32           `json:"duration_minutes"`
+	IceGelPacks            int16           `json:"ice_gel_packs"`
+	CourierCostActual      *int64          `json:"courier_cost_actual"`
+	PickupAt               *time.Time      `json:"pickup_at"`
+	TrackingNo             *string         `json:"tracking_no"`
+	CourierName            *string         `json:"courier_name"`
+	CourierPhone           *string         `json:"courier_phone"`
+	Eta                    *time.Time      `json:"eta"`
+	ShippedAt              *time.Time      `json:"shipped_at"`
+	DeliveredAt            *time.Time      `json:"delivered_at"`
+	DeliveredByType        *string         `json:"delivered_by_type"`
+	CompletedAt            *time.Time      `json:"completed_at"`
+	UpdatedAt              time.Time       `json:"updated_at"`
+	Version                int32           `json:"version"`
+	Method                 string          `json:"method"`
+	InternalNote           string          `json:"internal_note"`
+	EtaEnd                 *time.Time      `json:"eta_end"`
+	PackedAt               *time.Time      `json:"packed_at"`
+	KitchenReadyAt         *time.Time      `json:"kitchen_ready_at"`
+	ProductionStatus       *string         `json:"production_status"`
+	ProduceBy              *time.Time      `json:"produce_by"`
+	PackChecklist          json.RawMessage `json:"pack_checklist"`
+	SealedPhotoUploadID    *uuid.UUID      `json:"sealed_photo_upload_id"`
+	PackTempC              *float64        `json:"pack_temp_c"`
+	KitchenIssue           *string         `json:"kitchen_issue"`
+	KitchenIssueAt         *time.Time      `json:"kitchen_issue_at"`
+	KitchenIssueResolvedAt *time.Time      `json:"kitchen_issue_resolved_at"`
+	KitchenNote            string          `json:"kitchen_note"`
+	OID                    uuid.UUID       `json:"o_id"`
+	OrderNo                string          `json:"order_no"`
+	PaymentStatus          string          `json:"payment_status"`
+	AddressSnapshot        json.RawMessage `json:"address_snapshot"`
+	UserID                 uuid.UUID       `json:"user_id"`
+	KitchenName            string          `json:"kitchen_name"`
+	KitchenCity            string          `json:"kitchen_city"`
+	PicName                string          `json:"pic_name"`
+	PicPhone               string          `json:"pic_phone"`
+	PickupAddress          string          `json:"pickup_address"`
+	BuyerName              string          `json:"buyer_name"`
+	BuyerPhone             string          `json:"buyer_phone"`
+	ShipCount              int32           `json:"ship_count"`
 }
 
 func (q *Queries) GetShipmentAdmin(ctx context.Context, arg GetShipmentAdminParams) (GetShipmentAdminRow, error) {
@@ -514,6 +528,15 @@ func (q *Queries) GetShipmentAdmin(ctx context.Context, arg GetShipmentAdminPara
 		&i.EtaEnd,
 		&i.PackedAt,
 		&i.KitchenReadyAt,
+		&i.ProductionStatus,
+		&i.ProduceBy,
+		&i.PackChecklist,
+		&i.SealedPhotoUploadID,
+		&i.PackTempC,
+		&i.KitchenIssue,
+		&i.KitchenIssueAt,
+		&i.KitchenIssueResolvedAt,
+		&i.KitchenNote,
 		&i.OID,
 		&i.OrderNo,
 		&i.PaymentStatus,
@@ -784,41 +807,50 @@ func (q *Queries) ListOrderNotes(ctx context.Context, orderID uuid.UUID) ([]List
 }
 
 const listOrderShipmentsFull = `-- name: ListOrderShipmentsFull :many
-SELECT s.id, s.order_id, s.kitchen_id, s.seq, s.status, s.shipping_charged, s.ship_weight_grams, s.duration_minutes, s.ice_gel_packs, s.courier_cost_actual, s.pickup_at, s.tracking_no, s.courier_name, s.courier_phone, s.eta, s.shipped_at, s.delivered_at, s.delivered_by_type, s.completed_at, s.updated_at, s.version, s.method, s.internal_note, s.eta_end, s.packed_at, s.kitchen_ready_at, k.name AS kitchen_name, k.slug AS kitchen_slug, kc.name AS kitchen_city
+SELECT s.id, s.order_id, s.kitchen_id, s.seq, s.status, s.shipping_charged, s.ship_weight_grams, s.duration_minutes, s.ice_gel_packs, s.courier_cost_actual, s.pickup_at, s.tracking_no, s.courier_name, s.courier_phone, s.eta, s.shipped_at, s.delivered_at, s.delivered_by_type, s.completed_at, s.updated_at, s.version, s.method, s.internal_note, s.eta_end, s.packed_at, s.kitchen_ready_at, s.production_status, s.produce_by, s.pack_checklist, s.sealed_photo_upload_id, s.pack_temp_c, s.kitchen_issue, s.kitchen_issue_at, s.kitchen_issue_resolved_at, s.kitchen_note, k.name AS kitchen_name, k.slug AS kitchen_slug, kc.name AS kitchen_city
 FROM shipments s JOIN kitchens k ON k.id = s.kitchen_id JOIN cities kc ON kc.id = k.city_id
 WHERE s.order_id = $1 ORDER BY s.seq
 `
 
 type ListOrderShipmentsFullRow struct {
-	ID                uuid.UUID  `json:"id"`
-	OrderID           uuid.UUID  `json:"order_id"`
-	KitchenID         uuid.UUID  `json:"kitchen_id"`
-	Seq               int16      `json:"seq"`
-	Status            string     `json:"status"`
-	ShippingCharged   int64      `json:"shipping_charged"`
-	ShipWeightGrams   int32      `json:"ship_weight_grams"`
-	DurationMinutes   int32      `json:"duration_minutes"`
-	IceGelPacks       int16      `json:"ice_gel_packs"`
-	CourierCostActual *int64     `json:"courier_cost_actual"`
-	PickupAt          *time.Time `json:"pickup_at"`
-	TrackingNo        *string    `json:"tracking_no"`
-	CourierName       *string    `json:"courier_name"`
-	CourierPhone      *string    `json:"courier_phone"`
-	Eta               *time.Time `json:"eta"`
-	ShippedAt         *time.Time `json:"shipped_at"`
-	DeliveredAt       *time.Time `json:"delivered_at"`
-	DeliveredByType   *string    `json:"delivered_by_type"`
-	CompletedAt       *time.Time `json:"completed_at"`
-	UpdatedAt         time.Time  `json:"updated_at"`
-	Version           int32      `json:"version"`
-	Method            string     `json:"method"`
-	InternalNote      string     `json:"internal_note"`
-	EtaEnd            *time.Time `json:"eta_end"`
-	PackedAt          *time.Time `json:"packed_at"`
-	KitchenReadyAt    *time.Time `json:"kitchen_ready_at"`
-	KitchenName       string     `json:"kitchen_name"`
-	KitchenSlug       string     `json:"kitchen_slug"`
-	KitchenCity       string     `json:"kitchen_city"`
+	ID                     uuid.UUID       `json:"id"`
+	OrderID                uuid.UUID       `json:"order_id"`
+	KitchenID              uuid.UUID       `json:"kitchen_id"`
+	Seq                    int16           `json:"seq"`
+	Status                 string          `json:"status"`
+	ShippingCharged        int64           `json:"shipping_charged"`
+	ShipWeightGrams        int32           `json:"ship_weight_grams"`
+	DurationMinutes        int32           `json:"duration_minutes"`
+	IceGelPacks            int16           `json:"ice_gel_packs"`
+	CourierCostActual      *int64          `json:"courier_cost_actual"`
+	PickupAt               *time.Time      `json:"pickup_at"`
+	TrackingNo             *string         `json:"tracking_no"`
+	CourierName            *string         `json:"courier_name"`
+	CourierPhone           *string         `json:"courier_phone"`
+	Eta                    *time.Time      `json:"eta"`
+	ShippedAt              *time.Time      `json:"shipped_at"`
+	DeliveredAt            *time.Time      `json:"delivered_at"`
+	DeliveredByType        *string         `json:"delivered_by_type"`
+	CompletedAt            *time.Time      `json:"completed_at"`
+	UpdatedAt              time.Time       `json:"updated_at"`
+	Version                int32           `json:"version"`
+	Method                 string          `json:"method"`
+	InternalNote           string          `json:"internal_note"`
+	EtaEnd                 *time.Time      `json:"eta_end"`
+	PackedAt               *time.Time      `json:"packed_at"`
+	KitchenReadyAt         *time.Time      `json:"kitchen_ready_at"`
+	ProductionStatus       *string         `json:"production_status"`
+	ProduceBy              *time.Time      `json:"produce_by"`
+	PackChecklist          json.RawMessage `json:"pack_checklist"`
+	SealedPhotoUploadID    *uuid.UUID      `json:"sealed_photo_upload_id"`
+	PackTempC              *float64        `json:"pack_temp_c"`
+	KitchenIssue           *string         `json:"kitchen_issue"`
+	KitchenIssueAt         *time.Time      `json:"kitchen_issue_at"`
+	KitchenIssueResolvedAt *time.Time      `json:"kitchen_issue_resolved_at"`
+	KitchenNote            string          `json:"kitchen_note"`
+	KitchenName            string          `json:"kitchen_name"`
+	KitchenSlug            string          `json:"kitchen_slug"`
+	KitchenCity            string          `json:"kitchen_city"`
 }
 
 func (q *Queries) ListOrderShipmentsFull(ctx context.Context, orderID uuid.UUID) ([]ListOrderShipmentsFullRow, error) {
@@ -857,6 +889,15 @@ func (q *Queries) ListOrderShipmentsFull(ctx context.Context, orderID uuid.UUID)
 			&i.EtaEnd,
 			&i.PackedAt,
 			&i.KitchenReadyAt,
+			&i.ProductionStatus,
+			&i.ProduceBy,
+			&i.PackChecklist,
+			&i.SealedPhotoUploadID,
+			&i.PackTempC,
+			&i.KitchenIssue,
+			&i.KitchenIssueAt,
+			&i.KitchenIssueResolvedAt,
+			&i.KitchenNote,
 			&i.KitchenName,
 			&i.KitchenSlug,
 			&i.KitchenCity,
@@ -957,7 +998,7 @@ func (q *Queries) ListRefundsForOrder(ctx context.Context, orderID uuid.UUID) ([
 }
 
 const listShipmentItems = `-- name: ListShipmentItems :many
-SELECT oi.product_name, oi.qty, oi.unit_price, oi.variant_label,
+SELECT oi.product_name, oi.qty, oi.unit_price, oi.variant_label, oi.preorder_days,
        coalesce(oi.product_image_key,
          (SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
           WHERE pi.product_id = oi.product_id ORDER BY pi.sort_order LIMIT 1), '')::text AS image
@@ -969,6 +1010,7 @@ type ListShipmentItemsRow struct {
 	Qty          int32  `json:"qty"`
 	UnitPrice    int64  `json:"unit_price"`
 	VariantLabel string `json:"variant_label"`
+	PreorderDays *int16 `json:"preorder_days"`
 	Image        string `json:"image"`
 }
 
@@ -986,6 +1028,7 @@ func (q *Queries) ListShipmentItems(ctx context.Context, shipmentID uuid.UUID) (
 			&i.Qty,
 			&i.UnitPrice,
 			&i.VariantLabel,
+			&i.PreorderDays,
 			&i.Image,
 		); err != nil {
 			return nil, err
@@ -1039,7 +1082,7 @@ func (q *Queries) ListTempLogsForOrder(ctx context.Context, orderID uuid.UUID) (
 }
 
 const lockShipment = `-- name: LockShipment :one
-SELECT id, order_id, kitchen_id, seq, status, shipping_charged, ship_weight_grams, duration_minutes, ice_gel_packs, courier_cost_actual, pickup_at, tracking_no, courier_name, courier_phone, eta, shipped_at, delivered_at, delivered_by_type, completed_at, updated_at, version, method, internal_note, eta_end, packed_at, kitchen_ready_at FROM shipments WHERE id = $1 FOR UPDATE
+SELECT id, order_id, kitchen_id, seq, status, shipping_charged, ship_weight_grams, duration_minutes, ice_gel_packs, courier_cost_actual, pickup_at, tracking_no, courier_name, courier_phone, eta, shipped_at, delivered_at, delivered_by_type, completed_at, updated_at, version, method, internal_note, eta_end, packed_at, kitchen_ready_at, production_status, produce_by, pack_checklist, sealed_photo_upload_id, pack_temp_c, kitchen_issue, kitchen_issue_at, kitchen_issue_resolved_at, kitchen_note FROM shipments WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockShipment(ctx context.Context, id uuid.UUID) (Shipment, error) {
@@ -1072,6 +1115,15 @@ func (q *Queries) LockShipment(ctx context.Context, id uuid.UUID) (Shipment, err
 		&i.EtaEnd,
 		&i.PackedAt,
 		&i.KitchenReadyAt,
+		&i.ProductionStatus,
+		&i.ProduceBy,
+		&i.PackChecklist,
+		&i.SealedPhotoUploadID,
+		&i.PackTempC,
+		&i.KitchenIssue,
+		&i.KitchenIssueAt,
+		&i.KitchenIssueResolvedAt,
+		&i.KitchenNote,
 	)
 	return i, err
 }

@@ -563,7 +563,7 @@ func (q *Queries) DecideComplaint(ctx context.Context, arg DecideComplaintParams
 }
 
 const getComplaintAdmin = `-- name: GetComplaintAdmin :one
-SELECT c.id, c.complaint_no, c.order_id, c.shipment_id, c.user_id, c.category, c.message, c.temp_reported_c, c.affected_item_ids, c.status, c.decision, c.liable_party, c.cause, c.decision_note, c.decided_by, c.decided_at, c.due_at, c.closed_at, c.created_at, c.refund_amount, c.reply_message, o.order_no, o.address_snapshot, u.name AS buyer_name, u.phone AS buyer_phone,
+SELECT c.id, c.complaint_no, c.order_id, c.shipment_id, c.user_id, c.category, c.message, c.temp_reported_c, c.affected_item_ids, c.status, c.decision, c.liable_party, c.cause, c.decision_note, c.decided_by, c.decided_at, c.due_at, c.closed_at, c.created_at, c.refund_amount, c.reply_message, c.kitchen_request, c.kitchen_requested_at, c.kitchen_requested_by, c.kitchen_due_at, c.kitchen_response, c.kitchen_response_photo_ids, c.kitchen_responded_at, c.kitchen_responded_by, o.order_no, o.address_snapshot, u.name AS buyer_name, u.phone AS buyer_phone,
        u.refund_bank_name, u.refund_account_no, u.refund_account_name,
        s.seq, s.courier_name, s.courier_phone, s.shipped_at, s.delivered_at, s.duration_minutes, s.ice_gel_packs, s.kitchen_id,
        k.name AS kitchen_name, da.name AS decided_by_name
@@ -575,44 +575,52 @@ WHERE c.complaint_no = $1
 `
 
 type GetComplaintAdminRow struct {
-	ID                uuid.UUID       `json:"id"`
-	ComplaintNo       string          `json:"complaint_no"`
-	OrderID           uuid.UUID       `json:"order_id"`
-	ShipmentID        uuid.UUID       `json:"shipment_id"`
-	UserID            uuid.UUID       `json:"user_id"`
-	Category          string          `json:"category"`
-	Message           string          `json:"message"`
-	TempReportedC     *float64        `json:"temp_reported_c"`
-	AffectedItemIds   []uuid.UUID     `json:"affected_item_ids"`
-	Status            string          `json:"status"`
-	Decision          *string         `json:"decision"`
-	LiableParty       *string         `json:"liable_party"`
-	Cause             *string         `json:"cause"`
-	DecisionNote      *string         `json:"decision_note"`
-	DecidedBy         *uuid.UUID      `json:"decided_by"`
-	DecidedAt         *time.Time      `json:"decided_at"`
-	DueAt             time.Time       `json:"due_at"`
-	ClosedAt          *time.Time      `json:"closed_at"`
-	CreatedAt         time.Time       `json:"created_at"`
-	RefundAmount      *int64          `json:"refund_amount"`
-	ReplyMessage      string          `json:"reply_message"`
-	OrderNo           string          `json:"order_no"`
-	AddressSnapshot   json.RawMessage `json:"address_snapshot"`
-	BuyerName         string          `json:"buyer_name"`
-	BuyerPhone        string          `json:"buyer_phone"`
-	RefundBankName    *string         `json:"refund_bank_name"`
-	RefundAccountNo   *string         `json:"refund_account_no"`
-	RefundAccountName *string         `json:"refund_account_name"`
-	Seq               int16           `json:"seq"`
-	CourierName       *string         `json:"courier_name"`
-	CourierPhone      *string         `json:"courier_phone"`
-	ShippedAt         *time.Time      `json:"shipped_at"`
-	DeliveredAt       *time.Time      `json:"delivered_at"`
-	DurationMinutes   int32           `json:"duration_minutes"`
-	IceGelPacks       int16           `json:"ice_gel_packs"`
-	KitchenID         uuid.UUID       `json:"kitchen_id"`
-	KitchenName       string          `json:"kitchen_name"`
-	DecidedByName     *string         `json:"decided_by_name"`
+	ID                      uuid.UUID       `json:"id"`
+	ComplaintNo             string          `json:"complaint_no"`
+	OrderID                 uuid.UUID       `json:"order_id"`
+	ShipmentID              uuid.UUID       `json:"shipment_id"`
+	UserID                  uuid.UUID       `json:"user_id"`
+	Category                string          `json:"category"`
+	Message                 string          `json:"message"`
+	TempReportedC           *float64        `json:"temp_reported_c"`
+	AffectedItemIds         []uuid.UUID     `json:"affected_item_ids"`
+	Status                  string          `json:"status"`
+	Decision                *string         `json:"decision"`
+	LiableParty             *string         `json:"liable_party"`
+	Cause                   *string         `json:"cause"`
+	DecisionNote            *string         `json:"decision_note"`
+	DecidedBy               *uuid.UUID      `json:"decided_by"`
+	DecidedAt               *time.Time      `json:"decided_at"`
+	DueAt                   time.Time       `json:"due_at"`
+	ClosedAt                *time.Time      `json:"closed_at"`
+	CreatedAt               time.Time       `json:"created_at"`
+	RefundAmount            *int64          `json:"refund_amount"`
+	ReplyMessage            string          `json:"reply_message"`
+	KitchenRequest          *string         `json:"kitchen_request"`
+	KitchenRequestedAt      *time.Time      `json:"kitchen_requested_at"`
+	KitchenRequestedBy      *uuid.UUID      `json:"kitchen_requested_by"`
+	KitchenDueAt            *time.Time      `json:"kitchen_due_at"`
+	KitchenResponse         *string         `json:"kitchen_response"`
+	KitchenResponsePhotoIds []uuid.UUID     `json:"kitchen_response_photo_ids"`
+	KitchenRespondedAt      *time.Time      `json:"kitchen_responded_at"`
+	KitchenRespondedBy      *uuid.UUID      `json:"kitchen_responded_by"`
+	OrderNo                 string          `json:"order_no"`
+	AddressSnapshot         json.RawMessage `json:"address_snapshot"`
+	BuyerName               string          `json:"buyer_name"`
+	BuyerPhone              string          `json:"buyer_phone"`
+	RefundBankName          *string         `json:"refund_bank_name"`
+	RefundAccountNo         *string         `json:"refund_account_no"`
+	RefundAccountName       *string         `json:"refund_account_name"`
+	Seq                     int16           `json:"seq"`
+	CourierName             *string         `json:"courier_name"`
+	CourierPhone            *string         `json:"courier_phone"`
+	ShippedAt               *time.Time      `json:"shipped_at"`
+	DeliveredAt             *time.Time      `json:"delivered_at"`
+	DurationMinutes         int32           `json:"duration_minutes"`
+	IceGelPacks             int16           `json:"ice_gel_packs"`
+	KitchenID               uuid.UUID       `json:"kitchen_id"`
+	KitchenName             string          `json:"kitchen_name"`
+	DecidedByName           *string         `json:"decided_by_name"`
 }
 
 func (q *Queries) GetComplaintAdmin(ctx context.Context, complaintNo string) (GetComplaintAdminRow, error) {
@@ -640,6 +648,14 @@ func (q *Queries) GetComplaintAdmin(ctx context.Context, complaintNo string) (Ge
 		&i.CreatedAt,
 		&i.RefundAmount,
 		&i.ReplyMessage,
+		&i.KitchenRequest,
+		&i.KitchenRequestedAt,
+		&i.KitchenRequestedBy,
+		&i.KitchenDueAt,
+		&i.KitchenResponse,
+		&i.KitchenResponsePhotoIds,
+		&i.KitchenRespondedAt,
+		&i.KitchenRespondedBy,
 		&i.OrderNo,
 		&i.AddressSnapshot,
 		&i.BuyerName,
@@ -918,7 +934,7 @@ func (q *Queries) ListShipmentTemps(ctx context.Context, shipmentID uuid.UUID) (
 }
 
 const lockComplaint = `-- name: LockComplaint :one
-SELECT id, complaint_no, order_id, shipment_id, user_id, category, message, temp_reported_c, affected_item_ids, status, decision, liable_party, cause, decision_note, decided_by, decided_at, due_at, closed_at, created_at, refund_amount, reply_message FROM complaints WHERE id = $1 FOR UPDATE
+SELECT id, complaint_no, order_id, shipment_id, user_id, category, message, temp_reported_c, affected_item_ids, status, decision, liable_party, cause, decision_note, decided_by, decided_at, due_at, closed_at, created_at, refund_amount, reply_message, kitchen_request, kitchen_requested_at, kitchen_requested_by, kitchen_due_at, kitchen_response, kitchen_response_photo_ids, kitchen_responded_at, kitchen_responded_by FROM complaints WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockComplaint(ctx context.Context, id uuid.UUID) (Complaint, error) {
@@ -946,6 +962,14 @@ func (q *Queries) LockComplaint(ctx context.Context, id uuid.UUID) (Complaint, e
 		&i.CreatedAt,
 		&i.RefundAmount,
 		&i.ReplyMessage,
+		&i.KitchenRequest,
+		&i.KitchenRequestedAt,
+		&i.KitchenRequestedBy,
+		&i.KitchenDueAt,
+		&i.KitchenResponse,
+		&i.KitchenResponsePhotoIds,
+		&i.KitchenRespondedAt,
+		&i.KitchenRespondedBy,
 	)
 	return i, err
 }

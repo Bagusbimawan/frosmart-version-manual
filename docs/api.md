@@ -52,9 +52,15 @@ Uang disimpan sebagai `bigint` rupiah. Waktu disimpan sebagai `timestamptz` (UTC
 
 ### Portal penjual
 - `auth_identities` (provider `google`, `subject` = sub Google, `account_id` → `auth_accounts`): login dengan Google untuk pembeli. Akun baru dari Google wajib mengisi nomor WhatsApp, lalu tersimpan di `auth_accounts` + `users` seperti pendaftaran biasa (email = email Google). Kalau email atau nomor sudah punya akun, Google baru ditautkan setelah pembeli memasukkan kata sandi akun itu sekali, untuk mencegah pengambilalihan akun.
-- `kitchen_members`: akun login dapur (identitas di `auth_accounts`), `must_change_password`, kunci 15 menit setelah 5 kali salah.
+- `kitchen_members`: akun login dapur (identitas di `auth_accounts`), status `diundang|aktif|nonaktif`, `linked_account` (nomor/email sudah punya akun pembeli), `agreed_at`, `last_login_ua`, kunci 15 menit setelah 5 kali salah. `must_change_password` hanya untuk akun lama bersandi sementara.
+- `kitchen_invites`: tautan aktivasi (7 hari) / atur ulang sandi (24 jam), sekali pakai; yang disimpan hanya hash sha256 token.
 - `product_submissions`: pengajuan produk baru/perubahan dari dapur (`payload` = isian form). Produk di toko baru berubah setelah admin menyetujui.
-- `shipments.kitchen_ready_at`: dapur menandai kiriman siap dijemput.
+- `products`: + `min_order`, `preorder_enabled`, `preorder_days` (1–14), `preorder_weekly_quota` (nullable), `preorder_max_per_order`; `product_activity` mencatat perubahan stok/pre-order dari dapur.
+- `order_items.preorder_days`: item pre-order (snapshot saat checkout, tidak mengurangi stok).
+- `shipments`: `kitchen_ready_at`, `production_status` (`menunggu|diproduksi|selesai`, hanya kiriman pre-order), `produce_by`, `pack_checklist` jsonb, `pack_temp_c`, `sealed_photo_upload_id`, `kitchen_issue` (+ `_at`, `_resolved_at`), `kitchen_note` (catatan admin untuk dapur).
+- `kitchens`: + `accepting_orders`, `closed_from/closed_until/closed_reason`, `low_stock_threshold`, `notify_prefs` jsonb, `pending_story/pending_cover_upload_id/profile_submitted_at/profile_reject_reason`.
+- `payout_requests`: `request_no` (`PNC-0001`), kitchen_id, amount, status (`diajukan|dibayar|ditolak`), `bank_snapshot` jsonb, requested_by, proof_upload_id, paid_by/paid_at, reject_reason. Maks. satu `diajukan` per dapur (unique partial index), min. Rp100.000.
+- `complaints`: + `kitchen_request`, `kitchen_requested_at`, `kitchen_due_at`, `kitchen_response`, `kitchen_responded_at`, `kitchen_response_photo_ids`.
 
 ## Endpoint (ringkas)
 Prefix `/api/v1`. Respons error: `{ "error": { "code", "message" } }` dalam Bahasa Indonesia.
@@ -96,19 +102,30 @@ CRUD /admin/shipping-rates  /admin/cities  /admin/pickup-schedules  /admin/holid
 GET  /admin/reports?from=&to=&kitchen=   GET /admin/reports/export.csv
 CRUD /admin/admins (owner)   GET /admin/activity
 POST /admin/wa-logs   (catat "WA dibuka")
-GET/POST /admin/kitchens/{id}/members   POST /admin/kitchens/{id}/members/{mid}/reset   PATCH /admin/kitchens/{id}/members/{mid}
+GET/POST /admin/kitchens/{id}/members (POST → {member, linked_existing, invite{invite_url, expires_at, purpose, wa_text, phone}})
+POST /admin/kitchens/{id}/members/{mid}/invite (tautan aktivasi baru / atur ulang sandi)   PATCH /admin/kitchens/{id}/members/{mid}
+POST /admin/kitchens/{id}/profile/approve | /reject {reason}
+GET  /admin/payout-requests?status=riwayat   POST /admin/payout-requests/{id}/pay {proof_upload_id, mutation_checked} → {wa}
+POST /admin/payout-requests/{id}/reject {reason}   GET /admin/payout-requests/{id}/proof
+POST /admin/complaints/{no}/kitchen-request {note, due_hours 1–72}
+POST /admin/shipments/{id}/issue/resolve   PUT /admin/shipments/{id}/kitchen-note {note}
 GET  /admin/product-submissions?status=riwayat   GET /admin/product-submissions/{id}   POST /admin/product-submissions/{id}/approve | /reject
 ```
 
 **Portal penjual** (`/kitchen/...`, cookie `fmk_*`, semua data dibatasi ke dapur milik akun)
 ```
-POST /kitchen/auth/login | /auth/refresh | /auth/logout   POST /kitchen/auth/password (wajib setelah sandi sementara)
-GET  /kitchen/me   (akun, dapur, jadwal jemput, ringkasan)
-GET  /kitchen/orders?tab=siapkan|dikirim|selesai   POST /kitchen/shipments/{id}/ready {ready}
-GET  /kitchen/products   POST /kitchen/products (ajukan produk baru)   GET/PUT /kitchen/products/{id} (ajukan perubahan)
-PATCH /kitchen/products/{id}/stock | /visible   (langsung berlaku, tanpa persetujuan)
-GET/PUT/DELETE /kitchen/submissions/{id}   POST /kitchen/uploads/presign | /uploads/confirm (foto produk)
-GET  /kitchen/payouts   GET /kitchen/payouts/orders?period=
+GET  /kitchen/invites/{token}   POST /kitchen/invites/{token}/accept {password, agree}   (publik; aktivasi / atur ulang sandi → langsung masuk)
+POST /kitchen/auth/login | /auth/refresh | /auth/logout | /auth/logout-all   POST /kitchen/auth/password
+GET  /kitchen/me   (akun, dapur, jadwal jemput, notify_prefs, badges)   GET /kitchen/home   (beranda: jemput hari ini, pre-order, persiapan, saldo, kabar)
+PATCH /kitchen/settings {accepting_orders?, low_stock_threshold?, notify_prefs?, closure?{from, until, reason}}   POST /kitchen/profile {story?, cover_upload_id?}
+GET  /kitchen/orders?tab=kemas|preorder|siap|dikirim|selesai|kendala   (+ counts)
+POST /kitchen/shipments/{id}/ready {ready}   PUT /kitchen/shipments/{id}/pack {checklist, sealed_photo_upload_id, pack_temp_c}
+POST /kitchen/shipments/{id}/production {status}   POST /kitchen/shipments/{id}/issue {issue}
+GET  /kitchen/products   POST /kitchen/products (ajukan produk baru)   GET/PUT /kitchen/products/{id} (ajukan perubahan)   GET /kitchen/products/activity
+PATCH /kitchen/products/{id}/stock | /preorder | /visible   (langsung berlaku, tercatat di riwayat)
+GET/PUT/DELETE /kitchen/submissions/{id}   POST /kitchen/uploads/presign | /uploads/confirm (foto produk, foto segel, foto tanggapan, sampul)
+GET  /kitchen/finance   GET /kitchen/finance/ledger.csv   POST /kitchen/payout-requests   GET /kitchen/payout-requests/{id}/proof
+GET  /kitchen/complaints   GET /kitchen/complaints/{id}   POST /kitchen/complaints/{id}/response {response, photo_upload_ids ≤ 3}
 ```
 
 ## Seed (data contoh dari screenshot)

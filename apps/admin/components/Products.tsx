@@ -44,6 +44,8 @@ function payload(p: Product, images: string[]) {
     cooking_guide: p.cooking_guide, storage_guide: p.storage_guide, price: p.price, distributor_price: p.distributor_price || null, stock: p.stock, max_per_order: p.max_per_order, net_weight: p.net_weight,
     contents: p.contents, ship_weight_grams: p.ship_weight_grams, storage_temp: p.storage_temp, shelf_life: p.shelf_life, box_size: p.box_size,
     pirt_no: p.pirt_no ?? "", halal_no: p.halal_no ?? "", status: p.status, image_upload_ids: images,
+    min_order: p.min_order || 1,
+    preorder: { enabled: !!p.preorder_enabled, days: p.preorder_days || 3, weekly_quota: p.preorder_weekly_quota || null, max_per_order: p.preorder_max_per_order || p.max_per_order || 10 },
   };
 }
 
@@ -193,7 +195,7 @@ export function ProductForm({ id }: { id?: string }) {
   const { data: detail } = useQuery({ queryKey: ["product", id], queryFn: () => api<ProductDetail>(`/products/${id}`), enabled: !!id });
   const empty: Product = { id: "", kitchen_id: "", category_id: 0, name: "", slug: "", description: "", ingredients: "", cooking_guide: "", storage_guide: "", price: 0, distributor_price: null, stock: 0,
     max_per_order: 10, net_weight: "", contents: "", ship_weight_grams: 0, storage_temp: "−18 °C", shelf_life: "3 bulan", box_size: "kecil", halal_certified: false,
-    pirt_no: null, halal_no: null, status: "draf", version: 0, updated_at: "" };
+    pirt_no: null, halal_no: null, status: "draf", version: 0, updated_at: "", min_order: 1, preorder_enabled: false, preorder_days: 3, preorder_weekly_quota: null, preorder_max_per_order: 10 };
   const [p, setP] = useState<Product>(empty);
   const [imgs, setImgs] = useState<{ upload_id: string; url: string }[]>([]);
   const [weightS, setWeightS] = useState("");
@@ -310,7 +312,21 @@ export function ProductForm({ id }: { id?: string }) {
                 <div><L h={`${fid}-s`}>Stok tersedia</L><input id={`${fid}-s`} inputMode="numeric" value={p.stock} onChange={(e) => set("stock", Number(digits(e.target.value)))} className={cn(inputClass, "h-12")} {...inv("stock")} />
                   <p className="mt-1.5 text-[13px] text-muted">Diperbarui dapur lewat WA, diinput admin.</p></div>
                 <div><L h={`${fid}-m`}>Maks. per pesanan</L><input id={`${fid}-m`} inputMode="numeric" value={p.max_per_order} onChange={(e) => set("max_per_order", Number(digits(e.target.value)))} className={cn(inputClass, "h-12")} {...inv("max_per_order")} /><E k="max_per_order" /></div>
+                <div><L h={`${fid}-mo`}>Minimal pesan</L><input id={`${fid}-mo`} inputMode="numeric" value={p.min_order ?? 1} onChange={(e) => set("min_order", Number(digits(e.target.value)) || 1)} className={cn(inputClass, "h-12")} {...inv("min_order")} /><E k="min_order" /></div>
               </div>
+              <fieldset className="mt-4 rounded-xl border border-line p-4">
+                <legend className="px-1 text-[15px] font-bold">Pre-order</legend>
+                <label className="flex items-center gap-2.5 text-[15px]"><input type="checkbox" checked={!!p.preorder_enabled} onChange={(e) => set("preorder_enabled", e.target.checked)} className="size-[18px] accent-purple" />
+                  Terima pre-order saat stok habis</label>
+                <p className="mt-1 text-[13px] text-muted">Pembeli bayar penuh di awal; dapur memasak setelah pembayaran diverifikasi. Dapur juga bisa mengatur ini dari portal penjual.</p>
+                {p.preorder_enabled ? (
+                  <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div><L h={`${fid}-pd`}>Lama produksi (hari)</L><input id={`${fid}-pd`} inputMode="numeric" value={p.preorder_days ?? 3} onChange={(e) => set("preorder_days", Number(digits(e.target.value)))} className={cn(inputClass, "h-12")} {...inv("preorder.days")} /><E k="preorder.days" /></div>
+                    <div><L h={`${fid}-pq`}>Kuota per minggu</L><input id={`${fid}-pq`} inputMode="numeric" placeholder="Tanpa batas" value={p.preorder_weekly_quota ?? ""} onChange={(e) => set("preorder_weekly_quota", Number(digits(e.target.value)) || null)} className={cn(inputClass, "h-12")} {...inv("preorder.weekly_quota")} /><E k="preorder.weekly_quota" /></div>
+                    <div><L h={`${fid}-pm`}>Maks. per pesanan</L><input id={`${fid}-pm`} inputMode="numeric" value={p.preorder_max_per_order ?? p.max_per_order} onChange={(e) => set("preorder_max_per_order", Number(digits(e.target.value)))} className={cn(inputClass, "h-12")} {...inv("preorder.max_per_order")} /><E k="preorder.max_per_order" /></div>
+                  </div>
+                ) : null}
+              </fieldset>
             </section>
             <section className={card}>
               <h2 className="text-[17px] font-bold">Berat, simpan &amp; pengiriman</h2>

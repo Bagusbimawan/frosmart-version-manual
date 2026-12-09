@@ -55,6 +55,9 @@ function RowCard({ r, active, onPick }: { r: ShipRow; active: boolean; onPick: (
       </div>
       <p className="font-bold">{r.kitchen_name} → {shortName(r.buyer_name)}</p>
       <p className="text-[14px] text-muted">{rowSub(r)}</p>
+      {r.kitchen_issue ? <p className="mt-1 text-[13px] font-bold text-warn">Kendala dari dapur: {r.kitchen_issue}</p> : null}
+      {r.production_status && r.production_status !== "selesai" && (r.status === "menunggu_jadwal" || r.status === "dikemas")
+        ? <p className="mt-1 text-[13px] font-semibold text-purple">Pre-order · {r.production_status === "diproduksi" ? "sedang diproduksi" : "menunggu produksi"}</p> : null}
       {r.kitchen_ready_at && (r.status === "menunggu_jadwal" || r.status === "dikemas")
         ? <p className="mt-1 text-[13px] font-bold text-success">Dapur: siap dijemput sejak {timeWIB(r.kitchen_ready_at)}</p> : null}
     </button>

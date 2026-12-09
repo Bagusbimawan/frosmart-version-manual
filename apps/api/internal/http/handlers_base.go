@@ -16,6 +16,9 @@ import (
 )
 
 // GET /healthz — dipakai docker healthcheck.
+// Version: versi aplikasi, diisi saat build (-ldflags -X …/internal/http.Version=1.7.0).
+var Version = "dev"
+
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
@@ -29,7 +32,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	} else if err := s.redis.Ping(ctx).Err(); err != nil {
 		checks["redis"], status = "error", http.StatusServiceUnavailable
 	}
-	writeJSON(w, status, map[string]any{"status": map[bool]string{true: "ok", false: "degraded"}[status == 200], "checks": checks, "time": time.Now().UTC()})
+	writeJSON(w, status, map[string]any{"status": map[bool]string{true: "ok", false: "degraded"}[status == 200], "checks": checks, "version": Version, "time": time.Now().UTC()})
 }
 
 func mapServiceErr(err error) error {
