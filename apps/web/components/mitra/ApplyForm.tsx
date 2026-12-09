@@ -11,6 +11,8 @@ const schema = z.object({
   owner_name: z.string().trim().min(2, "Isi nama pemilik."),
   phone: z.string().trim().regex(/^[0-9+\s-]{9,16}$/, "Nomor WhatsApp tidak valid."),
   city_name: z.string().trim().min(2, "Isi kota/kabupaten."),
+  area: z.string().trim().min(2, "Isi kecamatan/area dapur."),
+  address: z.string().trim().min(10, "Isi alamat dapur lengkap (jalan, nomor, RT/RW) supaya tim bisa survei dan kurir bisa menjemput."),
 });
 
 const STATUS = [
@@ -115,8 +117,8 @@ export function ApplyForm({ categories }: { categories: string[] }) {
           {text("owner_name", "Nama pemilik", { req: true, auto: "name" })}
           {text("phone", "Nomor WhatsApp", { req: true, placeholder: "0812 3456 7890", auto: "tel", mode: "tel", hint: "Tim Frosmart menghubungi lewat nomor ini." })}
           {text("city_name", "Kota / kabupaten", { req: true, placeholder: "Contoh: Bekasi" })}
-          {text("area", "Kecamatan / area", { placeholder: "Contoh: Jatiasih" })}
-          {text("address", "Alamat dapur", { auto: "street-address" })}
+          {text("area", "Kecamatan / area", { req: true, placeholder: "Contoh: Jatiasih" })}
+          {text("address", "Alamat dapur", { req: true, auto: "street-address", placeholder: "Jalan, nomor rumah, RT/RW, kelurahan" })}
         </div>
       </fieldset>
 

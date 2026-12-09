@@ -188,7 +188,8 @@ function NewKitchen({ open, onClose, cities, onDone }: { open: boolean; onClose:
           <select id={`${fid}-city`} value={v.city_id} onChange={(e) => setV({ ...v, city_id: Number(e.target.value) })} className={cn(inputClass, "h-11")}>
             <option value={0}>Pilih kota</option>{cities.filter((c) => c.in_service_area).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           {errors.city_id ? <p className="mt-1 text-[13px] text-danger">{errors.city_id}</p> : null}</div>
-        {f("area", "Kecamatan / area")}{f("pickup_address", "Alamat pickup")}
+        {f("area", "Kecamatan / area", { placeholder: "Contoh: Jatiasih" })}{f("pickup_address", "Alamat pickup", { placeholder: "Jalan, nomor rumah, RT/RW, kelurahan", autoComplete: "street-address" })}
+        <p className="text-[13px] text-muted">Semua isian wajib. Alamat pickup dipakai kurir untuk menjemput paket.</p>
       </div>
     </Dialog>
   );

@@ -558,6 +558,13 @@ func (s *Server) adminCreateKitchen(w http.ResponseWriter, r *http.Request) {
 	if in.CityID == 0 {
 		fe["city_id"] = "Pilih kota."
 	}
+	if utf8.RuneCountInString(strings.TrimSpace(in.Area)) < 2 {
+		fe["area"] = "Isi kecamatan/area dapur."
+	}
+	// Alamat pickup wajib: dipakai kurir mitra logistik berpendingin untuk menjemput.
+	if utf8.RuneCountInString(strings.TrimSpace(in.PickupAddress)) < 10 {
+		fe["pickup_address"] = "Isi alamat pickup lengkap (jalan, nomor, RT/RW)."
+	}
 	if len(fe) > 0 {
 		writeErr(w, r, Validation(fe))
 		return
@@ -780,10 +787,14 @@ func (s *Server) publicApplication(w http.ResponseWriter, r *http.Request) {
 	if !okP {
 		fe["phone"] = "Nomor WhatsApp tidak valid."
 	}
-	for k, v := range map[string]string{"kitchen_name": in.KitchenName, "owner_name": in.OwnerName, "city_name": in.CityName} {
+	for k, v := range map[string]string{"kitchen_name": in.KitchenName, "owner_name": in.OwnerName, "city_name": in.CityName, "area": in.Area} {
 		if n := utf8.RuneCountInString(strings.TrimSpace(v)); n < 2 || n > 120 {
 			fe[k] = "Wajib diisi."
 		}
+	}
+	// Alamat dapur wajib: dipakai untuk survei dapur dan alamat jemput kurir.
+	if n := utf8.RuneCountInString(strings.TrimSpace(in.Address)); n < 10 || n > 500 {
+		fe["address"] = "Isi alamat dapur lengkap (jalan, nomor, RT/RW)."
 	}
 	if len(in.Categories) > 10 || utf8.RuneCountInString(in.Message) > 2000 {
 		fe["message"] = "Isian terlalu panjang."
