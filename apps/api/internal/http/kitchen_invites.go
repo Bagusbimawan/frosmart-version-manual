@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -124,43 +125,9 @@ func (s *Server) adminCreateKitchenMember(w http.ResponseWriter, r *http.Request
 		writeErr(w, r, Validation(fe))
 		return
 	}
-	// Sandi acak yang tidak diketahui siapa pun: akun baru bisa dipakai setelah dapur membuat sandi lewat tautan.
-	placeholder, _ := newInviteToken()
-	linked := false
-	au, err := s.idp.CreateUser(ctx, deref(email), phone, placeholder, map[string]any{"name": name, "kind": "kitchen_members"})
-	if errors.Is(err, auth.ErrAlreadyRegistered) && au.ID != "" {
-		authID := uuid.MustParse(au.ID)
-		if _, aerr := s.q.GetAdminByAuthID(ctx, &authID); aerr == nil {
-			writeErr(w, r, Validation(map[string]string{"phone": "Nomor/email ini dipakai akun admin. Pakai nomor lain untuk akun penjual."}))
-			return
-		}
-		if _, merr := s.q.GetKitchenMemberByAuthID(ctx, authID); merr == nil {
-			writeErr(w, r, Validation(map[string]string{"phone": "Nomor/email ini sudah terdaftar sebagai akun penjual."}))
-			return
-		}
-		linked = true
-	} else if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	authID := uuid.MustParse(au.ID)
 	a := adminOf(r)
-	var m store.KitchenMember
-	var inv inviteOut
-	err = s.shop().Tx(ctx, func(q *store.Queries) error {
-		var err error
-		m, err = q.CreateKitchenMember(ctx, store.CreateKitchenMemberParams{KitchenID: kid, AuthUserID: authID, Name: name, Phone: phone, Email: email,
-			MustChangePassword: false, CreatedBy: &a.ID, Status: "diundang", LinkedAccount: linked})
-		if err != nil {
-			return err
-		}
-		inv, err = s.issueInvite(ctx, q, m, k.Name, "aktivasi", &a.ID)
-		return err
-	})
+	m, linked, inv, err := s.createMemberInvite(ctx, kid, k.Name, name, phone, email, &a.ID)
 	if err != nil {
-		if !linked {
-			_ = s.idp.DeleteUser(context.WithoutCancel(ctx), au.ID)
-		}
 		writeErr(w, r, err)
 		return
 	}
@@ -313,4 +280,113 @@ func (s *Server) kitchenAcceptInvite(w http.ResponseWriter, r *http.Request) {
 	_ = s.q.SetKitchenMemberUA(ctx, store.SetKitchenMemberUAParams{ID: inv.MemberID, LastLoginUa: uaLabel(r.UserAgent())})
 	s.setKitchenCookies(w, sess)
 	ok(w, map[string]any{"ok": true})
+}
+
+// createMemberInvite: buat akun penjual berstatus "diundang" + tautan aktivasi. Kalau nomor/email sudah
+// punya akun pembeli, akun itu ditautkan (aktivasi meminta sandi akun tersebut). Dipakai admin & CLI demo-seller.
+func (s *Server) createMemberInvite(ctx context.Context, kid uuid.UUID, kitchenName, name, phone string, email *string, adminID *uuid.UUID) (store.KitchenMember, bool, inviteOut, error) {
+	// Sandi acak yang tidak diketahui siapa pun: akun baru bisa dipakai setelah dapur membuat sandi lewat tautan.
+	placeholder, _ := newInviteToken()
+	linked := false
+	au, err := s.idp.CreateUser(ctx, deref(email), phone, placeholder, map[string]any{"name": name, "kind": "kitchen_members"})
+	if errors.Is(err, auth.ErrAlreadyRegistered) && au.ID != "" {
+		authID := uuid.MustParse(au.ID)
+		if _, aerr := s.q.GetAdminByAuthID(ctx, &authID); aerr == nil {
+			return store.KitchenMember{}, false, inviteOut{}, Validation(map[string]string{"phone": "Nomor/email ini dipakai akun admin. Pakai nomor lain untuk akun penjual."})
+		}
+		if _, merr := s.q.GetKitchenMemberByAuthID(ctx, authID); merr == nil {
+			return store.KitchenMember{}, false, inviteOut{}, Validation(map[string]string{"phone": "Nomor/email ini sudah terdaftar sebagai akun penjual."})
+		}
+		linked = true
+	} else if err != nil {
+		return store.KitchenMember{}, false, inviteOut{}, err
+	}
+	authID := uuid.MustParse(au.ID)
+	var m store.KitchenMember
+	var inv inviteOut
+	err = s.shop().Tx(ctx, func(q *store.Queries) error {
+		var err error
+		m, err = q.CreateKitchenMember(ctx, store.CreateKitchenMemberParams{KitchenID: kid, AuthUserID: authID, Name: name, Phone: phone, Email: email,
+			MustChangePassword: false, CreatedBy: adminID, Status: "diundang", LinkedAccount: linked})
+		if err != nil {
+			return err
+		}
+		inv, err = s.issueInvite(ctx, q, m, kitchenName, "aktivasi", adminID)
+		return err
+	})
+	if err != nil && !linked {
+		_ = s.idp.DeleteUser(context.WithoutCancel(ctx), au.ID)
+	}
+	return m, linked, inv, err
+}
+
+// DemoSellerResult: hasil perintah `frosmart demo-seller`.
+type DemoSellerResult struct {
+	KitchenName string
+	InviteURL   string
+	ExpiresAt   time.Time
+	Linked      bool
+	Existing    bool
+}
+
+// CreateDemoSeller membuat dapur uji "Dapur Demo Portal" berstatus NONAKTIF (tidak tampil ke pembeli) beserta akun
+// penjual berstatus diundang, lalu mengembalikan tautan aktivasi. Kalau akun dengan nomor itu sudah ada di dapur demo
+// dan belum aktif, dibuat tautan aktivasi baru. Tercatat di admin_activity_log (aktor: sistem/CLI).
+func CreateDemoSeller(ctx context.Context, d Deps, name, rawPhone string) (DemoSellerResult, error) {
+	s := New(d)
+	phone, okP := domain.NormalizePhone(rawPhone)
+	if !okP {
+		return DemoSellerResult{}, errors.New("nomor WhatsApp tidak valid")
+	}
+	name = strings.TrimSpace(name)
+	if n := utf8.RuneCountInString(name); n < 2 || n > 80 {
+		return DemoSellerResult{}, errors.New("nama 2–80 huruf")
+	}
+	const slug, kname = "dapur-demo-portal", "Dapur Demo Portal"
+	var kid uuid.UUID
+	err := s.pool.QueryRow(ctx, `SELECT id FROM kitchens WHERE slug = $1`, slug).Scan(&kid)
+	if errors.Is(err, pgx.ErrNoRows) {
+		var cityID int64
+		if err := s.pool.QueryRow(ctx, `SELECT id FROM cities WHERE active AND in_service_area ORDER BY id LIMIT 1`).Scan(&cityID); err != nil {
+			return DemoSellerResult{}, fmt.Errorf("belum ada kota area layanan: %w", err)
+		}
+		if err := s.pool.QueryRow(ctx, `INSERT INTO kitchens (name, slug, pic_name, pic_phone, city_id, pickup_address, status, area, short_story, story)
+			VALUES ($1, $2, $3, $4, $5, '[ALAMAT DAPUR DEMO, hanya untuk uji portal penjual]', 'nonaktif', '[AREA DEMO]', '', '') RETURNING id`,
+			kname, slug, name, phone, cityID).Scan(&kid); err != nil {
+			return DemoSellerResult{}, err
+		}
+	} else if err != nil {
+		return DemoSellerResult{}, err
+	} else if _, err := s.pool.Exec(ctx, `UPDATE kitchens SET status = 'nonaktif' WHERE id = $1`, kid); err != nil {
+		return DemoSellerResult{}, err
+	}
+	res := DemoSellerResult{KitchenName: kname}
+	var existing store.KitchenMember
+	err = s.pool.QueryRow(ctx, `SELECT id FROM kitchen_members WHERE kitchen_id = $1 AND phone = $2`, kid, phone).Scan(&existing.ID)
+	switch {
+	case err == nil:
+		m, err := s.q.GetKitchenMember(ctx, existing.ID)
+		if err != nil {
+			return res, err
+		}
+		if m.Status != "diundang" {
+			return res, errors.New("akun penjual demo dengan nomor ini sudah aktif; masuk di /penjual/masuk (lupa sandi: buat tautan atur ulang dari admin)")
+		}
+		inv, err := s.issueInvite(ctx, s.q, m, kname, "aktivasi", nil)
+		if err != nil {
+			return res, err
+		}
+		res.InviteURL, res.ExpiresAt, res.Linked, res.Existing = inv.URL, inv.ExpiresAt, m.LinkedAccount, true
+	case errors.Is(err, pgx.ErrNoRows):
+		_, linked, inv, err := s.createMemberInvite(ctx, kid, kname, name, phone, nil, nil)
+		if err != nil {
+			return res, err
+		}
+		res.InviteURL, res.ExpiresAt, res.Linked = inv.URL, inv.ExpiresAt, linked
+	default:
+		return res, err
+	}
+	_, _ = s.pool.Exec(ctx, `INSERT INTO admin_activity_log (admin_id, action, entity, entity_id, after) VALUES (NULL, 'kitchen_member.demo_invite', 'kitchen', $1, jsonb_build_object('source', 'cli', 'phone', $2::text))`,
+		kid.String(), phone)
+	return res, nil
 }

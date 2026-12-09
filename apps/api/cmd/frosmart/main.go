@@ -1,4 +1,7 @@
-// Biner tunggal Frosmart API. Mode: serve (default) | worker | migrate | seed | healthcheck.
+// Biner tunggal Frosmart API. Mode: serve (default) | worker | migrate | seed | demo-seller | healthcheck.
+//
+//	frosmart demo-seller -phone 0812xxxxxxxx -name "Nama"
+//	  → dapur uji "Dapur Demo Portal" (NONAKTIF, tidak tampil ke pembeli) + akun penjual + tautan aktivasi.
 package main
 
 import (
@@ -48,13 +51,20 @@ func main() {
 	}
 	fs := flag.NewFlagSet(mode, flag.ExitOnError)
 	assets := fs.String("assets", "../../assets/img/landing", "folder foto contoh untuk seed")
+	demoPhone := fs.String("phone", "", "demo-seller: nomor WhatsApp untuk login portal penjual")
+	demoName := fs.String("name", "Penjual Demo", "demo-seller: nama pemegang akun")
 	_ = fs.Parse(os.Args[min(2, len(os.Args)):])
+	demo = demoArgs{phone: *demoPhone, name: *demoName}
 
 	if err := run(mode, *assets); err != nil {
 		slog.Error("gagal", "mode", mode, "err", err)
 		os.Exit(1)
 	}
 }
+
+type demoArgs struct{ phone, name string }
+
+var demo demoArgs
 
 func run(mode, assets string) error {
 	cfg, err := config.Load()
@@ -95,6 +105,25 @@ func run(mode, assets string) error {
 	}
 
 	switch mode {
+	case "demo-seller":
+		if demo.phone == "" {
+			return errors.New("isi -phone (nomor WhatsApp untuk login portal penjual)")
+		}
+		if err := db.Migrate(cfg.DatabaseURL); err != nil {
+			return err
+		}
+		res, err := httpapi.CreateDemoSeller(ctx, httpapi.Deps{Config: cfg, Pool: pool, Storage: store, Auth: idp, Verifier: idp.Verifier()}, demo.name, demo.phone)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("\nDapur uji : %s (status NONAKTIF, tidak tampil ke pembeli)\n", res.KitchenName)
+		if res.Linked {
+			fmt.Println("Catatan   : nomor ini sudah punya akun Frosmart; saat aktivasi masukkan kata sandi akun tersebut.")
+		}
+		fmt.Printf("Aktivasi  : %s\nBerlaku   : sampai %s, sekali pakai\nSetelah itu masuk di %s/penjual/masuk\n\n",
+			res.InviteURL, domain.DateTimeWIB(res.ExpiresAt), cfg.WebOrigin)
+		return nil
+
 	case "seed":
 		if err := db.Migrate(cfg.DatabaseURL); err != nil {
 			return err
