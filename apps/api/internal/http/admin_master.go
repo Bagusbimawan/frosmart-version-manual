@@ -100,27 +100,29 @@ func (s *Server) adminProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 type productReq struct {
-	Version         int32       `json:"version"`
-	KitchenID       uuid.UUID   `json:"kitchen_id"`
-	CategoryID      int64       `json:"category_id"`
-	Name            string      `json:"name"`
-	Description     string      `json:"description"`
-	Ingredients     string      `json:"ingredients"`
-	CookingGuide    string      `json:"cooking_guide"`
-	StorageGuide    string      `json:"storage_guide"`
-	Price           int64       `json:"price"`
-	Stock           int32       `json:"stock"`
-	MaxPerOrder     int32       `json:"max_per_order"`
-	NetWeight       string      `json:"net_weight"`
-	Contents        string      `json:"contents"`
-	ShipWeightGrams int32       `json:"ship_weight_grams"`
-	StorageTemp     string      `json:"storage_temp"`
-	ShelfLife       string      `json:"shelf_life"`
-	BoxSize         string      `json:"box_size"`
-	PirtNo          string      `json:"pirt_no"`
-	HalalNo         string      `json:"halal_no"`
-	Status          string      `json:"status"`
-	ImageUploadIDs  []uuid.UUID `json:"image_upload_ids"`
+	Version      int32     `json:"version"`
+	KitchenID    uuid.UUID `json:"kitchen_id"`
+	CategoryID   int64     `json:"category_id"`
+	Name         string    `json:"name"`
+	Description  string    `json:"description"`
+	Ingredients  string    `json:"ingredients"`
+	CookingGuide string    `json:"cooking_guide"`
+	StorageGuide string    `json:"storage_guide"`
+	Price        int64     `json:"price"`
+	// Harga beli Frosmart dari dapur (kerja sama harga distributor). Tidak pernah dikirim ke pembeli.
+	DistributorPrice *int64      `json:"distributor_price"`
+	Stock            int32       `json:"stock"`
+	MaxPerOrder      int32       `json:"max_per_order"`
+	NetWeight        string      `json:"net_weight"`
+	Contents         string      `json:"contents"`
+	ShipWeightGrams  int32       `json:"ship_weight_grams"`
+	StorageTemp      string      `json:"storage_temp"`
+	ShelfLife        string      `json:"shelf_life"`
+	BoxSize          string      `json:"box_size"`
+	PirtNo           string      `json:"pirt_no"`
+	HalalNo          string      `json:"halal_no"`
+	Status           string      `json:"status"`
+	ImageUploadIDs   []uuid.UUID `json:"image_upload_ids"`
 }
 
 func validateProduct(in *productReq) map[string]string {
@@ -137,6 +139,12 @@ func validateProduct(in *productReq) map[string]string {
 	}
 	if in.Price < 5000 || in.Price > 10_000_000 {
 		fe["price"] = "Harga wajib diisi dan minimal Rp5.000."
+	}
+	if in.DistributorPrice != nil && *in.DistributorPrice <= 0 {
+		in.DistributorPrice = nil
+	}
+	if d := in.DistributorPrice; d != nil && *d > in.Price {
+		fe["distributor_price"] = "Harga distributor tidak boleh melebihi harga jual."
 	}
 	if in.Stock < 0 || in.Stock > 100000 {
 		fe["stock"] = "Stok tidak valid."
@@ -163,6 +171,9 @@ func validateProduct(in *productReq) map[string]string {
 	if in.Status == "tayang" {
 		if len(in.ImageUploadIDs) == 0 {
 			fe["images"] = "Minimal 1 foto sebelum ditayangkan."
+		}
+		if in.DistributorPrice == nil {
+			fe["distributor_price"] = "Isi harga distributor sebelum produk ditayangkan."
 		}
 		if strings.TrimSpace(in.PirtNo) == "" {
 			fe["pirt_no"] = "Nomor PIRT wajib untuk produk olahan rumahan."
@@ -220,7 +231,7 @@ func (s *Server) saveProduct(ctx context.Context, id uuid.UUID, in productReq, k
 	err := s.shop().Tx(ctx, func(q *store.Queries) error {
 		if isNew {
 			row, err := q.CreateProduct(ctx, store.CreateProductParams{KitchenID: in.KitchenID, CategoryID: in.CategoryID, Name: in.Name, Slug: slug,
-				Description: in.Description, Ingredients: in.Ingredients, CookingGuide: in.CookingGuide, StorageGuide: in.StorageGuide, Price: in.Price,
+				Description: in.Description, Ingredients: in.Ingredients, CookingGuide: in.CookingGuide, StorageGuide: in.StorageGuide, Price: in.Price, DistributorPrice: in.DistributorPrice,
 				Stock: in.Stock, MaxPerOrder: in.MaxPerOrder, NetWeight: in.NetWeight, Contents: in.Contents, ShipWeightGrams: in.ShipWeightGrams,
 				StorageTemp: in.StorageTemp, ShelfLife: in.ShelfLife, BoxSize: in.BoxSize, HalalCertified: halal != nil, PirtNo: pirt, HalalNo: halal, Status: in.Status})
 			if err != nil {
@@ -236,7 +247,7 @@ func (s *Server) saveProduct(ctx context.Context, id uuid.UUID, in productReq, k
 				in.Stock = cur.Stock
 			}
 			v, err := q.UpdateProduct(ctx, store.UpdateProductParams{ID: id, Version: in.Version, KitchenID: in.KitchenID, CategoryID: in.CategoryID, Name: in.Name, Slug: slug,
-				Description: in.Description, Ingredients: in.Ingredients, CookingGuide: in.CookingGuide, StorageGuide: in.StorageGuide, Price: in.Price,
+				Description: in.Description, Ingredients: in.Ingredients, CookingGuide: in.CookingGuide, StorageGuide: in.StorageGuide, Price: in.Price, DistributorPrice: in.DistributorPrice,
 				Stock: in.Stock, MaxPerOrder: in.MaxPerOrder, NetWeight: in.NetWeight, Contents: in.Contents, ShipWeightGrams: in.ShipWeightGrams,
 				StorageTemp: in.StorageTemp, ShelfLife: in.ShelfLife, BoxSize: in.BoxSize, HalalCertified: halal != nil, PirtNo: pirt, HalalNo: halal, Status: in.Status})
 			if isNoRowsErr(err) {
@@ -364,7 +375,7 @@ func (s *Server) adminKitchen(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ok(w, map[string]any{"kitchen": k, "cover_url": s.kitchenCoverURL(r, k.CoverUploadID), "schedules": sched, "revenue_share_placeholder": "[SKEMA BAGI HASIL]"})
+	ok(w, map[string]any{"kitchen": k, "cover_url": s.kitchenCoverURL(r, k.CoverUploadID), "schedules": sched})
 }
 
 type kitchenReq struct {
@@ -512,7 +523,7 @@ var ApplicationChecklist = [][2]string{
 	{"cek_dapur", "Cek dapur (kunjungan / video call)|Kebersihan, freezer ≤ −18 °C, alur kemas"},
 	{"katalog", "Foto produk & data katalog|Minimal 1 foto per produk, berat, isi, harga"},
 	{"uji_kirim", "Uji kirim 1×|Kirim ke alamat tim, catat suhu tiba"},
-	{"perjanjian", "Perjanjian kerja sama ditandatangani|Termasuk skema bagi hasil & jadwal pencairan"},
+	{"perjanjian", "Perjanjian kerja sama ditandatangani|Termasuk daftar harga distributor & jadwal pencairan"},
 	{"rekening", "Rekening pencairan diisi|Atas nama pemilik dapur / usaha"},
 	{"jadwal", "Jadwal jemput disepakati|Hari & jam jemput mingguan"},
 }

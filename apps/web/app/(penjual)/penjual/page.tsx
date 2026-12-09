@@ -64,7 +64,7 @@ export default async function SellerHome() {
             <li>Pesanan muncul di sini setelah pembayaran pembeli diverifikasi tim Frosmart.</li>
             <li>Kemas pesanan, tandai <b className="text-ink">Siap dijemput</b>. Kurir berpendingin dipesan oleh tim Frosmart.</li>
             <li>Ubah produk, harga, atau foto kapan saja. Perubahan tampil di toko setelah disetujui admin. Stok berubah langsung.</li>
-            <li>Hasil penjualan pesanan yang selesai dicairkan setiap minggu (lihat Pencairan).</li>
+            <li>Pesanan yang selesai dibayar setiap minggu sebesar harga distributor × jumlah terjual (lihat Pencairan).</li>
           </ol>
           <a href={waLink(FROSMART_WA, `Halo Frosmart, saya dari ${me.kitchen.name}.`)} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm font-bold text-purple hover:underline">
             Tanya tim Frosmart · WhatsApp {phoneDisplay(FROSMART_WA)}

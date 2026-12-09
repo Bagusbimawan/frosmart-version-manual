@@ -1,7 +1,7 @@
 /* ---------- Produk ---------- */
 
 -- name: AdminListProducts :many
-SELECT p.id, p.name, p.slug, p.status, p.price, p.stock, p.net_weight, p.contents, p.version,
+SELECT p.id, p.name, p.slug, p.status, p.price, p.distributor_price, p.stock, p.net_weight, p.contents, p.version,
        c.name AS category_name, k.name AS kitchen_name, k.id AS kitchen_id,
        coalesce((SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
                  WHERE pi.product_id = p.id ORDER BY pi.sort_order LIMIT 1), '')::text AS image
@@ -22,15 +22,16 @@ FROM product_images pi JOIN uploads u ON u.id = pi.upload_id WHERE pi.product_id
 SELECT EXISTS (SELECT 1 FROM products WHERE slug = $1 AND id <> $2)::bool;
 
 -- name: CreateProduct :one
-INSERT INTO products (kitchen_id, category_id, name, slug, description, ingredients, cooking_guide, storage_guide, price, stock, max_per_order,
+INSERT INTO products (kitchen_id, category_id, name, slug, description, ingredients, cooking_guide, storage_guide, price, distributor_price, stock, max_per_order,
                       net_weight, contents, ship_weight_grams, storage_temp, shelf_life, box_size, halal_certified, pirt_no, halal_no, status, is_new)
-VALUES (@kitchen_id, @category_id, @name, @slug, @description, @ingredients, @cooking_guide, @storage_guide, @price, @stock, @max_per_order,
+VALUES (@kitchen_id, @category_id, @name, @slug, @description, @ingredients, @cooking_guide, @storage_guide, @price, @distributor_price, @stock, @max_per_order,
         @net_weight, @contents, @ship_weight_grams, @storage_temp, @shelf_life, @box_size, @halal_certified, @pirt_no, @halal_no, @status, true)
 RETURNING id, version;
 
 -- name: UpdateProduct :one
 UPDATE products SET kitchen_id = @kitchen_id, category_id = @category_id, name = @name, slug = @slug, description = @description,
-       ingredients = @ingredients, cooking_guide = @cooking_guide, storage_guide = @storage_guide, price = @price, stock = @stock,
+       ingredients = @ingredients, cooking_guide = @cooking_guide, storage_guide = @storage_guide, price = @price,
+       distributor_price = @distributor_price, stock = @stock,
        max_per_order = @max_per_order, net_weight = @net_weight, contents = @contents, ship_weight_grams = @ship_weight_grams,
        storage_temp = @storage_temp, shelf_life = @shelf_life, box_size = @box_size, halal_certified = @halal_certified,
        pirt_no = @pirt_no, halal_no = @halal_no, status = @status, updated_at = now(), version = version + 1

@@ -10,12 +10,12 @@ export const metadata = {
   description: "Jual frozen food buatan dapurmu di Frosmart, marketplace frozen food UMKM lokal di Jabodetabek.",
 };
 
-/** Proses sesuai docs/flow.md §7–8 (tahapan pengajuan, pencairan mingguan). Skema bagi hasil belum ditentukan, jadi tidak ditulis. */
+/** Proses sesuai docs/flow.md §7–8 (tahapan pengajuan, pencairan mingguan). Kerja sama memakai harga distributor. */
 const BENEFITS = [
   { t: "Tampil di marketplace", d: "Produkmu tampil di Frosmart bersama dapur UMKM lain, lengkap dengan halaman dapurmu sendiri." },
   { t: "Pembayaran diurus", d: "Pembeli membayar ke Frosmart dan tim kami yang mengecek transfernya. Kamu fokus produksi." },
   { t: "Dijemput berpendingin", d: "Tim Frosmart memesan kurir berpendingin untuk menjemput pesanan di dapurmu sesuai jadwal." },
-  { t: "Pencairan mingguan", d: "Hasil penjualan dari pesanan yang selesai dicairkan setiap minggu ke rekening dapur." },
+  { t: "Pencairan mingguan", d: "Frosmart membeli produkmu dengan harga distributor yang disepakati. Pesanan yang selesai dibayar setiap minggu ke rekening dapur." },
 ];
 const STEPS = ["Kirim pengajuan", "Dihubungi tim Frosmart", "Cek dapur", "Uji kirim", "Mulai berjualan"];
 

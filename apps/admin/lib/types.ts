@@ -185,7 +185,7 @@ export interface Option { id: string | number; name: string; city?: string }
 export interface ProductList { items: ProductRow[]; categories: Option[]; kitchens: Option[] }
 export interface Product {
   id: string; kitchen_id: string; category_id: number; name: string; slug: string; description: string; ingredients: string; cooking_guide: string;
-  storage_guide: string; price: number; stock: number; max_per_order: number; net_weight: string; contents: string; ship_weight_grams: number;
+  storage_guide: string; price: number; distributor_price: number | null; stock: number; max_per_order: number; net_weight: string; contents: string; ship_weight_grams: number;
   storage_temp: string; shelf_life: string; box_size: string; halal_certified: boolean; pirt_no: string | null; halal_no: string | null;
   status: "draf" | "tayang" | "arsip"; version: number; updated_at: string;
 }

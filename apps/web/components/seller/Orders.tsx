@@ -54,7 +54,7 @@ function ShipmentCard({ s, tab, onChanged }: { s: SellerShipment; tab: string; o
         {s.items.map((i, k) => (
           <li key={k} className="flex items-center justify-between gap-3 py-2 text-[15px]">
             <span className="min-w-0"><b className="font-mono">{i.qty}×</b> {i.product_name}{i.variant_label ? <span className="text-muted"> · {i.variant_label}</span> : null}</span>
-            <span className="shrink-0 text-sm text-muted">{rupiah(i.unit_price * i.qty)}</span>
+            <span className="shrink-0 text-sm text-muted">{i.unit_cost != null ? rupiah(i.unit_cost * i.qty) : "—"}</span>
           </li>
         ))}
       </ul>
@@ -62,7 +62,7 @@ function ShipmentCard({ s, tab, onChanged }: { s: SellerShipment; tab: string; o
         <div className="text-sm">
           {tab === "siapkan" ? <p className="font-bold">{pickupText(s)}</p> : null}
           <p className="text-muted">
-            {qty} barang · nilai produk {rupiah(s.product_value)}
+            {qty} barang · nilai harga distributor {s.cost_complete === false ? "belum lengkap" : rupiah(s.cost_value)}
             {tab === "siapkan" ? <> · <Snowflake className="inline size-3.5 align-[-2px]" aria-hidden /> {s.ice_gel_packs} ice gel</> : null}
           </p>
         </div>

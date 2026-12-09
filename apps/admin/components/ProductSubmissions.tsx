@@ -69,7 +69,7 @@ export function ProductSubmissions() {
 }
 
 const FIELDS: [string, string][] = [
-  ["name", "Nama"], ["category_id", "Kategori"], ["price", "Harga"], ["net_weight", "Berat bersih"], ["contents", "Isi"], ["max_per_order", "Maks. per pesanan"],
+  ["name", "Nama"], ["category_id", "Kategori"], ["distributor_price", "Harga distributor"], ["price", "Usulan harga jual"], ["net_weight", "Berat bersih"], ["contents", "Isi"], ["max_per_order", "Maks. per pesanan"],
   ["ship_weight_grams", "Berat kirim (g)"], ["box_size", "Ukuran box"], ["storage_temp", "Suhu simpan"], ["shelf_life", "Masa simpan"],
   ["pirt_no", "No. PIRT"], ["halal_no", "No. halal"], ["description", "Deskripsi"], ["ingredients", "Komposisi"], ["cooking_guide", "Cara memasak"], ["storage_guide", "Cara simpan"],
 ];
@@ -87,11 +87,14 @@ export function SubmissionDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Record<string, string>>({});
   const [approving, setApproving] = useState(false);
+  const [sell, setSell] = useState<number | null>(null);
   if (isLoading || !data) return <div className="p-5"><SkeletonList rows={6} /></div>;
   const p = data.payload, cur = data.current;
   const st = status ?? (p.status === "draf" ? "draf" : "tayang");
+  const dist = Number(p.distributor_price) || 0;
+  const price = sell ?? (Number(p.price) || 0);
   const catName = (v: unknown) => data.categories.find((c) => c.id === Number(v))?.name ?? String(v ?? "");
-  const show = (k: string, v: unknown) => (v == null || v === "" ? "—" : k === "category_id" ? catName(v) : k === "price" ? rupiah(Number(v)) : String(v));
+  const show = (k: string, v: unknown) => (v == null || v === "" ? "—" : k === "category_id" ? catName(v) : k === "price" || k === "distributor_price" ? rupiah(Number(v)) : String(v));
   const rows = FIELDS.map(([k, label]) => {
     const nv = show(k, p[k]);
     const ov = cur ? show(k, cur[k]) : null;
@@ -105,7 +108,7 @@ export function SubmissionDetail({ id }: { id: string }) {
     setBusy(true);
     setErr({});
     try {
-      await api(`/product-submissions/${id}/approve`, { method: "POST", body: { status: st } });
+      await api(`/product-submissions/${id}/approve`, { method: "POST", body: { status: st, price } });
       toast({ title: "Pengajuan disetujui", description: st === "tayang" ? `${p.name} tampil di toko.` : `${p.name} disimpan sebagai draf.` });
       done();
     } catch (e) {
@@ -186,6 +189,13 @@ export function SubmissionDetail({ id }: { id: string }) {
 
         {pending ? (
           <section className="mt-4 rounded-[18px] border border-line bg-white p-4 sm:p-5">
+            <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div><label htmlFor={`${fid}-price`} className="mb-1 block text-[15px] font-bold">Harga jual di Frosmart</label>
+                <input id={`${fid}-price`} inputMode="numeric" value={price ? price.toLocaleString("id-ID") : ""} onChange={(e) => setSell(Number(e.target.value.replace(/\D/g, "")) || 0)}
+                  aria-invalid={!!err.price || (!!dist && price < dist)} className={cn(inputClass, "h-11 font-mono")} />
+                <p className={cn("mt-1 text-[13px]", dist && price < dist ? "text-danger" : "text-muted")}>
+                  {err.price ?? (dist ? (price < dist ? "Harga jual tidak boleh di bawah harga distributor." : `Harga distributor ${rupiah(dist)} · margin ${rupiah(price - dist)} (${price ? Math.round(((price - dist) / price) * 1000) / 10 : 0}%)`) : "Harga distributor belum diisi dapur.")}</p></div>
+            </div>
             <fieldset>
               <legend className="text-[15px] font-bold">Setelah disetujui</legend>
               <p className="text-[13px] text-muted">Dapur meminta: {p.status === "draf" ? "simpan dulu (tidak dijual)" : "langsung dijual"}.</p>

@@ -90,7 +90,7 @@ Kerjakan per tahap. **Berhenti dan tunjukkan hasilnya setelah tiap tahap** (scre
 
 Aturan:
 - **Jangan menyebut nama mitra logistik/kurir atau payment gateway mana pun.** Pakai istilah "mitra logistik berpendingin".
-- Rekening, nomor PIRT/halal, dan skema bagi hasil tidak di-hardcode. Pakai placeholder sampai diisi lewat panel.
+- Rekening, nomor PIRT/halal, dan harga distributor tidak di-hardcode. Pakai placeholder sampai diisi lewat panel.
 - Layout, isi, dan gaya ikuti screenshot. Data contoh masuk seed.
 - WA hanya membuka `wa.me` dengan teks template, dicatat sebagai "WA dibuka". Tidak ada pengiriman otomatis.
 - Kalau ada yang ambigu, tanya aku, jangan menebak.

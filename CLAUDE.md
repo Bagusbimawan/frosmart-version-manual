@@ -19,7 +19,7 @@ Tiga aplikasi di satu monorepo:
 - **Jangan menyebut nama mitra logistik/kurir mana pun** di UI, kode, seed, commit, maupun dokumentasi. Pakai istilah "mitra logistik berpendingin".
 - **Tidak ada payment gateway di versi ini.** Jangan membuat VA/QRIS/kartu. Metode bayar hanya "Transfer bank".
 - **Rekening bank, nomor PIRT/halal, dan nomor resi tidak boleh di-hardcode.** Rekening diambil dari tabel `bank_accounts`, diisi admin lewat halaman Rekening. Seed memakai placeholder seperti `[NAMA BANK 1]` / `[NOMOR REKENING]`.
-- **Skema bagi hasil dapur belum ditentukan.** Simpan sebagai konfigurasi per dapur (`kitchens.revenue_share_*`), jangan menulis persen apa pun di kode atau seed. Selama belum diisi, tampilkan placeholder `[SKEMA BAGI HASIL]`. Tanyakan ke pemilik.
+- **Kerja sama dapur memakai harga distributor** (keputusan pemilik, 9 Des 2026; tidak ada skema bagi hasil). Harga distributor per produk di `products.distributor_price`, di-snapshot ke `order_items.unit_cost` saat checkout; hak dapur = Σ(qty × harga distributor) − refund dapur. Harga distributor tidak boleh di-hardcode atau ditulis di seed dan tidak pernah dikirim ke pembeli. Selama belum diisi, tampilkan placeholder `[HARGA DISTRIBUTOR]`. Lihat `docs/flow.md` §7.
 - **WhatsApp resmi Frosmart: 0838-7935-7540** (`https://wa.me/6283879357540`).
 - Semua teks UI dalam **Bahasa Indonesia**, mengikuti copy di screenshot. Kalau copy ambigu, tanya dulu.
 - Semua angka di screenshot (harga, rating, nama pembeli, nama dapur, tarif ongkir, laporan) adalah **data contoh**. Taruh di seed, jangan di komponen.

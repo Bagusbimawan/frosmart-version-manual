@@ -23,8 +23,9 @@ VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id;
 
 -- name: CreateOrderItem :exec
-INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams, position)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
+-- unit_cost = harga distributor produk saat ini (snapshot untuk pencairan dapur).
+INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams, position, unit_cost)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT p.distributor_price FROM products p WHERE p.id = $3));
 
 -- name: DecrementStock :exec
 UPDATE products SET stock = stock - sqlc.arg(qty)::int, updated_at = now() WHERE id = sqlc.arg(id);

@@ -1,5 +1,5 @@
 -- Data contoh dari screenshot (reference/screens). Semua angka & nama di sini adalah CONTOH.
--- Rekening, nomor PIRT/halal, dan skema bagi hasil sengaja dibiarkan placeholder/NULL.
+-- Rekening, nomor PIRT/halal, dan harga distributor sengaja dibiarkan placeholder/NULL.
 -- Idempoten: aman dijalankan berulang.
 
 -- Tarif per kiriman (asal → tujuan), perkiraan biaya kurir, lama antar
@@ -13,7 +13,7 @@ INSERT INTO shipping_rates (origin_city_id, dest_city_id, price, courier_cost_mi
   (3, 7, 22000, 16000, 18000, 120), (7, 7, 12000, 10000, 12000,  60)
 ON CONFLICT (origin_city_id, dest_city_id) DO NOTHING;
 
--- Dapur mitra (Admin-Penjual.jpg). Rekening pencairan & skema bagi hasil: NULL (placeholder di UI).
+-- Dapur mitra (Admin-Penjual.jpg). Rekening pencairan: NULL (placeholder di UI). Harga distributor produk: NULL.
 INSERT INTO kitchens (id, name, slug, pic_name, pic_phone, city_id, pickup_address, status, story, since, area, short_story, certificates) VALUES
   ('11111111-0000-4000-8000-000000000001', 'Dapur Beku Nusantara', 'dapur-beku-nusantara', 'Bu Ratna', '6281300007781', 3,
    'Jl. Margonda Raya Gg. Mawar No. 3, Beji, Depok', 'aktif',

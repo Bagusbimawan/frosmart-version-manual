@@ -22,12 +22,12 @@ interface Loaded {
 
 interface FormValues {
   category_id: string; name: string; description: string; ingredients: string; cooking_guide: string; storage_guide: string;
-  price: string; stock: string; max_per_order: string; net_weight: string; contents: string; ship_weight_kg: string;
+  price: string; distributor_price: string; stock: string; max_per_order: string; net_weight: string; contents: string; ship_weight_kg: string;
   storage_temp: string; shelf_life: string; box_size: "kecil" | "sedang" | "besar"; pirt_no: string; halal_no: string; status: "tayang" | "draf";
 }
 
 const EMPTY: FormValues = {
-  category_id: "", name: "", description: "", ingredients: "", cooking_guide: "", storage_guide: "", price: "", stock: "", max_per_order: "10",
+  category_id: "", name: "", description: "", ingredients: "", cooking_guide: "", storage_guide: "", price: "", distributor_price: "", stock: "", max_per_order: "10",
   net_weight: "", contents: "", ship_weight_kg: "", storage_temp: "−18 °C", shelf_life: "", box_size: "kecil", pirt_no: "", halal_no: "", status: "tayang",
 };
 
@@ -35,7 +35,8 @@ function fromPayload(p: Partial<ProductPayload> & Record<string, unknown>): Form
   const s = (v: unknown) => (v == null ? "" : String(v));
   return {
     category_id: p.category_id ? String(p.category_id) : "", name: s(p.name), description: s(p.description), ingredients: s(p.ingredients),
-    cooking_guide: s(p.cooking_guide), storage_guide: s(p.storage_guide), price: p.price ? String(p.price) : "", stock: s(p.stock),
+    cooking_guide: s(p.cooking_guide), storage_guide: s(p.storage_guide), price: p.price ? String(p.price) : "",
+    distributor_price: p.distributor_price ? String(p.distributor_price) : "", stock: s(p.stock),
     max_per_order: p.max_per_order ? String(p.max_per_order) : "10", net_weight: s(p.net_weight), contents: s(p.contents),
     ship_weight_kg: p.ship_weight_grams ? String(Number(p.ship_weight_grams) / 1000).replace(".", ",") : "", storage_temp: s(p.storage_temp) || "−18 °C",
     shelf_life: s(p.shelf_life), box_size: (p.box_size as FormValues["box_size"]) || "kecil", pirt_no: s(p.pirt_no ?? ""), halal_no: s(p.halal_no ?? ""),
@@ -110,7 +111,8 @@ function Form({ mode, initial, categories }: { mode: Mode; initial: Loaded; cate
     const kg = Number(v.ship_weight_kg.replace(",", "."));
     const body = {
       category_id: Number(v.category_id) || 0, name: v.name, description: v.description, ingredients: v.ingredients, cooking_guide: v.cooking_guide,
-      storage_guide: v.storage_guide, price: Number(v.price.replace(/\D/g, "")) || 0, stock: Number(v.stock) || 0, max_per_order: Number(v.max_per_order) || 0,
+      storage_guide: v.storage_guide, price: Number(v.price.replace(/\D/g, "")) || 0,
+      distributor_price: Number(v.distributor_price.replace(/\D/g, "")) || null, stock: Number(v.stock) || 0, max_per_order: Number(v.max_per_order) || 0,
       net_weight: v.net_weight, contents: v.contents, ship_weight_grams: Number.isFinite(kg) ? Math.round(kg * 1000) : 0, storage_temp: v.storage_temp,
       shelf_life: v.shelf_life, box_size: v.box_size, pirt_no: v.pirt_no, halal_no: v.halal_no, status: v.status, image_upload_ids: images.map((i) => i.upload_id),
     };
@@ -181,7 +183,10 @@ function Form({ mode, initial, categories }: { mode: Mode; initial: Loaded; cate
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
-          <Field id={`${id}-price`} label="Harga (Rp)" error={errors.price} hint="Harga jual ke pembeli, minimal Rp5.000.">
+          <Field id={`${id}-distributor_price`} label="Harga distributor (Rp)" error={errors.distributor_price} hint="Harga jual dapurmu ke Frosmart, sesuai kerja sama. Ini yang dibayarkan ke dapur saat pencairan.">
+            <input {...inp("distributor_price", "font-mono")} inputMode="numeric" placeholder="38000" onChange={(e) => set("distributor_price", e.target.value.replace(/\D/g, ""))} />
+          </Field>
+          <Field id={`${id}-price`} label="Usulan harga jual (Rp)" error={errors.price} hint="Harga ke pembeli, minimal Rp5.000. Harga akhir ditetapkan Frosmart saat menyetujui.">
             <input {...inp("price", "font-mono")} inputMode="numeric" placeholder="45000" onChange={(e) => set("price", e.target.value.replace(/\D/g, ""))} />
           </Field>
           {isNew ? (

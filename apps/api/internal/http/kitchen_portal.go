@@ -543,6 +543,9 @@ func (s *Server) validateKitchenProduct(ctx context.Context, m store.KitchenMemb
 		in.Status = "draf"
 	}
 	fe := validateProduct(in)
+	if in.DistributorPrice == nil && fe["distributor_price"] == "" {
+		fe["distributor_price"] = "Isi harga distributor (harga jual dapur ke Frosmart)."
+	}
 	for _, up := range in.ImageUploadIDs {
 		owned, err := s.q.UploadOwnedByKitchen(ctx, store.UploadOwnedByKitchenParams{UploadID: up, KitchenID: m.KitchenID})
 		if err != nil {
@@ -789,11 +792,13 @@ func (s *Server) kitchenPayouts(w http.ResponseWriter, r *http.Request) {
 			if row.KitchenID == m.KitchenID {
 				// Data kontak/rekening sudah ada di profil; tidak perlu diulang per periode.
 				row.PicPhone, row.PayoutAccountNo = "", maskAccount(row.PayoutAccountNo)
+				// Harga jual & margin Frosmart adalah data internal; dapur hanya melihat nilai harga distributor.
+				row.ProductValue, row.FrosmartMargin = 0, nil
 				out = append(out, period{Period: p.Format("2006-01-02"), Label: periodLabel(p), Running: i == 0, PayDay: p.AddDate(0, 0, 7), payoutRow: row})
 			}
 		}
 	}
-	ok(w, map[string]any{"items": out, "placeholder": "[SKEMA BAGI HASIL]"})
+	ok(w, map[string]any{"items": out, "placeholder": "[HARGA DISTRIBUTOR]"})
 }
 
 // GET /kitchen/payouts/orders?period=
@@ -806,7 +811,18 @@ func (s *Server) kitchenPayoutOrders(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ok(w, map[string]any{"items": rows})
+	type item struct {
+		OrderNo      string    `json:"order_no"`
+		CompletedAt  time.Time `json:"completed_at"`
+		Cost         int64     `json:"cost"`
+		CostComplete bool      `json:"cost_complete"`
+		Items        int32     `json:"items"`
+	}
+	out := make([]item, len(rows))
+	for i, x := range rows {
+		out[i] = item{OrderNo: x.OrderNo, CompletedAt: x.CompletedAt, Cost: x.Cost, CostComplete: x.CostComplete, Items: x.Items}
+	}
+	ok(w, map[string]any{"items": out})
 }
 
 /* ---------- Admin: akun penjual ---------- */
@@ -1089,6 +1105,7 @@ func (s *Server) adminApproveSubmission(w http.ResponseWriter, r *http.Request) 
 	}
 	var in struct {
 		Status string `json:"status"`
+		Price  int64  `json:"price"` // opsional: harga jual ditetapkan Frosmart (0 = pakai usulan dapur)
 	}
 	if err := decode(r, &in); err != nil {
 		writeErr(w, r, err)
@@ -1111,6 +1128,9 @@ func (s *Server) adminApproveSubmission(w http.ResponseWriter, r *http.Request) 
 	p.KitchenID = sb.KitchenID
 	if in.Status == "tayang" || in.Status == "draf" {
 		p.Status = in.Status
+	}
+	if in.Price > 0 {
+		p.Price = in.Price
 	}
 	pid := uuid.Nil
 	if sb.ProductID != nil {
@@ -1136,7 +1156,7 @@ func (s *Server) adminApproveSubmission(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, r, NewError(http.StatusConflict, "not_pending", "Pengajuan ini sudah diproses."))
 		return
 	}
-	s.logAct(r, "product_submission.approve", "product", newID.String(), map[string]any{"submission_id": id, "name": p.Name, "status": p.Status, "price": p.Price})
+	s.logAct(r, "product_submission.approve", "product", newID.String(), map[string]any{"submission_id": id, "name": p.Name, "status": p.Status, "price": p.Price, "distributor_price": p.DistributorPrice})
 	ok(w, map[string]any{"product_id": newID, "status": p.Status})
 }
 

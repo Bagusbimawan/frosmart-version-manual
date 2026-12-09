@@ -15,15 +15,16 @@ export interface SellerMe {
   summary?: SellerSummary;
 }
 
-export interface SellerShipmentItem { product_name: string; variant_label: string; qty: number; unit_price: number }
+/** unit_cost = harga distributor saat pesanan dibuat (null = belum diisi admin). */
+export interface SellerShipmentItem { product_name: string; variant_label: string; qty: number; unit_cost: number | null }
 export interface SellerShipment {
   id: string; seq: number; status: string; pickup_at: string | null; kitchen_ready_at: string | null; shipped_at: string | null;
   delivered_at: string | null; completed_at: string | null; ice_gel_packs: number; order_no: string; ordered_at: string; paid_at: string | null;
-  buyer_first_name: string; buyer_city: string; product_value: number; items: SellerShipmentItem[];
+  buyer_first_name: string; buyer_city: string; cost_value: number; cost_complete: boolean | null; items: SellerShipmentItem[];
 }
 
 export interface SellerProduct {
-  id: string; name: string; slug: string; status: "draf" | "tayang" | "arsip"; price: number; stock: number; net_weight: string; contents: string;
+  id: string; name: string; slug: string; status: "draf" | "tayang" | "arsip"; price: number; distributor_price: number | null; stock: number; net_weight: string; contents: string;
   version: number; sold_count: number; category_name: string; image: string; pending_id: string; // "" = tidak ada pengajuan menunggu
   last_reject_reason: string; last_submission_status: string;
 }
@@ -34,7 +35,7 @@ export interface SellerNewSubmission {
 /** Isian form produk (sama dengan productReq di API). */
 export interface ProductPayload {
   category_id: number; name: string; description: string; ingredients: string; cooking_guide: string; storage_guide: string;
-  price: number; stock: number; max_per_order: number; net_weight: string; contents: string; ship_weight_grams: number;
+  price: number; distributor_price: number | null; stock: number; max_per_order: number; net_weight: string; contents: string; ship_weight_grams: number;
   storage_temp: string; shelf_life: string; box_size: "kecil" | "sedang" | "besar"; pirt_no: string; halal_no: string;
   status: "tayang" | "draf"; image_upload_ids: string[];
 }
@@ -42,7 +43,7 @@ export interface SellerImage { upload_id: string; url: string }
 
 export interface SellerPayout {
   period: string; label: string; running: boolean; pay_day: string; status: "siap" | "ditahan" | "dibayar" | "kosong";
-  orders: number; items: number; product_value: number; kitchen_refunds: number; deduction: number | null; kitchen_due: number | null;
+  orders: number; items: number; cost_value: number; kitchen_refunds: number; kitchen_due: number | null; missing_cost?: string;
   hold_reason: string; paid_at: string | null;
 }
 

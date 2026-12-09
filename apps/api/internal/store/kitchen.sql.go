@@ -326,7 +326,7 @@ func (q *Queries) GetKitchenSubmission(ctx context.Context, arg GetKitchenSubmis
 }
 
 const kitchenGetProduct = `-- name: KitchenGetProduct :one
-SELECT id, kitchen_id, category_id, name, slug, description, ingredients, cooking_guide, price, stock, max_per_order, net_weight, contents, ship_weight_grams, storage_temp, shelf_life, storage_guide, halal_certified, pirt_no, halal_no, is_new, status, rating_avg, rating_count, sold_count, created_at, updated_at, version, box_size FROM products WHERE id = $1 AND kitchen_id = $2
+SELECT id, kitchen_id, category_id, name, slug, description, ingredients, cooking_guide, price, stock, max_per_order, net_weight, contents, ship_weight_grams, storage_temp, shelf_life, storage_guide, halal_certified, pirt_no, halal_no, is_new, status, rating_avg, rating_count, sold_count, created_at, updated_at, version, box_size, distributor_price FROM products WHERE id = $1 AND kitchen_id = $2
 `
 
 type KitchenGetProductParams struct {
@@ -367,6 +367,7 @@ func (q *Queries) KitchenGetProduct(ctx context.Context, arg KitchenGetProductPa
 		&i.UpdatedAt,
 		&i.Version,
 		&i.BoxSize,
+		&i.DistributorPrice,
 	)
 	return i, err
 }
@@ -518,7 +519,7 @@ func (q *Queries) KitchenPortalInfo(ctx context.Context, id uuid.UUID) (KitchenP
 
 const kitchenProducts = `-- name: KitchenProducts :many
 
-SELECT p.id, p.name, p.slug, p.status, p.price, p.stock, p.net_weight, p.contents, p.version, p.sold_count, p.updated_at,
+SELECT p.id, p.name, p.slug, p.status, p.price, p.distributor_price, p.stock, p.net_weight, p.contents, p.version, p.sold_count, p.updated_at,
        c.name AS category_name,
        coalesce((SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
                  WHERE pi.product_id = p.id ORDER BY pi.sort_order LIMIT 1), '')::text AS image,
@@ -538,6 +539,7 @@ type KitchenProductsRow struct {
 	Slug                 string    `json:"slug"`
 	Status               string    `json:"status"`
 	Price                int64     `json:"price"`
+	DistributorPrice     *int64    `json:"distributor_price"`
 	Stock                int32     `json:"stock"`
 	NetWeight            string    `json:"net_weight"`
 	Contents             string    `json:"contents"`
@@ -567,6 +569,7 @@ func (q *Queries) KitchenProducts(ctx context.Context, kitchenID uuid.UUID) ([]K
 			&i.Slug,
 			&i.Status,
 			&i.Price,
+			&i.DistributorPrice,
 			&i.Stock,
 			&i.NetWeight,
 			&i.Contents,
@@ -590,7 +593,7 @@ func (q *Queries) KitchenProducts(ctx context.Context, kitchenID uuid.UUID) ([]K
 }
 
 const kitchenShipmentItems = `-- name: KitchenShipmentItems :many
-SELECT oi.shipment_id, oi.product_name, oi.variant_label, oi.qty, oi.unit_price
+SELECT oi.shipment_id, oi.product_name, oi.variant_label, oi.qty, oi.unit_cost
 FROM order_items oi WHERE oi.shipment_id = ANY($1::uuid[]) ORDER BY oi.product_name
 `
 
@@ -599,7 +602,7 @@ type KitchenShipmentItemsRow struct {
 	ProductName  string    `json:"product_name"`
 	VariantLabel string    `json:"variant_label"`
 	Qty          int32     `json:"qty"`
-	UnitPrice    int64     `json:"unit_price"`
+	UnitCost     *int64    `json:"unit_cost"`
 }
 
 func (q *Queries) KitchenShipmentItems(ctx context.Context, ids []uuid.UUID) ([]KitchenShipmentItemsRow, error) {
@@ -616,7 +619,7 @@ func (q *Queries) KitchenShipmentItems(ctx context.Context, ids []uuid.UUID) ([]
 			&i.ProductName,
 			&i.VariantLabel,
 			&i.Qty,
-			&i.UnitPrice,
+			&i.UnitCost,
 		); err != nil {
 			return nil, err
 		}
@@ -634,7 +637,8 @@ SELECT s.id, s.seq, s.status, s.pickup_at, s.kitchen_ready_at, s.shipped_at, s.d
        o.order_no, o.created_at AS ordered_at, o.paid_at,
        split_part(u.name, ' ', 1)::text AS buyer_first_name,
        coalesce(o.address_snapshot->>'city', '')::text AS buyer_city,
-       (SELECT coalesce(sum(oi.qty * oi.unit_price), 0) FROM order_items oi WHERE oi.shipment_id = s.id)::bigint AS product_value
+       (SELECT coalesce(sum(oi.qty * oi.unit_cost), 0) FROM order_items oi WHERE oi.shipment_id = s.id)::bigint AS cost_value,
+       NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.shipment_id = s.id AND oi.unit_cost IS NULL)::bool AS cost_complete
 FROM shipments s JOIN orders o ON o.id = s.order_id JOIN users u ON u.id = o.user_id
 WHERE s.kitchen_id = $1 AND o.payment_status = 'dibayar'
   AND CASE $2::text
@@ -667,7 +671,8 @@ type KitchenShipmentsRow struct {
 	PaidAt         *time.Time `json:"paid_at"`
 	BuyerFirstName string     `json:"buyer_first_name"`
 	BuyerCity      string     `json:"buyer_city"`
-	ProductValue   int64      `json:"product_value"`
+	CostValue      int64      `json:"cost_value"`
+	CostComplete   *bool      `json:"cost_complete"`
 }
 
 // ---------- Portal penjual: pesanan ----------
@@ -696,7 +701,8 @@ func (q *Queries) KitchenShipments(ctx context.Context, arg KitchenShipmentsPara
 			&i.PaidAt,
 			&i.BuyerFirstName,
 			&i.BuyerCity,
-			&i.ProductValue,
+			&i.CostValue,
+			&i.CostComplete,
 		); err != nil {
 			return nil, err
 		}

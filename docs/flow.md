@@ -132,7 +132,10 @@ Keputusan pemilik 30 Nov 2026. Tombol WA manual di atas tetap ada.
 
 ## 7. Pencairan dapur
 - Periode mingguan (Senin–Minggu), dibayar Senin.
-- Hak dapur = nilai produk pesanan Selesai − refund yang ditanggung dapur − potongan kerja sama (**konfigurasi per dapur, belum ditentukan**).
+- **Kerja sama memakai harga distributor** (keputusan pemilik, 9 Des 2026, menggantikan skema bagi hasil). Frosmart membeli dari dapur dengan **harga distributor** per produk yang disepakati, lalu menjual dengan **harga jual** yang ditetapkan Frosmart. Selisihnya adalah margin Frosmart.
+- Harga distributor diisi per produk (Admin › Produk, atau diajukan dapur lewat portal dan disetujui admin). Wajib diisi sebelum produk tayang dan tidak boleh melebihi harga jual. Harga distributor tidak pernah tampil ke pembeli. Selama belum diisi, tampilkan placeholder `[HARGA DISTRIBUTOR]`.
+- Harga distributor di-snapshot per item saat pesanan dibuat (`order_items.unit_cost`). Perubahan harga setelahnya tidak mengubah pesanan lama.
+- Hak dapur = Σ(jumlah × harga distributor) dari pesanan Selesai − refund yang ditanggung dapur. Kalau ada item tanpa harga distributor, hak dapur tidak dihitung otomatis dan admin mengisi nominal manual.
 - Status: Siap dicairkan, Ditahan (ada komplain terbuka), Dibayar (dengan bukti + WA ke PIC).
 
 ## 8. Pengajuan dapur
@@ -144,11 +147,12 @@ Keputusan pemilik (8 Des 2026): dapur mitra punya portal sendiri di web pembeli,
 - **Akun**: dibuat admin di Dapur mitra › Akun portal penjual (nama, nomor WA, email opsional). Sistem membuat sandi sementara yang tampil sekali; admin mengirimnya lewat WA. Saat pertama masuk dapur wajib membuat sandi sendiri. Reset sandi & nonaktifkan juga dari admin. Kalau nomor sudah punya akun pembeli, akun itu ditautkan (sandinya tetap).
 - **Pesanan**: dapur melihat kiriman untuk dapurnya yang sudah dibayar (nama depan & kota pembeli saja, tanpa alamat/HP). Tombol **Tandai siap dijemput** mengisi `kitchen_ready_at` dan tampil di admin (Pesanan & pengiriman). Kurir tetap dipesan admin.
 - **Produk**: dapur boleh mengubah **stok** dan **berhenti/jual lagi** langsung. Produk baru dan perubahan isi (nama, harga, foto, deskripsi, PIRT, dll.) masuk ke **Persetujuan produk** di admin dan baru tampil setelah disetujui. Admin bisa menolak dengan alasan yang tampil di portal.
-- **Pencairan**: dapur melihat 8 periode terakhir (nilai produk, refund dapur, potongan `[SKEMA BAGI HASIL]`, hak dapur, status) dan daftar pesanannya. Rekening hanya tampil 4 digit terakhir; diubah oleh admin.
+- **Produk & harga**: dapur mengisi **harga distributor** (harga dapur ke Frosmart) dan **usulan harga jual**. Harga jual akhir ditetapkan admin saat menyetujui.
+- **Pencairan**: dapur melihat 8 periode terakhir (nilai harga distributor, refund dapur, hak dapur, status) dan daftar pesanannya. Harga jual total dan margin Frosmart tidak ditampilkan di portal. Rekening hanya tampil 4 digit terakhir; diubah oleh admin.
 
 ## 9. Yang harus ditanyakan ke pemilik sebelum rilis
 1. Rekening bank asli (diisi sendiri lewat panel, **jangan** minta dikirim lewat chat atau repo).
-2. Skema bagi hasil per dapur.
+2. ~~Skema bagi hasil per dapur.~~ Diputuskan: harga distributor per produk (9 Des 2026).
 3. Tarif ongkir dan area asli.
 4. Domain (`frosmart.…`; panel admin di `frosmart.…/admin`).
 5. Bentuk form komplain pembeli.

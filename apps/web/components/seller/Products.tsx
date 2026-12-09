@@ -144,7 +144,7 @@ export function SellerProducts() {
                     <p className="min-w-0 font-bold">{p.name}</p>
                     {statusChip(p)}
                   </div>
-                  <p className="text-sm text-muted">{p.category_name} · {rupiah(p.price)}{p.net_weight ? ` · ${p.net_weight}` : ""} · terjual {p.sold_count}</p>
+                  <p className="text-sm text-muted">{p.category_name} · {p.distributor_price ? `harga distributor ${rupiah(p.distributor_price)} · ` : ""}dijual {rupiah(p.price)}{p.net_weight ? ` · ${p.net_weight}` : ""} · terjual {p.sold_count}</p>
                   {!p.pending_id && p.last_submission_status === "ditolak" && p.last_reject_reason
                     ? <p className="mt-1 text-sm text-danger"><b>Perubahan terakhir ditolak:</b> {p.last_reject_reason}</p> : null}
                 </div>

@@ -58,7 +58,8 @@ SELECT s.id, s.seq, s.status, s.pickup_at, s.kitchen_ready_at, s.shipped_at, s.d
        o.order_no, o.created_at AS ordered_at, o.paid_at,
        split_part(u.name, ' ', 1)::text AS buyer_first_name,
        coalesce(o.address_snapshot->>'city', '')::text AS buyer_city,
-       (SELECT coalesce(sum(oi.qty * oi.unit_price), 0) FROM order_items oi WHERE oi.shipment_id = s.id)::bigint AS product_value
+       (SELECT coalesce(sum(oi.qty * oi.unit_cost), 0) FROM order_items oi WHERE oi.shipment_id = s.id)::bigint AS cost_value,
+       NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.shipment_id = s.id AND oi.unit_cost IS NULL)::bool AS cost_complete
 FROM shipments s JOIN orders o ON o.id = s.order_id JOIN users u ON u.id = o.user_id
 WHERE s.kitchen_id = @kitchen_id AND o.payment_status = 'dibayar'
   AND CASE @tab::text
@@ -71,7 +72,7 @@ ORDER BY CASE WHEN @tab::text = 'siapkan' THEN coalesce(s.pickup_at, o.paid_at) 
 LIMIT 200;
 
 -- name: KitchenShipmentItems :many
-SELECT oi.shipment_id, oi.product_name, oi.variant_label, oi.qty, oi.unit_price
+SELECT oi.shipment_id, oi.product_name, oi.variant_label, oi.qty, oi.unit_cost
 FROM order_items oi WHERE oi.shipment_id = ANY(@ids::uuid[]) ORDER BY oi.product_name;
 
 -- name: SetShipmentKitchenReady :one
@@ -88,7 +89,7 @@ INSERT INTO order_events (order_id, shipment_id, actor_type, actor_id, type, mes
 /* ---------- Portal penjual: produk ---------- */
 
 -- name: KitchenProducts :many
-SELECT p.id, p.name, p.slug, p.status, p.price, p.stock, p.net_weight, p.contents, p.version, p.sold_count, p.updated_at,
+SELECT p.id, p.name, p.slug, p.status, p.price, p.distributor_price, p.stock, p.net_weight, p.contents, p.version, p.sold_count, p.updated_at,
        c.name AS category_name,
        coalesce((SELECT u.bucket || '|' || u.object_key FROM product_images pi JOIN uploads u ON u.id = pi.upload_id
                  WHERE pi.product_id = p.id ORDER BY pi.sort_order LIMIT 1), '')::text AS image,

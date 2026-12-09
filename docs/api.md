@@ -16,17 +16,17 @@ Uang disimpan sebagai `bigint` rupiah. Waktu disimpan sebagai `timestamptz` (UTC
 - `admin_activity_log`: admin_id, action, entity, entity_id, before/after jsonb, ip, at
 
 **Katalog & dapur**
-- `kitchens`: nama, slug, pic_name, pic_phone, city_id, alamat_pickup, status (`uji_kirim|aktif|nonaktif`), payout_bank (nullable), revenue_share_note, revenue_share_config jsonb (nullable), cerita, sertifikat
+- `kitchens`: nama, slug, pic_name, pic_phone, city_id, alamat_pickup, status (`uji_kirim|aktif|nonaktif`), payout_bank (nullable), revenue_share_note (catatan kerja sama internal), cerita, sertifikat
 - `kitchen_applications`: data form kemitraan, stage, checklist jsonb, catatan, rejected_reason
 - `categories`
-- `products`: kitchen_id, category_id, nama, slug, deskripsi, komposisi, cara_masak, harga, stok, max_per_order, berat_bersih, isi, berat_kirim_gram, suhu_simpan, masa_simpan, no_pirt, no_halal, status (`draf|tayang|arsip`)
+- `products`: kitchen_id, category_id, nama, slug, deskripsi, komposisi, cara_masak, harga (harga jual), distributor_price (harga beli dari dapur, nullable, ≤ harga, internal), stok, max_per_order, berat_bersih, isi, berat_kirim_gram, suhu_simpan, masa_simpan, no_pirt, no_halal, status (`draf|tayang|arsip`)
 - `product_images`, `product_requests` (kata kunci, user_id, city, status)
 - `reviews`: order_item_id, user_id, rating, tags[], teks, foto[], status (`tinjau|tayang|disembunyikan`), flag_reason, balasan_admin
 
 **Keranjang & pesanan**
 - `carts`, `cart_items`
 - `orders`: order_no (`ORD-YYMMDD-NNNN`), user_id, address snapshot jsonb, subtotal, ongkir_total, unique_code, total_transfer, payment_status, pay_deadline, paid_at, verified_by, cancelled_reason
-- `order_items`: snapshot nama/harga/foto
+- `order_items`: snapshot nama/harga/foto + `unit_cost` (harga distributor saat checkout, nullable)
 - `shipments`: order_id, kitchen_id, seq (1..n), status, ongkir_ditagih, biaya_kurir_aktual, pickup_at, no_resi, kurir_nama, kurir_hp, eta, delivered_at
 - `shipment_temp_logs`: shipment_id, tahap (`jemput|perjalanan|tiba`), suhu numeric(4,1), dicatat_oleh, at
 - `shipment_photos`: shipment_id, jenis (`dapur_segel|di_box|serah|diterima`), upload_id
@@ -37,7 +37,7 @@ Uang disimpan sebagai `bigint` rupiah. Waktu disimpan sebagai `timestamptz` (UTC
 **Komplain, refund & pencairan**
 - `complaints`: no (`KMP-…`), order_id, shipment_id, kategori, pesan, suhu_dilaporkan, status (`baru|diproses|selesai|ditolak`), keputusan, penanggung, penyebab, due_at
 - `complaint_photos`, `refunds`: complaint_id/order_id, nominal, ke_rekening snapshot, upload_id bukti, status, by, at
-- `payouts`: kitchen_id, periode_mulai/akhir, nilai_produk, refund_dapur, potongan, hak_dapur, status (`siap|ditahan|dibayar`), bukti upload_id, paid_by, paid_at
+- `payouts`: kitchen_id, periode_mulai/akhir, nilai_produk (harga jual), refund_dapur, frosmart_margin, cost_complete, hak_dapur (harga distributor − refund dapur), status (`siap|ditahan|dibayar`), bukti upload_id, paid_by, paid_at
 - `payout_items`
 
 **Pengaturan & pengiriman**

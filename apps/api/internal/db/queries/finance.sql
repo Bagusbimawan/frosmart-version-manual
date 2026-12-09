@@ -3,13 +3,19 @@
 -- name: PayoutBase :many
 -- Per dapur: kiriman yang selesai dalam periode (nilai produk) + refund yang ditanggung dapur.
 SELECT k.id AS kitchen_id, k.name, k.pic_name, k.pic_phone, k.payout_bank, k.payout_account_no, k.payout_account_name,
-       k.revenue_share_config, k.revenue_share_note,
+       k.revenue_share_note,
        (SELECT count(DISTINCT s.order_id) FROM shipments s WHERE s.kitchen_id = k.id AND s.status = 'selesai'
           AND s.completed_at >= sqlc.arg(from_ts) AND s.completed_at < sqlc.arg(to_ts))::int AS orders,
        (SELECT coalesce(sum(oi.qty), 0) FROM order_items oi JOIN shipments s ON s.id = oi.shipment_id WHERE s.kitchen_id = k.id AND s.status = 'selesai'
           AND s.completed_at >= sqlc.arg(from_ts) AND s.completed_at < sqlc.arg(to_ts))::int AS items,
        (SELECT coalesce(sum(oi.qty * oi.unit_price), 0) FROM order_items oi JOIN shipments s ON s.id = oi.shipment_id WHERE s.kitchen_id = k.id AND s.status = 'selesai'
           AND s.completed_at >= sqlc.arg(from_ts) AND s.completed_at < sqlc.arg(to_ts))::bigint AS product_value,
+       (SELECT coalesce(sum(oi.qty * oi.unit_cost), 0) FROM order_items oi JOIN shipments s ON s.id = oi.shipment_id WHERE s.kitchen_id = k.id AND s.status = 'selesai'
+          AND s.completed_at >= sqlc.arg(from_ts) AND s.completed_at < sqlc.arg(to_ts))::bigint AS cost_value,
+       (SELECT count(*) FROM order_items oi JOIN shipments s ON s.id = oi.shipment_id WHERE s.kitchen_id = k.id AND s.status = 'selesai' AND oi.unit_cost IS NULL
+          AND s.completed_at >= sqlc.arg(from_ts) AND s.completed_at < sqlc.arg(to_ts))::int AS items_without_cost,
+       coalesce((SELECT string_agg(DISTINCT oi.product_name, ', ') FROM order_items oi JOIN shipments s ON s.id = oi.shipment_id WHERE s.kitchen_id = k.id AND s.status = 'selesai'
+          AND oi.unit_cost IS NULL AND s.completed_at >= sqlc.arg(from_ts) AND s.completed_at < sqlc.arg(to_ts)), '')::text AS products_without_cost,
        (SELECT coalesce(sum(r.amount), 0) FROM refunds r WHERE r.kitchen_id = k.id AND r.liable_party = 'dapur' AND r.status = 'ditransfer'
           AND r.transferred_at >= sqlc.arg(from_ts) AND r.transferred_at < sqlc.arg(to_ts))::bigint AS kitchen_refunds,
        coalesce((SELECT string_agg(c.complaint_no, ', ') FROM complaints c JOIN shipments s ON s.id = c.shipment_id
@@ -21,17 +27,19 @@ ORDER BY k.name;
 SELECT p.*, a.name AS paid_by_name FROM payouts p LEFT JOIN admins a ON a.id = p.paid_by WHERE p.period_start = $1;
 
 -- name: PayoutOrders :many
-SELECT o.order_no, s.id AS shipment_id, max(s.completed_at)::timestamptz AS completed_at, sum(oi.qty * oi.unit_price)::bigint AS amount, sum(oi.qty)::int AS items
+-- amount = nilai harga jual; cost = nilai harga distributor (hak dapur); cost_complete = false kalau ada item tanpa harga distributor.
+SELECT o.order_no, s.id AS shipment_id, max(s.completed_at)::timestamptz AS completed_at, sum(oi.qty * oi.unit_price)::bigint AS amount,
+       coalesce(sum(oi.qty * oi.unit_cost), 0)::bigint AS cost, bool_and(oi.unit_cost IS NOT NULL)::bool AS cost_complete, sum(oi.qty)::int AS items
 FROM shipments s JOIN orders o ON o.id = s.order_id JOIN order_items oi ON oi.shipment_id = s.id
 WHERE s.kitchen_id = sqlc.arg(kitchen_id) AND s.status = 'selesai' AND s.completed_at >= sqlc.arg(from_ts) AND s.completed_at < sqlc.arg(to_ts)
 GROUP BY o.order_no, s.id ORDER BY max(s.completed_at) DESC;
 
 -- name: UpsertPayout :one
-INSERT INTO payouts (kitchen_id, period_start, period_end, product_value, kitchen_refunds, deduction, deduction_configured, kitchen_due, status, hold_reason, proof_upload_id, paid_by, paid_at)
-VALUES (@kitchen_id, @period_start, @period_end, @product_value, @kitchen_refunds, @deduction, @deduction_configured, @kitchen_due, @status, @hold_reason, @proof_upload_id, @paid_by,
+INSERT INTO payouts (kitchen_id, period_start, period_end, product_value, kitchen_refunds, frosmart_margin, cost_complete, kitchen_due, status, hold_reason, proof_upload_id, paid_by, paid_at)
+VALUES (@kitchen_id, @period_start, @period_end, @product_value, @kitchen_refunds, @frosmart_margin, @cost_complete, @kitchen_due, @status, @hold_reason, @proof_upload_id, @paid_by,
         CASE WHEN @status::text = 'dibayar' THEN now() END)
 ON CONFLICT (kitchen_id, period_start) DO UPDATE SET product_value = EXCLUDED.product_value, kitchen_refunds = EXCLUDED.kitchen_refunds,
-  deduction = EXCLUDED.deduction, deduction_configured = EXCLUDED.deduction_configured, kitchen_due = EXCLUDED.kitchen_due, status = EXCLUDED.status,
+  frosmart_margin = EXCLUDED.frosmart_margin, cost_complete = EXCLUDED.cost_complete, kitchen_due = EXCLUDED.kitchen_due, status = EXCLUDED.status,
   hold_reason = EXCLUDED.hold_reason, proof_upload_id = EXCLUDED.proof_upload_id, paid_by = EXCLUDED.paid_by, paid_at = EXCLUDED.paid_at
 RETURNING id;
 
@@ -87,6 +95,8 @@ SELECT k.id, k.name,
        count(DISTINCT s.order_id)::int AS orders,
        coalesce(sum((SELECT sum(oi.qty) FROM order_items oi WHERE oi.shipment_id = s.id)), 0)::int AS items,
        coalesce(sum((SELECT sum(oi.qty * oi.unit_price) FROM order_items oi WHERE oi.shipment_id = s.id)), 0)::bigint AS product_value,
+       coalesce(sum((SELECT sum(oi.qty * oi.unit_cost) FROM order_items oi WHERE oi.shipment_id = s.id)), 0)::bigint AS cost_value,
+       coalesce(sum((SELECT count(*) FROM order_items oi WHERE oi.shipment_id = s.id AND oi.unit_cost IS NULL)), 0)::int AS items_without_cost,
        coalesce(sum(s.shipping_charged), 0)::bigint AS shipping_charged,
        coalesce(sum(s.courier_cost_actual), 0)::bigint AS courier_actual,
        coalesce(sum(s.shipping_charged) FILTER (WHERE s.courier_cost_actual IS NOT NULL), 0)::bigint AS charged_with_actual
@@ -107,6 +117,8 @@ ORDER BY o.paid_at DESC LIMIT sqlc.arg(lim)::int;
 -- Satu baris per kiriman pesanan yang dibayar dalam rentang (untuk CSV).
 SELECT o.order_no, o.paid_at, o.created_at, o.payment_status, u.name AS buyer_name, k.name AS kitchen_name, s.seq, s.status AS shipment_status,
        (SELECT coalesce(sum(oi.qty * oi.unit_price), 0) FROM order_items oi WHERE oi.shipment_id = s.id)::bigint AS product_value,
+       (SELECT coalesce(sum(oi.qty * oi.unit_cost), 0) FROM order_items oi WHERE oi.shipment_id = s.id)::bigint AS cost_value,
+       NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.shipment_id = s.id AND oi.unit_cost IS NULL)::bool AS cost_complete,
        s.shipping_charged, s.courier_cost_actual, o.unique_code, o.total_transfer, coalesce(s.tracking_no, '')::text AS tracking_no
 FROM shipments s JOIN orders o ON o.id = s.order_id JOIN users u ON u.id = o.user_id JOIN kitchens k ON k.id = s.kitchen_id
 WHERE o.paid_at >= sqlc.arg(from_ts) AND o.paid_at < sqlc.arg(to_ts)

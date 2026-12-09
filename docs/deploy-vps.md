@@ -55,7 +55,12 @@ Skrip ini mengirim `.env.production`, memasang Docker dan firewall (port 22/80/4
    Seed awal (sekali, membuat data dasar + akun Pemilik): `docker compose -f infra/docker-compose.prod.yml --env-file .env.production exec frosmart frosmart seed`.
    Dengan `APP_ENV=production`, seed hanya membuat data dasar (kota, pengaturan, placeholder rekening, kategori) dan akun Pemilik. Dapur, produk, pembeli, dan pesanan contoh hanya dibuat di luar produksi.
 4. HTTPS: tidak perlu langkah tambahan. Caddy mengambil sertifikat sendiri saat pertama kali start (port 80 dan 443 harus terbuka). Cek dengan `docker compose -f infra/docker-compose.prod.yml logs -f`.
-5. Backup: `pg_dump` harian lewat cron ke tempat terpisah (mis. bucket R2 lain), simpan minimal 7 hari, dan uji pemulihannya sesekali.
+5. Backup: memakai **backup harian dari penyedia VPS** (keputusan pemilik, 9 Des 2026). Pastikan:
+   - backup berjalan setiap hari dan disimpan minimal 7 hari;
+   - disimpan di luar disk VPS itu sendiri (kalau VPS rusak atau terhapus, backup tetap ada);
+   - pemulihan diuji sesekali (pulihkan ke VPS baru, lalu cek data pesanan terakhir).
+   File di R2 (foto produk, bukti transfer) tidak ikut backup VPS. Aktifkan versioning/replikasi di R2 kalau perlu.
+   Cadangan tambahan bila diperlukan: `docker exec <container> pg_dump -U frosmart -Fc frosmart > frosmart-$(date +%F).dump` sebelum migrasi atau deploy besar.
 7. Cek: `curl -s https://frosmart.example/api/v1/healthz` dan buka `https://frosmart.example/admin/login`.
 8. Setelah deploy, Pemilik login di admin dan mengisi **rekening bank asli**, tarif ongkir, dan jadwal jemput lewat panel.
 9. Notifikasi otomatis (opsional): buka Pengaturan › Notifikasi otomatis.

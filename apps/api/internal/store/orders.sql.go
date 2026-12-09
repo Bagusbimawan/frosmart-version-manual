@@ -118,8 +118,8 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (Creat
 }
 
 const createOrderItem = `-- name: CreateOrderItem :exec
-INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams, position)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO order_items (order_id, shipment_id, product_id, product_name, product_image_key, variant_label, unit_price, qty, ship_weight_grams, position, unit_cost)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT p.distributor_price FROM products p WHERE p.id = $3))
 `
 
 type CreateOrderItemParams struct {
@@ -135,6 +135,7 @@ type CreateOrderItemParams struct {
 	Position        int32     `json:"position"`
 }
 
+// unit_cost = harga distributor produk saat ini (snapshot untuk pencairan dapur).
 func (q *Queries) CreateOrderItem(ctx context.Context, arg CreateOrderItemParams) error {
 	_, err := q.db.Exec(ctx, createOrderItem,
 		arg.OrderID,

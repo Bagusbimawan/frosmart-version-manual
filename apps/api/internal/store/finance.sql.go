@@ -205,13 +205,19 @@ func (q *Queries) ListAdmins(ctx context.Context) ([]ListAdminsRow, error) {
 const payoutBase = `-- name: PayoutBase :many
 
 SELECT k.id AS kitchen_id, k.name, k.pic_name, k.pic_phone, k.payout_bank, k.payout_account_no, k.payout_account_name,
-       k.revenue_share_config, k.revenue_share_note,
+       k.revenue_share_note,
        (SELECT count(DISTINCT s.order_id) FROM shipments s WHERE s.kitchen_id = k.id AND s.status = 'selesai'
           AND s.completed_at >= $1 AND s.completed_at < $2)::int AS orders,
        (SELECT coalesce(sum(oi.qty), 0) FROM order_items oi JOIN shipments s ON s.id = oi.shipment_id WHERE s.kitchen_id = k.id AND s.status = 'selesai'
           AND s.completed_at >= $1 AND s.completed_at < $2)::int AS items,
        (SELECT coalesce(sum(oi.qty * oi.unit_price), 0) FROM order_items oi JOIN shipments s ON s.id = oi.shipment_id WHERE s.kitchen_id = k.id AND s.status = 'selesai'
           AND s.completed_at >= $1 AND s.completed_at < $2)::bigint AS product_value,
+       (SELECT coalesce(sum(oi.qty * oi.unit_cost), 0) FROM order_items oi JOIN shipments s ON s.id = oi.shipment_id WHERE s.kitchen_id = k.id AND s.status = 'selesai'
+          AND s.completed_at >= $1 AND s.completed_at < $2)::bigint AS cost_value,
+       (SELECT count(*) FROM order_items oi JOIN shipments s ON s.id = oi.shipment_id WHERE s.kitchen_id = k.id AND s.status = 'selesai' AND oi.unit_cost IS NULL
+          AND s.completed_at >= $1 AND s.completed_at < $2)::int AS items_without_cost,
+       coalesce((SELECT string_agg(DISTINCT oi.product_name, ', ') FROM order_items oi JOIN shipments s ON s.id = oi.shipment_id WHERE s.kitchen_id = k.id AND s.status = 'selesai'
+          AND oi.unit_cost IS NULL AND s.completed_at >= $1 AND s.completed_at < $2), '')::text AS products_without_cost,
        (SELECT coalesce(sum(r.amount), 0) FROM refunds r WHERE r.kitchen_id = k.id AND r.liable_party = 'dapur' AND r.status = 'ditransfer'
           AND r.transferred_at >= $1 AND r.transferred_at < $2)::bigint AS kitchen_refunds,
        coalesce((SELECT string_agg(c.complaint_no, ', ') FROM complaints c JOIN shipments s ON s.id = c.shipment_id
@@ -227,20 +233,22 @@ type PayoutBaseParams struct {
 }
 
 type PayoutBaseRow struct {
-	KitchenID          uuid.UUID       `json:"kitchen_id"`
-	Name               string          `json:"name"`
-	PicName            string          `json:"pic_name"`
-	PicPhone           string          `json:"pic_phone"`
-	PayoutBank         *string         `json:"payout_bank"`
-	PayoutAccountNo    *string         `json:"payout_account_no"`
-	PayoutAccountName  *string         `json:"payout_account_name"`
-	RevenueShareConfig json.RawMessage `json:"revenue_share_config"`
-	RevenueShareNote   *string         `json:"revenue_share_note"`
-	Orders             int32           `json:"orders"`
-	Items              int32           `json:"items"`
-	ProductValue       int64           `json:"product_value"`
-	KitchenRefunds     int64           `json:"kitchen_refunds"`
-	OpenComplaints     string          `json:"open_complaints"`
+	KitchenID           uuid.UUID `json:"kitchen_id"`
+	Name                string    `json:"name"`
+	PicName             string    `json:"pic_name"`
+	PicPhone            string    `json:"pic_phone"`
+	PayoutBank          *string   `json:"payout_bank"`
+	PayoutAccountNo     *string   `json:"payout_account_no"`
+	PayoutAccountName   *string   `json:"payout_account_name"`
+	RevenueShareNote    *string   `json:"revenue_share_note"`
+	Orders              int32     `json:"orders"`
+	Items               int32     `json:"items"`
+	ProductValue        int64     `json:"product_value"`
+	CostValue           int64     `json:"cost_value"`
+	ItemsWithoutCost    int32     `json:"items_without_cost"`
+	ProductsWithoutCost string    `json:"products_without_cost"`
+	KitchenRefunds      int64     `json:"kitchen_refunds"`
+	OpenComplaints      string    `json:"open_complaints"`
 }
 
 // ---------- Pencairan dapur ----------
@@ -262,11 +270,13 @@ func (q *Queries) PayoutBase(ctx context.Context, arg PayoutBaseParams) ([]Payou
 			&i.PayoutBank,
 			&i.PayoutAccountNo,
 			&i.PayoutAccountName,
-			&i.RevenueShareConfig,
 			&i.RevenueShareNote,
 			&i.Orders,
 			&i.Items,
 			&i.ProductValue,
+			&i.CostValue,
+			&i.ItemsWithoutCost,
+			&i.ProductsWithoutCost,
 			&i.KitchenRefunds,
 			&i.OpenComplaints,
 		); err != nil {
@@ -327,7 +337,8 @@ func (q *Queries) PayoutHistory(ctx context.Context) ([]PayoutHistoryRow, error)
 }
 
 const payoutOrders = `-- name: PayoutOrders :many
-SELECT o.order_no, s.id AS shipment_id, max(s.completed_at)::timestamptz AS completed_at, sum(oi.qty * oi.unit_price)::bigint AS amount, sum(oi.qty)::int AS items
+SELECT o.order_no, s.id AS shipment_id, max(s.completed_at)::timestamptz AS completed_at, sum(oi.qty * oi.unit_price)::bigint AS amount,
+       coalesce(sum(oi.qty * oi.unit_cost), 0)::bigint AS cost, bool_and(oi.unit_cost IS NOT NULL)::bool AS cost_complete, sum(oi.qty)::int AS items
 FROM shipments s JOIN orders o ON o.id = s.order_id JOIN order_items oi ON oi.shipment_id = s.id
 WHERE s.kitchen_id = $1 AND s.status = 'selesai' AND s.completed_at >= $2 AND s.completed_at < $3
 GROUP BY o.order_no, s.id ORDER BY max(s.completed_at) DESC
@@ -340,13 +351,16 @@ type PayoutOrdersParams struct {
 }
 
 type PayoutOrdersRow struct {
-	OrderNo     string    `json:"order_no"`
-	ShipmentID  uuid.UUID `json:"shipment_id"`
-	CompletedAt time.Time `json:"completed_at"`
-	Amount      int64     `json:"amount"`
-	Items       int32     `json:"items"`
+	OrderNo      string    `json:"order_no"`
+	ShipmentID   uuid.UUID `json:"shipment_id"`
+	CompletedAt  time.Time `json:"completed_at"`
+	Amount       int64     `json:"amount"`
+	Cost         int64     `json:"cost"`
+	CostComplete bool      `json:"cost_complete"`
+	Items        int32     `json:"items"`
 }
 
+// amount = nilai harga jual; cost = nilai harga distributor (hak dapur); cost_complete = false kalau ada item tanpa harga distributor.
 func (q *Queries) PayoutOrders(ctx context.Context, arg PayoutOrdersParams) ([]PayoutOrdersRow, error) {
 	rows, err := q.db.Query(ctx, payoutOrders, arg.KitchenID, arg.FromTs, arg.ToTs)
 	if err != nil {
@@ -361,6 +375,8 @@ func (q *Queries) PayoutOrders(ctx context.Context, arg PayoutOrdersParams) ([]P
 			&i.ShipmentID,
 			&i.CompletedAt,
 			&i.Amount,
+			&i.Cost,
+			&i.CostComplete,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -374,26 +390,26 @@ func (q *Queries) PayoutOrders(ctx context.Context, arg PayoutOrdersParams) ([]P
 }
 
 const payoutsForPeriod = `-- name: PayoutsForPeriod :many
-SELECT p.id, p.kitchen_id, p.period_start, p.period_end, p.product_value, p.kitchen_refunds, p.deduction, p.deduction_configured, p.kitchen_due, p.status, p.hold_reason, p.proof_upload_id, p.paid_by, p.paid_at, p.created_at, a.name AS paid_by_name FROM payouts p LEFT JOIN admins a ON a.id = p.paid_by WHERE p.period_start = $1
+SELECT p.id, p.kitchen_id, p.period_start, p.period_end, p.product_value, p.kitchen_refunds, p.frosmart_margin, p.cost_complete, p.kitchen_due, p.status, p.hold_reason, p.proof_upload_id, p.paid_by, p.paid_at, p.created_at, a.name AS paid_by_name FROM payouts p LEFT JOIN admins a ON a.id = p.paid_by WHERE p.period_start = $1
 `
 
 type PayoutsForPeriodRow struct {
-	ID                  uuid.UUID  `json:"id"`
-	KitchenID           uuid.UUID  `json:"kitchen_id"`
-	PeriodStart         time.Time  `json:"period_start"`
-	PeriodEnd           time.Time  `json:"period_end"`
-	ProductValue        int64      `json:"product_value"`
-	KitchenRefunds      int64      `json:"kitchen_refunds"`
-	Deduction           int64      `json:"deduction"`
-	DeductionConfigured bool       `json:"deduction_configured"`
-	KitchenDue          int64      `json:"kitchen_due"`
-	Status              string     `json:"status"`
-	HoldReason          *string    `json:"hold_reason"`
-	ProofUploadID       *uuid.UUID `json:"proof_upload_id"`
-	PaidBy              *uuid.UUID `json:"paid_by"`
-	PaidAt              *time.Time `json:"paid_at"`
-	CreatedAt           time.Time  `json:"created_at"`
-	PaidByName          *string    `json:"paid_by_name"`
+	ID             uuid.UUID  `json:"id"`
+	KitchenID      uuid.UUID  `json:"kitchen_id"`
+	PeriodStart    time.Time  `json:"period_start"`
+	PeriodEnd      time.Time  `json:"period_end"`
+	ProductValue   int64      `json:"product_value"`
+	KitchenRefunds int64      `json:"kitchen_refunds"`
+	FrosmartMargin int64      `json:"frosmart_margin"`
+	CostComplete   bool       `json:"cost_complete"`
+	KitchenDue     int64      `json:"kitchen_due"`
+	Status         string     `json:"status"`
+	HoldReason     *string    `json:"hold_reason"`
+	ProofUploadID  *uuid.UUID `json:"proof_upload_id"`
+	PaidBy         *uuid.UUID `json:"paid_by"`
+	PaidAt         *time.Time `json:"paid_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	PaidByName     *string    `json:"paid_by_name"`
 }
 
 func (q *Queries) PayoutsForPeriod(ctx context.Context, periodStart time.Time) ([]PayoutsForPeriodRow, error) {
@@ -412,8 +428,8 @@ func (q *Queries) PayoutsForPeriod(ctx context.Context, periodStart time.Time) (
 			&i.PeriodEnd,
 			&i.ProductValue,
 			&i.KitchenRefunds,
-			&i.Deduction,
-			&i.DeductionConfigured,
+			&i.FrosmartMargin,
+			&i.CostComplete,
 			&i.KitchenDue,
 			&i.Status,
 			&i.HoldReason,
@@ -474,6 +490,8 @@ func (q *Queries) ReportDaily(ctx context.Context, arg ReportDailyParams) ([]Rep
 const reportExportRows = `-- name: ReportExportRows :many
 SELECT o.order_no, o.paid_at, o.created_at, o.payment_status, u.name AS buyer_name, k.name AS kitchen_name, s.seq, s.status AS shipment_status,
        (SELECT coalesce(sum(oi.qty * oi.unit_price), 0) FROM order_items oi WHERE oi.shipment_id = s.id)::bigint AS product_value,
+       (SELECT coalesce(sum(oi.qty * oi.unit_cost), 0) FROM order_items oi WHERE oi.shipment_id = s.id)::bigint AS cost_value,
+       NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.shipment_id = s.id AND oi.unit_cost IS NULL)::bool AS cost_complete,
        s.shipping_charged, s.courier_cost_actual, o.unique_code, o.total_transfer, coalesce(s.tracking_no, '')::text AS tracking_no
 FROM shipments s JOIN orders o ON o.id = s.order_id JOIN users u ON u.id = o.user_id JOIN kitchens k ON k.id = s.kitchen_id
 WHERE o.paid_at >= $1 AND o.paid_at < $2
@@ -497,6 +515,8 @@ type ReportExportRowsRow struct {
 	Seq               int16      `json:"seq"`
 	ShipmentStatus    string     `json:"shipment_status"`
 	ProductValue      int64      `json:"product_value"`
+	CostValue         int64      `json:"cost_value"`
+	CostComplete      *bool      `json:"cost_complete"`
 	ShippingCharged   int64      `json:"shipping_charged"`
 	CourierCostActual *int64     `json:"courier_cost_actual"`
 	UniqueCode        int32      `json:"unique_code"`
@@ -524,6 +544,8 @@ func (q *Queries) ReportExportRows(ctx context.Context, arg ReportExportRowsPara
 			&i.Seq,
 			&i.ShipmentStatus,
 			&i.ProductValue,
+			&i.CostValue,
+			&i.CostComplete,
 			&i.ShippingCharged,
 			&i.CourierCostActual,
 			&i.UniqueCode,
@@ -583,6 +605,8 @@ SELECT k.id, k.name,
        count(DISTINCT s.order_id)::int AS orders,
        coalesce(sum((SELECT sum(oi.qty) FROM order_items oi WHERE oi.shipment_id = s.id)), 0)::int AS items,
        coalesce(sum((SELECT sum(oi.qty * oi.unit_price) FROM order_items oi WHERE oi.shipment_id = s.id)), 0)::bigint AS product_value,
+       coalesce(sum((SELECT sum(oi.qty * oi.unit_cost) FROM order_items oi WHERE oi.shipment_id = s.id)), 0)::bigint AS cost_value,
+       coalesce(sum((SELECT count(*) FROM order_items oi WHERE oi.shipment_id = s.id AND oi.unit_cost IS NULL)), 0)::int AS items_without_cost,
        coalesce(sum(s.shipping_charged), 0)::bigint AS shipping_charged,
        coalesce(sum(s.courier_cost_actual), 0)::bigint AS courier_actual,
        coalesce(sum(s.shipping_charged) FILTER (WHERE s.courier_cost_actual IS NOT NULL), 0)::bigint AS charged_with_actual
@@ -604,6 +628,8 @@ type ReportPerKitchenRow struct {
 	Orders            int32     `json:"orders"`
 	Items             int32     `json:"items"`
 	ProductValue      int64     `json:"product_value"`
+	CostValue         int64     `json:"cost_value"`
+	ItemsWithoutCost  int32     `json:"items_without_cost"`
 	ShippingCharged   int64     `json:"shipping_charged"`
 	CourierActual     int64     `json:"courier_actual"`
 	ChargedWithActual int64     `json:"charged_with_actual"`
@@ -624,6 +650,8 @@ func (q *Queries) ReportPerKitchen(ctx context.Context, arg ReportPerKitchenPara
 			&i.Orders,
 			&i.Items,
 			&i.ProductValue,
+			&i.CostValue,
+			&i.ItemsWithoutCost,
 			&i.ShippingCharged,
 			&i.CourierActual,
 			&i.ChargedWithActual,
@@ -815,28 +843,28 @@ func (q *Queries) SetAdminStatus(ctx context.Context, arg SetAdminStatusParams) 
 }
 
 const upsertPayout = `-- name: UpsertPayout :one
-INSERT INTO payouts (kitchen_id, period_start, period_end, product_value, kitchen_refunds, deduction, deduction_configured, kitchen_due, status, hold_reason, proof_upload_id, paid_by, paid_at)
+INSERT INTO payouts (kitchen_id, period_start, period_end, product_value, kitchen_refunds, frosmart_margin, cost_complete, kitchen_due, status, hold_reason, proof_upload_id, paid_by, paid_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
         CASE WHEN $9::text = 'dibayar' THEN now() END)
 ON CONFLICT (kitchen_id, period_start) DO UPDATE SET product_value = EXCLUDED.product_value, kitchen_refunds = EXCLUDED.kitchen_refunds,
-  deduction = EXCLUDED.deduction, deduction_configured = EXCLUDED.deduction_configured, kitchen_due = EXCLUDED.kitchen_due, status = EXCLUDED.status,
+  frosmart_margin = EXCLUDED.frosmart_margin, cost_complete = EXCLUDED.cost_complete, kitchen_due = EXCLUDED.kitchen_due, status = EXCLUDED.status,
   hold_reason = EXCLUDED.hold_reason, proof_upload_id = EXCLUDED.proof_upload_id, paid_by = EXCLUDED.paid_by, paid_at = EXCLUDED.paid_at
 RETURNING id
 `
 
 type UpsertPayoutParams struct {
-	KitchenID           uuid.UUID  `json:"kitchen_id"`
-	PeriodStart         time.Time  `json:"period_start"`
-	PeriodEnd           time.Time  `json:"period_end"`
-	ProductValue        int64      `json:"product_value"`
-	KitchenRefunds      int64      `json:"kitchen_refunds"`
-	Deduction           int64      `json:"deduction"`
-	DeductionConfigured bool       `json:"deduction_configured"`
-	KitchenDue          int64      `json:"kitchen_due"`
-	Status              string     `json:"status"`
-	HoldReason          *string    `json:"hold_reason"`
-	ProofUploadID       *uuid.UUID `json:"proof_upload_id"`
-	PaidBy              *uuid.UUID `json:"paid_by"`
+	KitchenID      uuid.UUID  `json:"kitchen_id"`
+	PeriodStart    time.Time  `json:"period_start"`
+	PeriodEnd      time.Time  `json:"period_end"`
+	ProductValue   int64      `json:"product_value"`
+	KitchenRefunds int64      `json:"kitchen_refunds"`
+	FrosmartMargin int64      `json:"frosmart_margin"`
+	CostComplete   bool       `json:"cost_complete"`
+	KitchenDue     int64      `json:"kitchen_due"`
+	Status         string     `json:"status"`
+	HoldReason     *string    `json:"hold_reason"`
+	ProofUploadID  *uuid.UUID `json:"proof_upload_id"`
+	PaidBy         *uuid.UUID `json:"paid_by"`
 }
 
 func (q *Queries) UpsertPayout(ctx context.Context, arg UpsertPayoutParams) (uuid.UUID, error) {
@@ -846,8 +874,8 @@ func (q *Queries) UpsertPayout(ctx context.Context, arg UpsertPayoutParams) (uui
 		arg.PeriodEnd,
 		arg.ProductValue,
 		arg.KitchenRefunds,
-		arg.Deduction,
-		arg.DeductionConfigured,
+		arg.FrosmartMargin,
+		arg.CostComplete,
 		arg.KitchenDue,
 		arg.Status,
 		arg.HoldReason,

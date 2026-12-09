@@ -49,7 +49,7 @@ brew install go node@22 pnpm
 | `SEED_ADMIN_OWNER_EMAIL/PASSWORD`, `SEED_DEMO_PASSWORD` | Anda tentukan sendiri (hanya untuk seed) |
 
 Setelah login sebagai Pemilik, isi lewat panel (bukan di kode): **Rekening bank** asli, tarif **Ongkir**,
-**Jadwal jemput**, nomor PIRT/halal di **Produk**, dan skema bagi hasil di **Dapur mitra**.
+**Jadwal jemput**, nomor PIRT/halal dan **harga distributor** di **Produk**.
 
 ### Akun demo (sandi dari `.env`, tidak ada di repo)
 | Peran | Login |

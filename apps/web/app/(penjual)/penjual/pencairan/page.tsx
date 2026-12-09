@@ -6,7 +6,7 @@ export const metadata = { title: "Pencairan" };
 export default function SellerPayoutsPage() {
   return (
     <>
-      <SellerTitle title="Pencairan" sub="Periode Senin–Minggu, dibayar Senin berikutnya ke rekening dapur. Dihitung dari pesanan yang sudah selesai." />
+      <SellerTitle title="Pencairan" sub="Periode Senin–Minggu, dibayar Senin berikutnya ke rekening dapur. Dihitung dari harga distributor × jumlah terjual pada pesanan yang sudah selesai." />
       <SellerPayouts />
     </>
   );

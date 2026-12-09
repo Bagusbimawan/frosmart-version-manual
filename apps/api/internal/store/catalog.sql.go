@@ -131,7 +131,7 @@ func (q *Queries) GetKitchenBySlug(ctx context.Context, slug string) (GetKitchen
 }
 
 const getProductBySlug = `-- name: GetProductBySlug :one
-SELECT p.id, p.kitchen_id, p.category_id, p.name, p.slug, p.description, p.ingredients, p.cooking_guide, p.price, p.stock, p.max_per_order, p.net_weight, p.contents, p.ship_weight_grams, p.storage_temp, p.shelf_life, p.storage_guide, p.halal_certified, p.pirt_no, p.halal_no, p.is_new, p.status, p.rating_avg, p.rating_count, p.sold_count, p.created_at, p.updated_at, p.version, p.box_size, k.name AS kitchen_name, k.slug AS kitchen_slug, k.status AS kitchen_status, k.area AS kitchen_area,
+SELECT p.id, p.kitchen_id, p.category_id, p.name, p.slug, p.description, p.ingredients, p.cooking_guide, p.price, p.stock, p.max_per_order, p.net_weight, p.contents, p.ship_weight_grams, p.storage_temp, p.shelf_life, p.storage_guide, p.halal_certified, p.pirt_no, p.halal_no, p.is_new, p.status, p.rating_avg, p.rating_count, p.sold_count, p.created_at, p.updated_at, p.version, p.box_size, p.distributor_price, k.name AS kitchen_name, k.slug AS kitchen_slug, k.status AS kitchen_status, k.area AS kitchen_area,
        k.since AS kitchen_since, k.city_id AS kitchen_city_id, ci.name AS kitchen_city,
        coalesce(ku.bucket || '|' || ku.object_key, '')::text AS kitchen_image,
        c.slug AS category_slug, c.name AS category_name
@@ -144,45 +144,46 @@ WHERE p.slug = $1 AND p.status = 'tayang' AND k.status <> 'nonaktif'
 `
 
 type GetProductBySlugRow struct {
-	ID              uuid.UUID  `json:"id"`
-	KitchenID       uuid.UUID  `json:"kitchen_id"`
-	CategoryID      int64      `json:"category_id"`
-	Name            string     `json:"name"`
-	Slug            string     `json:"slug"`
-	Description     string     `json:"description"`
-	Ingredients     string     `json:"ingredients"`
-	CookingGuide    string     `json:"cooking_guide"`
-	Price           int64      `json:"price"`
-	Stock           int32      `json:"stock"`
-	MaxPerOrder     int32      `json:"max_per_order"`
-	NetWeight       string     `json:"net_weight"`
-	Contents        string     `json:"contents"`
-	ShipWeightGrams int32      `json:"ship_weight_grams"`
-	StorageTemp     string     `json:"storage_temp"`
-	ShelfLife       string     `json:"shelf_life"`
-	StorageGuide    string     `json:"storage_guide"`
-	HalalCertified  bool       `json:"halal_certified"`
-	PirtNo          *string    `json:"pirt_no"`
-	HalalNo         *string    `json:"halal_no"`
-	IsNew           bool       `json:"is_new"`
-	Status          string     `json:"status"`
-	RatingAvg       float64    `json:"rating_avg"`
-	RatingCount     int32      `json:"rating_count"`
-	SoldCount       int32      `json:"sold_count"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
-	Version         int32      `json:"version"`
-	BoxSize         string     `json:"box_size"`
-	KitchenName     string     `json:"kitchen_name"`
-	KitchenSlug     string     `json:"kitchen_slug"`
-	KitchenStatus   string     `json:"kitchen_status"`
-	KitchenArea     string     `json:"kitchen_area"`
-	KitchenSince    *time.Time `json:"kitchen_since"`
-	KitchenCityID   int64      `json:"kitchen_city_id"`
-	KitchenCity     string     `json:"kitchen_city"`
-	KitchenImage    string     `json:"kitchen_image"`
-	CategorySlug    string     `json:"category_slug"`
-	CategoryName    string     `json:"category_name"`
+	ID               uuid.UUID  `json:"id"`
+	KitchenID        uuid.UUID  `json:"kitchen_id"`
+	CategoryID       int64      `json:"category_id"`
+	Name             string     `json:"name"`
+	Slug             string     `json:"slug"`
+	Description      string     `json:"description"`
+	Ingredients      string     `json:"ingredients"`
+	CookingGuide     string     `json:"cooking_guide"`
+	Price            int64      `json:"price"`
+	Stock            int32      `json:"stock"`
+	MaxPerOrder      int32      `json:"max_per_order"`
+	NetWeight        string     `json:"net_weight"`
+	Contents         string     `json:"contents"`
+	ShipWeightGrams  int32      `json:"ship_weight_grams"`
+	StorageTemp      string     `json:"storage_temp"`
+	ShelfLife        string     `json:"shelf_life"`
+	StorageGuide     string     `json:"storage_guide"`
+	HalalCertified   bool       `json:"halal_certified"`
+	PirtNo           *string    `json:"pirt_no"`
+	HalalNo          *string    `json:"halal_no"`
+	IsNew            bool       `json:"is_new"`
+	Status           string     `json:"status"`
+	RatingAvg        float64    `json:"rating_avg"`
+	RatingCount      int32      `json:"rating_count"`
+	SoldCount        int32      `json:"sold_count"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+	Version          int32      `json:"version"`
+	BoxSize          string     `json:"box_size"`
+	DistributorPrice *int64     `json:"distributor_price"`
+	KitchenName      string     `json:"kitchen_name"`
+	KitchenSlug      string     `json:"kitchen_slug"`
+	KitchenStatus    string     `json:"kitchen_status"`
+	KitchenArea      string     `json:"kitchen_area"`
+	KitchenSince     *time.Time `json:"kitchen_since"`
+	KitchenCityID    int64      `json:"kitchen_city_id"`
+	KitchenCity      string     `json:"kitchen_city"`
+	KitchenImage     string     `json:"kitchen_image"`
+	CategorySlug     string     `json:"category_slug"`
+	CategoryName     string     `json:"category_name"`
 }
 
 func (q *Queries) GetProductBySlug(ctx context.Context, slug string) (GetProductBySlugRow, error) {
@@ -218,6 +219,7 @@ func (q *Queries) GetProductBySlug(ctx context.Context, slug string) (GetProduct
 		&i.UpdatedAt,
 		&i.Version,
 		&i.BoxSize,
+		&i.DistributorPrice,
 		&i.KitchenName,
 		&i.KitchenSlug,
 		&i.KitchenStatus,

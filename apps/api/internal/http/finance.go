@@ -44,23 +44,6 @@ func dateOnly(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-type revenueShare struct {
-	Type  string  `json:"type"`  // percent
-	Value float64 `json:"value"` // persen dari nilai produk
-}
-
-// deduction: potongan kerja sama dari kitchens.revenue_share_config. Kosong = belum ditentukan (UI: [SKEMA BAGI HASIL]).
-func deduction(cfg json.RawMessage, productValue int64) (int64, bool) {
-	if len(cfg) == 0 || string(cfg) == "null" {
-		return 0, false
-	}
-	var rs revenueShare
-	if json.Unmarshal(cfg, &rs) != nil || rs.Type != "percent" || rs.Value < 0 || rs.Value > 100 {
-		return 0, false
-	}
-	return int64(float64(productValue) * rs.Value / 100), true
-}
-
 type payoutRow struct {
 	KitchenID         uuid.UUID  `json:"kitchen_id"`
 	Name              string     `json:"name"`
@@ -71,11 +54,13 @@ type payoutRow struct {
 	PayoutAccountName *string    `json:"payout_account_name"`
 	Orders            int32      `json:"orders"`
 	Items             int32      `json:"items"`
-	ProductValue      int64      `json:"product_value"`
+	ProductValue      int64      `json:"product_value"`   // nilai harga jual ke pembeli
+	CostValue         int64      `json:"cost_value"`      // nilai harga distributor (item yang sudah punya harga)
+	FrosmartMargin    *int64     `json:"frosmart_margin"` // harga jual − harga distributor; nil = ada item tanpa harga distributor
 	KitchenRefunds    int64      `json:"kitchen_refunds"`
-	Deduction         *int64     `json:"deduction"`   // nil = skema belum ditentukan
-	KitchenDue        *int64     `json:"kitchen_due"` // nil = belum bisa dihitung
-	Status            string     `json:"status"`      // siap | ditahan | dibayar | kosong
+	KitchenDue        *int64     `json:"kitchen_due"`            // harga distributor − refund dapur; nil = belum bisa dihitung
+	MissingCost       string     `json:"missing_cost,omitempty"` // produk yang belum punya harga distributor
+	Status            string     `json:"status"`                 // siap | ditahan | dibayar | kosong
 	HoldReason        string     `json:"hold_reason,omitempty"`
 	PaidAt            *time.Time `json:"paid_at,omitempty"`
 	PaidBy            string     `json:"paid_by,omitempty"`
@@ -96,10 +81,14 @@ func (s *Server) payoutRows(r *http.Request, period time.Time) ([]payoutRow, err
 	out := make([]payoutRow, 0, len(base))
 	for _, b := range base {
 		row := payoutRow{KitchenID: b.KitchenID, Name: b.Name, PicName: b.PicName, PicPhone: b.PicPhone, PayoutBank: b.PayoutBank, PayoutAccountNo: b.PayoutAccountNo,
-			PayoutAccountName: b.PayoutAccountName, Orders: b.Orders, Items: b.Items, ProductValue: b.ProductValue, KitchenRefunds: b.KitchenRefunds}
-		if d, ok := deduction(b.RevenueShareConfig, b.ProductValue); ok {
-			due := b.ProductValue - b.KitchenRefunds - d
-			row.Deduction, row.KitchenDue = &d, &due
+			PayoutAccountName: b.PayoutAccountName, Orders: b.Orders, Items: b.Items, ProductValue: b.ProductValue, CostValue: b.CostValue,
+			KitchenRefunds: b.KitchenRefunds, MissingCost: b.ProductsWithoutCost}
+		if b.ItemsWithoutCost == 0 {
+			margin, due := b.ProductValue-b.CostValue, b.CostValue-b.KitchenRefunds
+			if due < 0 {
+				due = 0
+			}
+			row.FrosmartMargin, row.KitchenDue = &margin, &due
 		}
 		switch {
 		case b.OpenComplaints != "":
@@ -145,7 +134,7 @@ func (s *Server) adminPayouts(w http.ResponseWriter, r *http.Request) {
 		periods = append(periods, map[string]string{"value": p.Format("2006-01-02"), "label": periodLabel(p) + map[bool]string{true: " (berjalan)", false: ""}[i == 0]})
 	}
 	ok(w, map[string]any{"period": period.Format("2006-01-02"), "period_label": periodLabel(period), "pay_day": period.AddDate(0, 0, 7),
-		"items": rows, "history": hist, "periods": periods, "placeholder": "[SKEMA BAGI HASIL]"})
+		"items": rows, "history": hist, "periods": periods, "placeholder": "[HARGA DISTRIBUTOR]"})
 }
 
 func periodLabel(p time.Time) string {
@@ -224,8 +213,8 @@ func (s *Server) adminPayPayout(w http.ResponseWriter, r *http.Request) {
 	a := adminOf(r)
 	params := store.UpsertPayoutParams{KitchenID: in.KitchenID, PeriodStart: dateOnly(period), PeriodEnd: dateOnly(period.AddDate(0, 0, 6)),
 		ProductValue: row.ProductValue, KitchenRefunds: row.KitchenRefunds}
-	if row.Deduction != nil {
-		params.Deduction, params.DeductionConfigured = *row.Deduction, true
+	if row.FrosmartMargin != nil {
+		params.FrosmartMargin, params.CostComplete = *row.FrosmartMargin, true
 	}
 	if in.Hold {
 		reason := strings.TrimSpace(in.HoldReason)
@@ -274,7 +263,8 @@ func (s *Server) adminPayPayout(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		for _, it := range items {
-			if err := q.AddPayoutItem(ctx, store.AddPayoutItemParams{PayoutID: id, ShipmentID: it.ShipmentID, Amount: it.Amount}); err != nil {
+			// Hak dapur per kiriman = nilai harga distributor.
+			if err := q.AddPayoutItem(ctx, store.AddPayoutItemParams{PayoutID: id, ShipmentID: it.ShipmentID, Amount: it.Cost}); err != nil {
 				return err
 			}
 		}
@@ -322,18 +312,21 @@ func (s *Server) adminPayoutsCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	out := [][]string{}
 	for _, p := range rows {
-		ded, due := "[SKEMA BAGI HASIL]", ""
-		if p.Deduction != nil {
-			ded = i64(*p.Deduction)
+		margin, due, note := "[HARGA DISTRIBUTOR]", "[HARGA DISTRIBUTOR]", p.HoldReason
+		if p.FrosmartMargin != nil {
+			margin = i64(*p.FrosmartMargin)
 		}
 		if p.KitchenDue != nil {
 			due = i64(*p.KitchenDue)
 		}
-		out = append(out, []string{period.Format("2006-01-02"), p.Name, strconv.Itoa(int(p.Orders)), strconv.Itoa(int(p.Items)), i64(p.ProductValue), i64(p.KitchenRefunds), ded, due, p.Status, p.HoldReason})
+		if p.MissingCost != "" {
+			note = strings.TrimPrefix(note+"; harga distributor belum diisi: "+p.MissingCost, "; ")
+		}
+		out = append(out, []string{period.Format("2006-01-02"), p.Name, strconv.Itoa(int(p.Orders)), strconv.Itoa(int(p.Items)), i64(p.ProductValue), i64(p.CostValue), margin, i64(p.KitchenRefunds), due, p.Status, note})
 	}
 	s.logAct(r, "payout.export", "payout", period.Format("2006-01-02"), nil)
 	writeCSV(w, "pencairan-"+period.Format("2006-01-02")+".csv",
-		[]string{"periode_mulai", "dapur", "pesanan_selesai", "item", "nilai_produk", "refund_dapur", "potongan", "hak_dapur", "status", "keterangan"}, out)
+		[]string{"periode_mulai", "dapur", "pesanan_selesai", "item", "nilai_harga_jual", "nilai_harga_distributor", "margin_frosmart", "refund_dapur", "hak_dapur", "status", "keterangan"}, out)
 }
 
 /* ---------- Laporan ---------- */
@@ -450,12 +443,16 @@ func (s *Server) adminReportsCSV(w http.ResponseWriter, r *http.Request) {
 		if x.PaidAt != nil {
 			paid = x.PaidAt.In(domain.WIB).Format("2006-01-02 15:04")
 		}
-		out[i] = []string{x.OrderNo, paid, x.BuyerName, x.KitchenName, strconv.Itoa(int(x.Seq)), x.ShipmentStatus, i64(x.ProductValue), i64(x.ShippingCharged),
+		cost, margin := "[HARGA DISTRIBUTOR]", "[HARGA DISTRIBUTOR]"
+		if x.CostComplete != nil && *x.CostComplete {
+			cost, margin = i64(x.CostValue), i64(x.ProductValue-x.CostValue)
+		}
+		out[i] = []string{x.OrderNo, paid, x.BuyerName, x.KitchenName, strconv.Itoa(int(x.Seq)), x.ShipmentStatus, i64(x.ProductValue), cost, margin, i64(x.ShippingCharged),
 			optI64(x.CourierCostActual), strconv.Itoa(int(x.UniqueCode)), i64(x.TotalTransfer), x.TrackingNo}
 	}
 	s.logAct(r, "report.export", "report", from.Format("2006-01-02")+"_"+to.Format("2006-01-02"), nil)
 	writeCSV(w, fmt.Sprintf("laporan-%s_%s.csv", from.Format("2006-01-02"), to.AddDate(0, 0, -1).Format("2006-01-02")),
-		[]string{"no_pesanan", "dibayar_wib", "pembeli", "dapur", "kiriman", "status_kiriman", "nilai_produk", "ongkir_ditagih", "biaya_kurir_aktual", "kode_unik", "total_transfer_pesanan", "no_resi"}, out)
+		[]string{"no_pesanan", "dibayar_wib", "pembeli", "dapur", "kiriman", "status_kiriman", "nilai_harga_jual", "nilai_harga_distributor", "margin_frosmart", "ongkir_ditagih", "biaya_kurir_aktual", "kode_unik", "total_transfer_pesanan", "no_resi"}, out)
 }
 
 /* ---------- Akun admin (Pemilik) ---------- */

@@ -102,8 +102,8 @@ function KitchenPanel({ id, onSaved }: { id: string; onSaved: () => void }) {
           <input id={`${fid}-p`} value={v.payout} placeholder="[BANK · NO. REKENING · A.N.]" onChange={(e) => setV({ ...v, payout: e.target.value })} className={cn(inputClass, "h-11")} />
           <p className="mt-1 text-[12px] text-muted">Format: bank · nomor rekening · atas nama.</p></div>
         <div><label htmlFor={`${fid}-n`} className="mb-1 block text-[14px] font-bold">Catatan kerja sama</label>
-          <textarea id={`${fid}-n`} rows={2} value={v.note} placeholder="Skema bagi hasil, jadwal pencairan, dll. (internal)" onChange={(e) => setV({ ...v, note: e.target.value })} className={cn(inputClass, "h-auto py-2")} />
-          {!v.note ? <p className="mt-1 text-[12px] text-muted">Skema bagi hasil belum ditentukan: <PlaceholderChip>[SKEMA BAGI HASIL]</PlaceholderChip></p> : null}</div>
+          <textarea id={`${fid}-n`} rows={2} value={v.note} placeholder="Mis. tanggal perjanjian harga distributor, minimum order, catatan lain (internal)" onChange={(e) => setV({ ...v, note: e.target.value })} className={cn(inputClass, "h-auto py-2")} />
+          <p className="mt-1 text-[12px] text-muted">Kerja sama memakai harga distributor. Harga distributor diisi per produk di halaman Produk.</p></div>
       </div>
       <div className="mt-4 grid grid-cols-[1fr_auto] gap-2.5">
         <Button className="h-12 rounded-xl" loading={busy} onClick={submit}>Simpan</Button>

@@ -41,7 +41,7 @@ export function Toggle({ on, label, onChange, disabled }: { on: boolean; label: 
 function payload(p: Product, images: string[]) {
   return {
     version: p.version, kitchen_id: p.kitchen_id || null, category_id: p.category_id, name: p.name, description: p.description, ingredients: p.ingredients,
-    cooking_guide: p.cooking_guide, storage_guide: p.storage_guide, price: p.price, stock: p.stock, max_per_order: p.max_per_order, net_weight: p.net_weight,
+    cooking_guide: p.cooking_guide, storage_guide: p.storage_guide, price: p.price, distributor_price: p.distributor_price || null, stock: p.stock, max_per_order: p.max_per_order, net_weight: p.net_weight,
     contents: p.contents, ship_weight_grams: p.ship_weight_grams, storage_temp: p.storage_temp, shelf_life: p.shelf_life, box_size: p.box_size,
     pirt_no: p.pirt_no ?? "", halal_no: p.halal_no ?? "", status: p.status, image_upload_ids: images,
   };
@@ -79,6 +79,8 @@ function QuickEdit({ id, list, onDone }: { id: string; list: ProductList; onDone
               {list.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
           <div><label htmlFor={`${fid}-p`} className="mb-1 block text-[14px] font-bold">Harga jual</label>
             <input id={`${fid}-p`} inputMode="numeric" value={dotted(p.price)} onChange={(e) => setP({ ...p, price: Number(digits(e.target.value)) })} className={cn(inputClass, "h-11")} /><E k="price" /></div>
+          <div><label htmlFor={`${fid}-hd`} className="mb-1 block text-[14px] font-bold">Harga distributor</label>
+            <input id={`${fid}-hd`} inputMode="numeric" placeholder="Rp" value={p.distributor_price ? dotted(p.distributor_price) : ""} onChange={(e) => setP({ ...p, distributor_price: Number(digits(e.target.value)) || null })} className={cn(inputClass, "h-11")} /><E k="distributor_price" /></div>
           <div><label htmlFor={`${fid}-s`} className="mb-1 block text-[14px] font-bold">Stok</label>
             <input id={`${fid}-s`} inputMode="numeric" value={p.stock} onChange={(e) => setP({ ...p, stock: Number(digits(e.target.value)) })} className={cn(inputClass, "h-11")} /><E k="stock" /></div>
           <div><label htmlFor={`${fid}-b`} className="mb-1 block text-[14px] font-bold">Berat</label>
@@ -88,7 +90,7 @@ function QuickEdit({ id, list, onDone }: { id: string; list: ProductList; onDone
         </div>
         <div><label htmlFor={`${fid}-d`} className="mb-1 block text-[14px] font-bold">Deskripsi &amp; cara masak</label>
           <textarea id={`${fid}-d`} rows={3} value={p.description} onChange={(e) => setP({ ...p, description: e.target.value })} className={cn(inputClass, "h-auto py-2")} /><E k="description" /></div>
-        {Object.keys(errors).some((k) => !["name", "price", "stock", "description"].includes(k)) ? (
+        {Object.keys(errors).some((k) => !["name", "price", "distributor_price", "stock", "description"].includes(k)) ? (
           <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-[13px] text-danger">{Object.values(errors).join(" ")} <Link href={`/produk/${id}`} className="font-bold underline">Buka form lengkap</Link></p>
         ) : null}
       </div>
@@ -189,7 +191,7 @@ export function ProductForm({ id }: { id?: string }) {
   const qc = useQueryClient();
   const { data: list } = useQuery({ queryKey: ["products", "", ""], queryFn: () => api<ProductList>("/products") });
   const { data: detail } = useQuery({ queryKey: ["product", id], queryFn: () => api<ProductDetail>(`/products/${id}`), enabled: !!id });
-  const empty: Product = { id: "", kitchen_id: "", category_id: 0, name: "", slug: "", description: "", ingredients: "", cooking_guide: "", storage_guide: "", price: 0, stock: 0,
+  const empty: Product = { id: "", kitchen_id: "", category_id: 0, name: "", slug: "", description: "", ingredients: "", cooking_guide: "", storage_guide: "", price: 0, distributor_price: null, stock: 0,
     max_per_order: 10, net_weight: "", contents: "", ship_weight_grams: 0, storage_temp: "−18 °C", shelf_life: "3 bulan", box_size: "kecil", halal_certified: false,
     pirt_no: null, halal_no: null, status: "draf", version: 0, updated_at: "" };
   const [p, setP] = useState<Product>(empty);
@@ -228,7 +230,7 @@ export function ProductForm({ id }: { id?: string }) {
     }
   };
   const errCount = Object.keys(errors).length;
-  const lbl = { name: "nama", price: "harga", pirt_no: "nomor PIRT", images: "foto", description: "deskripsi", ship_weight_grams: "berat kirim", stock: "stok", max_per_order: "maks. per pesanan" } as Record<string, string>;
+  const lbl = { name: "nama", price: "harga", distributor_price: "harga distributor", pirt_no: "nomor PIRT", images: "foto", description: "deskripsi", ship_weight_grams: "berat kirim", stock: "stok", max_per_order: "maks. per pesanan" } as Record<string, string>;
   const E = ({ k }: { k: string }) => (errors[k] ? <p id={`${fid}-${k}-e`} className="mt-1.5 text-[13px] text-danger">{errors[k]}</p> : null);
   const inv = (k: string) => ({ "aria-invalid": !!errors[k], "aria-describedby": errors[k] ? `${fid}-${k}-e` : undefined });
   const L = ({ h, children }: { h: string; children: React.ReactNode }) => <label htmlFor={h} className="mb-1.5 block text-[15px] font-bold">{children}</label>;
@@ -298,8 +300,13 @@ export function ProductForm({ id }: { id?: string }) {
             </section>
             <section className={card}>
               <h2 className="text-[17px] font-bold">Harga &amp; stok</h2>
-              <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
-                <div><L h={`${fid}-p`}>Harga jual</L><input id={`${fid}-p`} inputMode="numeric" placeholder="Rp" value={p.price ? dotted(p.price) : ""} onChange={(e) => set("price", Number(digits(e.target.value)))} className={cn(inputClass, "h-12")} {...inv("price")} /><E k="price" /></div>
+              <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div><L h={`${fid}-p`}>Harga jual</L><input id={`${fid}-p`} inputMode="numeric" placeholder="Rp" value={p.price ? dotted(p.price) : ""} onChange={(e) => set("price", Number(digits(e.target.value)))} className={cn(inputClass, "h-12")} {...inv("price")} />
+                  {errors.price ? <E k="price" /> : <p className="mt-1.5 text-[13px] text-muted">Harga yang dibayar pembeli di Frosmart.</p>}</div>
+                <div><L h={`${fid}-hd`}>Harga distributor</L><input id={`${fid}-hd`} inputMode="numeric" placeholder="Rp" value={p.distributor_price ? dotted(p.distributor_price) : ""} onChange={(e) => set("distributor_price", Number(digits(e.target.value)) || null)} className={cn(inputClass, "h-12")} {...inv("distributor_price")} />
+                  {errors.distributor_price ? <E k="distributor_price" /> : p.distributor_price && p.price ? (
+                    <p className={cn("mt-1.5 text-[13px]", p.distributor_price > p.price ? "text-danger" : "text-muted")}>Margin Frosmart {rupiah(p.price - p.distributor_price)} ({Math.round(((p.price - p.distributor_price) / p.price) * 1000) / 10}%). Tidak tampil ke pembeli.</p>
+                  ) : <p className="mt-1.5 text-[13px] text-muted">Harga beli dari dapur sesuai kerja sama. Dipakai menghitung pencairan dapur. Tidak tampil ke pembeli.</p>}</div>
                 <div><L h={`${fid}-s`}>Stok tersedia</L><input id={`${fid}-s`} inputMode="numeric" value={p.stock} onChange={(e) => set("stock", Number(digits(e.target.value)))} className={cn(inputClass, "h-12")} {...inv("stock")} />
                   <p className="mt-1.5 text-[13px] text-muted">Diperbarui dapur lewat WA, diinput admin.</p></div>
                 <div><L h={`${fid}-m`}>Maks. per pesanan</L><input id={`${fid}-m`} inputMode="numeric" value={p.max_per_order} onChange={(e) => set("max_per_order", Number(digits(e.target.value)))} className={cn(inputClass, "h-12")} {...inv("max_per_order")} /><E k="max_per_order" /></div>
